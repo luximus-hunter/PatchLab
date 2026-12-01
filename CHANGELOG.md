@@ -1,3 +1,9 @@
+## [0.5.0](https://github.com/stivencop-lab/PatchLab/compare/v0.4.2...v0.5.0) (2026-12-01)
+
+### ✨ New Features
+
+* **tvcolombia:** support TV Colombia Play v1016 (versionCode 21)\n\n- Update AppTarget: 1015 (versionCode 20) \u2192 1016 (versionCode 21)\n- All 3 patch fingerprints verified 100% compatible with 1016\n- Certificate unchanged: 58469bf5383c2348f5082835eef797d179d9f065cb8e64c409e0e7382967dce2\n- Bundle version: 0.4.2 \u2192 0.5.0 ([afdb01d](https://github.com/stivencop-lab/PatchLab/commit/afdb01d28132167332306a02c0038b3deb7fc0ad))
+
 ## [0.4.2](https://github.com/stivencop414-bot/PatchLab/compare/v0.4.1...v0.4.2) (2026-11-24)
 
 ### 🐛 Bug Fixes

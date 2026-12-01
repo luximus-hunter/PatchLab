@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.4.2** (`main`) · **19 patches** across **4 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.5.0** (`main`) · **19 patches** across **4 apps** · back to [README](README.md)
 
 ---
 
@@ -32,7 +32,7 @@
 
 ## TV Colombia Play (colombia.tv.plus)
 
-**Supported versions:** `1015`
+**Supported versions:** `1016`
 
 | Patch | Details |
 |---|---|
