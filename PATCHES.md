@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.5.0** (`main`) · **19 patches** across **4 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.6.0** (`main`) · **48 patches** across **5 apps** · back to [README](README.md)
 
 ---
 
@@ -56,5 +56,43 @@
 | **Disable telemetry and tracking** | Disables NewRelic, Permutive, AppsFlyer attribution, Conviva/PAL player telemetry, advertising ID collection, and strips the AD_ID manifest permission. |
 | **Hide promotional popups** | Suppresses Braze in-app promotional dialogs and upgrade banners. |
 | **Unlock Developer Tools** | Bypasses the passcode gate for ViX's hidden Developer Tools menu. Tap the app version 6 times in Settings to open it. |
+
+---
+
+## YouTube (com.google.android.youtube)
+
+**Supported versions:** `21.46.523` `21.46.524`
+
+| Patch | Details |
+|---|---|
+| **Allow screenshots and screen recording** | Disables the secure flag on the player's `SurfaceView` so screenshots and screen recording work. DRM-protected streams may still be blanked by Android codecs. |
+| **Alternative Hide Ads (clean-room)** | Hides the five ad player UI components (`AdHighlightLayout`, `SkipAdButton`, `AdCountdownView`, `AdProgressView`, `AdDisclosureBannerView`) after construction so they never become visible. |
+| **Block ad WebViews** | Hides `AdsWebView` and `PlayableAdWebView` after construction so display and playable ad pages never become visible, and stops `AdsWebView` from attaching to a window. |
+| **Block ad brand/CTA overlays** | Hides the advertiser brand interaction card (`BrandInteractionView`) and the ad info chip (`InfoChip`) so they never cover the player. |
+| **Block ad countdown/progress text overlays** | Hides the ad countdown timer (`AdCountdownTextView`) and the ad progress label (`AdProgressTextView`). |
+| **Bypass consent dialog delay** | Skips the OneTrust/GDPR consent WebView initialization at startup. The consent prompt is dismissed immediately, avoiding the blocking delay on launch. |
+| **Bypass forced app update** | Prevents `NewVersionAvailableActivity` from presenting the forced-upgrade screen by returning before its content view is created. |
+| **Disable Firebase Analytics collection** | Stops YouTube from enabling Firebase Analytics collection and strips the Advertising ID permissions (`AD_ID`, `AD_ID_NOTIFICATION`, `ACCESS_ADSERVICES_AD_ID`, `ACCESS_ADSERVICES_ATTRIBUTION`) from `AndroidManifest.xml`. |
+| **Disable HATS surveys** | Hides Google HATS (Human Ads Testing System) survey prompts (`HatsSurvey`, `HatsContainer`, `HatsHorizontalSurvey`). |
+| **Disable app promotional popups** | Disables in-app promotional banners and upgrade prompts controlled by the `Laebr` feature flag system. |
+| **Disable haptic feedback** | Disables all haptic feedback (vibration) in the app. |
+| **Disable logging sampler** | Forces YouTube's logging sampler off and stops its batch flush path, reducing background telemetry batching write traffic. |
+| **Disable quick-seek tap bloom animation** | Hides the animated ripple (`TapBloomView`, `CircularClipTapBloomView`) shown while scrubbing. |
+| **Disable subtitle rendering** | Hides both YouTube's native `SubtitleWindowView` and the ExoPlayer/Media3 `SubtitleView`. |
+| **Disable video heatmap/chapter markers** | Hides the chapter/heatmap markers overlay (`HeatMarkerView`) on the seek bar. |
+| **Hide Cast buttons** | Hides the Cast device picker button (`MdxMediaRouteButton`) and the player overlay Cast entry point (`MdxEntryPointButton`). |
+| **Hide Subscribe button on Shorts** | Hides the Subscribe button overlay on Shorts. |
+| **Hide cinematic ambient backdrop** | Hides the blurred `CinematicImageView` backdrop behind watch pages (saves battery/rendering). |
+| **Hide filter chip cloud** | Hides the horizontal filter chips (`ChipCloudView`) above feeds and results. |
+| **Hide fullscreen engagement panel** | Hides the engagement panel that slides up in fullscreen (related videos, comments). |
+| **Hide in-app status bar** | Collapses the `SlimStatusBar` header so the in-app status bar takes no vertical space. |
+| **Hide live chat components** | Hides the live chat message list (`LiveChatRecyclerView`), banners, and swipeable container. Choosing this removes the in-chat UI for live streams. |
+| **Hide navigation bar divider** | Hides the divider line above the bottom navigation bar (`NavigationBarDividerLayout`). |
+| **Hide offline download arrows** | Hides the download availability arrow (`OfflineArrowView`) on video thumbnails. |
+| **Hide player overlay containers** | Hides the inline player overlay (`InlinePlayerOverlayLayout`) and the main player overlay container (`YouTubePlayerOverlaysLayout`). Choosing this removes most on-video UI. |
+| **Hide promo/announcement snackbars** | Hides YouTube's bottom promo bar (`Mealbar`) used for feature announcements and offers. |
+| **Hide scrub preview thumbnails** | Hides the storyboard preview shown while dragging the seek bar (main player and Shorts). |
+| **Hide supplemental player surfaces** | Hides the core `PlayerView` container and the VR welcome screen. Intended only for testing: hiding `PlayerView` removes video rendering entirely. |
+| **Hide tutorial clings** | Hides first-run coach marks and tutorial popups (`ClingTutorialView`, `ClingView`). |
 
 ---
