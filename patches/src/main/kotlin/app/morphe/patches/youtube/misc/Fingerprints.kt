@@ -34,12 +34,12 @@ internal object FirebaseCollectionToggleFingerprint : Fingerprint(
 /**
  * `NewVersionAvailableActivity.onCreate(Bundle)`.
  *
- * Observed: `invoke-super ... Lizm;->onCreate`, `Lrd;->setContentView(I)`, then
- * `Intent.getParcelableExtra("forward_intent")` and
+ * Observed in 21.46.523 and 21.46.524: a static call, `invoke-super ... Lizm;->onCreate`,
+ * `Lrd;->setContentView(I)`, then `Intent.getParcelableExtra("forward_intent")` and
  * `Intent.getBooleanExtra("show_force_upgrade", false)`.
  *
- * Note: method-call filters on Intent are intentionally omitted here because this
- * activity's superclass also references them; class + name + signature are unique.
+ * The activity must call through to `super.onCreate()`, otherwise Android throws
+ * `SuperNotCalledException` and the app crashes.
  */
 internal object NewVersionActivityOnCreateFingerprint : Fingerprint(
     definingClass = NEW_VERSION_ACTIVITY_DESCRIPTOR,
@@ -47,6 +47,22 @@ internal object NewVersionActivityOnCreateFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
     parameters = listOf("Landroid/os/Bundle;"),
+    strings = listOf("forward_intent", "show_force_upgrade"),
+)
+
+/**
+ * Startup routing that decides whether the forced-upgrade screen is shown.
+ *
+ * Observed in 21.46.524 (`Lryk;->a(Ljava/lang/Object;)Ljava/lang/Object;`): compares the installed
+ * version with the minimum version sent by the server (`Lagfo;->a(Lagfo;)I`), loads
+ * `"show_force_upgrade"`, then `if-gez` skips building the
+ * `Intent(context, NewVersionAvailableActivity.class)` when the installed version is new enough.
+ * `onCreate` above is the only other method that holds this string, and its signature differs.
+ */
+internal object ForcedUpgradeRoutingFingerprint : Fingerprint(
+    returnType = "Ljava/lang/Object;",
+    parameters = listOf("Ljava/lang/Object;"),
+    strings = listOf("show_force_upgrade"),
 )
 
 /**

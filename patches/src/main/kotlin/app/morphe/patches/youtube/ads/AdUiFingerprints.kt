@@ -6,8 +6,6 @@ import com.android.tools.smali.dexlib2.AccessFlags
 
 internal const val AD_HIGHLIGHT_LAYOUT_DESCRIPTOR =
     "Lcom/google/android/apps/youtube/app/player/overlay/ads/AdHighlightLayout;"
-internal const val SKIP_AD_BUTTON_DESCRIPTOR =
-    "Lcom/google/android/libraries/youtube/ads/player/ui/SkipAdButton;"
 internal const val AD_COUNTDOWN_VIEW_DESCRIPTOR =
     "Lcom/google/android/libraries/youtube/ads/player/ui/AdCountdownView;"
 internal const val AD_PROGRESS_VIEW_DESCRIPTOR =
@@ -30,16 +28,6 @@ internal object AdHighlightCtorFingerprint : Fingerprint(
             name = "<init>",
         ),
     ),
-)
-
-/**
- * `SkipAdButton` is the in-player "Skip Ad" control.
- */
-internal object SkipAdButtonCtorFingerprint : Fingerprint(
-    definingClass = SKIP_AD_BUTTON_DESCRIPTOR,
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
-    returnType = "V",
-    parameters = listOf("Landroid/content/Context;", "Landroid/util/AttributeSet;"),
 )
 
 /**

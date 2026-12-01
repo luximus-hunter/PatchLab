@@ -2,7 +2,7 @@ package app.morphe.patches.youtube.layout
 
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.shared.compat.AppCompatibilities
-import app.morphe.util.hideViewAfterConstruction
+import app.morphe.util.keepViewHidden
 
 @Suppress("unused")
 val hideFullscreenEngagementPanelPatch = patch(
@@ -14,7 +14,7 @@ val hideFullscreenEngagementPanelPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        FullscreenEngagementPanelCtorFingerprint.method.hideViewAfterConstruction()
+        FullscreenEngagementPanelCtorFingerprint.classDef.keepViewHidden()
     }
 }
 
@@ -29,7 +29,7 @@ val hidePlayerOverlayContainersPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        InlinePlayerOverlayCtorFingerprint.method.hideViewAfterConstruction()
-        YouTubePlayerOverlaysCtorFingerprint.method.hideViewAfterConstruction()
+        InlinePlayerOverlayCtorFingerprint.classDef.keepViewHidden()
+        YouTubePlayerOverlaysCtorFingerprint.classDef.keepViewHidden()
     }
 }
