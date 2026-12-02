@@ -16,10 +16,9 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
-/** Logcat tag of every message of this patch: `adb logcat -s PatchLab StrictMode`. */
+/** Logcat tag of every message of this patch. */
 internal const val DIAGNOSTIC_LOG_TAG = "PatchLab"
 
 /** The `android:name` of `<application>` in the manifest of 21.46.523 and 21.46.524. */
@@ -56,14 +55,13 @@ private fun MutableClass.addLogMethod(name: String, message: String) {
 @Suppress("unused")
 val diagnosticLoggingPatch = patch(
     name = "Diagnostic logging (temporary)",
-    description = "Writes diagnostic messages to logcat with the tag `$DIAGNOSTIC_LOG_TAG`, to find why the app " +
-        "hangs: launch milestones, every message handled by the main thread (the last \"Dispatching\" without " +
-        "\"Finished\" is what blocks it), and StrictMode warnings for slow work on the main thread. Read them " +
-        "with `adb logcat -s $DIAGNOSTIC_LOG_TAG StrictMode`. Slows the app down; only for troubleshooting.",
+    description = "Logs startup milestones and two samples of the MainActivity window to logcat with the tag " +
+        "`$DIAGNOSTIC_LOG_TAG`. The samples include focus, view bounds, visibility and alpha. For troubleshooting.",
     default = true,
 ) {
     category("Misc")
     compatibleWith(*AppCompatibilities.youtube())
+    extendWith(::startupViewDiagnosticsDex)
 
     execute {
         // 1. As early as possible: Application.onCreate(). The manifest's application class inherits a
@@ -82,44 +80,7 @@ val diagnosticLoggingPatch = patch(
         val applicationClass = onCreateClass
             ?: throw PatchException("No onCreate() found in the superclasses of $APPLICATION_CLASS")
 
-        val startMethod = ImmutableMethod(
-            applicationClass.type,
-            "patchlab_startDiagnostics",
-            listOf(ImmutableMethodParameter("Landroid/content/Context;", null, null)),
-            "V",
-            AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
-            null,
-            null,
-            MutableMethodImplementation(5),
-        ).toMutable()
-        startMethod.addInstructions(
-            0,
-            """
-                const-string v0, "$DIAGNOSTIC_LOG_TAG"
-                const-string v1, "Diagnostico activo. Application.onCreate() empieza. Paquete:"
-                invoke-static { v0, v1 }, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
-                invoke-virtual { p0 }, Landroid/content/Context;->getPackageName()Ljava/lang/String;
-                move-result-object v1
-                invoke-static { v0, v1 }, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
-                invoke-static { }, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
-                move-result-object v1
-                new-instance v2, Landroid/util/LogPrinter;
-                const/4 v3, 0x4
-                invoke-direct { v2, v3, v0 }, Landroid/util/LogPrinter;-><init>(ILjava/lang/String;)V
-                invoke-virtual { v1, v2 }, Landroid/os/Looper;->setMessageLogging(Landroid/util/Printer;)V
-                new-instance v1, Landroid/os/StrictMode${'$'}ThreadPolicy${'$'}Builder;
-                invoke-direct { v1 }, Landroid/os/StrictMode${'$'}ThreadPolicy${'$'}Builder;-><init>()V
-                invoke-virtual { v1 }, Landroid/os/StrictMode${'$'}ThreadPolicy${'$'}Builder;->detectAll()Landroid/os/StrictMode${'$'}ThreadPolicy${'$'}Builder;
-                move-result-object v1
-                invoke-virtual { v1 }, Landroid/os/StrictMode${'$'}ThreadPolicy${'$'}Builder;->penaltyLog()Landroid/os/StrictMode${'$'}ThreadPolicy${'$'}Builder;
-                move-result-object v1
-                invoke-virtual { v1 }, Landroid/os/StrictMode${'$'}ThreadPolicy${'$'}Builder;->build()Landroid/os/StrictMode${'$'}ThreadPolicy;
-                move-result-object v1
-                invoke-static { v1 }, Landroid/os/StrictMode;->setThreadPolicy(Landroid/os/StrictMode${'$'}ThreadPolicy;)V
-                return-void
-            """.trimIndent(),
-        )
-        applicationClass.methods.add(startMethod)
+        applicationClass.addLogMethod("patchlab_logApplicationStart", "Application.onCreate() empieza")
         applicationClass.addLogMethod("patchlab_logApplicationCreated", "Application.onCreate() terminado")
 
         val applicationOnCreate = applicationClass.methods.first {
@@ -127,7 +88,7 @@ val diagnosticLoggingPatch = patch(
         }
         applicationOnCreate.addInstruction(
             0,
-            "invoke-static/range { p0 .. p0 }, ${applicationClass.type}->patchlab_startDiagnostics(Landroid/content/Context;)V",
+            "invoke-static { }, ${applicationClass.type}->patchlab_logApplicationStart()V",
         )
         applicationOnCreate.instructions.withIndex()
             .filter { (_, instruction) -> instruction.opcode == Opcode.RETURN_VOID }
@@ -159,9 +120,12 @@ val diagnosticLoggingPatch = patch(
             (opcode == Opcode.INVOKE_SUPER || opcode == Opcode.INVOKE_SUPER_RANGE) &&
                 getReference<MethodReference>()?.name == "onCreate"
         }
-        mainActivityOnCreate.addInstruction(
+        mainActivityOnCreate.addInstructions(
             superOnCreateIndex + 1,
-            "invoke-static { }, $MAIN_ACTIVITY_CLASS->patchlab_logSuperOnCreateDone()V",
+            """
+                invoke-static { }, $MAIN_ACTIVITY_CLASS->patchlab_logSuperOnCreateDone()V
+                invoke-static/range { p0 .. p0 }, $STARTUP_VIEW_DIAGNOSTICS->schedule(Landroid/app/Activity;)V
+            """.trimIndent(),
         )
         mainActivityOnCreate.addInstruction(0, "invoke-static { }, $MAIN_ACTIVITY_CLASS->patchlab_logOnCreateStart()V")
     }
