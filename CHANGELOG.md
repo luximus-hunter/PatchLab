@@ -1,3 +1,9 @@
+## [0.9.2](https://github.com/stivencop-lab/PatchLab/compare/v0.9.1...v0.9.2) (2026-12-02)
+
+### 🐛 Bug Fixes
+
+* **youtube:** mark the YouTube targets as experimental ([49be42f](https://github.com/stivencop-lab/PatchLab/commit/49be42f6cc724021bcc850b0003809ef604f9618))
+
 ## [0.9.1](https://github.com/stivencop-lab/PatchLab/compare/v0.9.0...v0.9.1) (2026-12-02)
 
 ### 🐛 Bug Fixes

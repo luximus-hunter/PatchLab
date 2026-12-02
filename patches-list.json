@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "patches": [
     {
       "name": "Allow screenshots and screen recording",
@@ -62,9 +62,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -74,9 +74,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -109,9 +109,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -121,9 +121,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -190,9 +190,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -202,9 +202,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -237,9 +237,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -249,9 +249,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -284,9 +284,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -296,9 +296,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -603,9 +603,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -615,9 +615,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -684,9 +684,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -696,9 +696,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -743,9 +743,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -755,9 +755,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -790,9 +790,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -802,9 +802,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -837,9 +837,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -849,9 +849,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -884,9 +884,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -896,9 +896,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -931,9 +931,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -943,9 +943,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -978,9 +978,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -990,9 +990,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -1025,9 +1025,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -1037,9 +1037,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -1072,9 +1072,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -1084,9 +1084,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -1153,9 +1153,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -1165,9 +1165,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -1234,9 +1234,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -1246,9 +1246,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -1281,9 +1281,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -1293,9 +1293,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -1328,9 +1328,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -1340,9 +1340,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -1375,9 +1375,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -1387,9 +1387,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -1422,9 +1422,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -1434,9 +1434,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -1469,9 +1469,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -1481,9 +1481,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -1516,9 +1516,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -1528,9 +1528,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -1563,9 +1563,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -1575,9 +1575,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -1610,9 +1610,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -1622,9 +1622,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -1657,9 +1657,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -1669,9 +1669,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -1738,9 +1738,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -1750,9 +1750,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -1785,9 +1785,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -1797,9 +1797,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -1866,9 +1866,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -1878,9 +1878,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -1913,9 +1913,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -1925,9 +1925,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
@@ -1960,9 +1960,9 @@
                 "X86_64": 1561314016,
                 "X86": 1561314016
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": null,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             },
             {
               "version": "21.46.524",
@@ -1972,9 +1972,9 @@
                 "X86_64": 1561314026,
                 "X86": 1561314026
               },
-              "isExperimental": false,
+              "isExperimental": true,
               "minSdk": 32,
-              "description": null
+              "description": "Experimental: the patched app may show a blank screen after the launch animation."
             }
           ]
         }
