@@ -1,5 +1,7 @@
 package app.morphe.patches.youtube.misc
 
+import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.InstallerType
 import app.morphe.patcher.patch.PatchAvailability
@@ -10,6 +12,7 @@ import app.morphe.patcher.patch.resourceXml
 import app.morphe.patcher.patch.resourceXmlOrNull
 import app.morphe.patcher.patch.stringOption
 import app.morphe.patches.shared.compat.AppCompatibilities
+import app.morphe.util.indexOfFirstStringInstructionOrThrow
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21c
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -29,6 +32,19 @@ private val PACKAGE_NAME_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-
  * `Lagyg;`, `Lavye;`) and `"<package>.SuggestionProvider"` (`Lito;`).
  */
 private val HARDCODED_AUTHORITY_SUFFIXES = listOf(".fileprovider", ".SuggestionProvider")
+
+/**
+ * Primes (Google's performance library) throws `IllegalStateException("Primes did not observe
+ * lifecycle events in the expected order. <package> is not initializing in Application#onCreate")`
+ * from `onActivityDestroyed` unless the package is in an allowlist of app package names
+ * (`Laagw;->a()Z` in 21.46.524). The allowlist names the original package, so a renamed app
+ * crashes when its first activity is destroyed. The entry is changed to the new package name.
+ */
+internal object PrimesPackageAllowlistFingerprint : Fingerprint(
+    returnType = "Z",
+    parameters = emptyList(),
+    strings = listOf("com.android.vending", "com.google.android.GoogleCamera", ORIGINAL_PACKAGE_NAME),
+)
 
 /** Static launcher shortcuts that open the app by its package name. */
 private val SHORTCUT_FILES = listOf(
@@ -110,6 +126,12 @@ val changePackageNamePatch = patch(
                     }
                 }
             }
+        }
+
+        PrimesPackageAllowlistFingerprint.method.apply {
+            val index = indexOfFirstStringInstructionOrThrow(ORIGINAL_PACKAGE_NAME)
+            val register = getInstruction<OneRegisterInstruction>(index).registerA
+            replaceInstruction(index, "const-string v$register, \"$newPackageName\"")
         }
 
         HARDCODED_AUTHORITY_SUFFIXES.forEach { suffix ->
