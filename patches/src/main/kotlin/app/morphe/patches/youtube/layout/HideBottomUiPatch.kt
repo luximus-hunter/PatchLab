@@ -2,7 +2,7 @@ package app.morphe.patches.youtube.layout
 
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.shared.compat.AppCompatibilities
-import app.morphe.util.hideViewAfterConstruction
+import app.morphe.util.keepViewHidden
 
 @Suppress("unused")
 val hidePromoSnackbarsPatch = patch(
@@ -14,7 +14,7 @@ val hidePromoSnackbarsPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        MealbarCtorFingerprint.method.hideViewAfterConstruction()
+        MealbarCtorFingerprint.classDef.keepViewHidden()
     }
 }
 
@@ -28,7 +28,7 @@ val hideCinematicBackdropPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        CinematicImageViewCtorFingerprint.method.hideViewAfterConstruction()
+        CinematicImageViewCtorFingerprint.classDef.keepViewHidden()
     }
 }
 
@@ -42,7 +42,7 @@ val hideChipCloudPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        ChipCloudViewCtorFingerprint.method.hideViewAfterConstruction()
+        ChipCloudViewCtorFingerprint.classDef.keepViewHidden()
     }
 }
 
@@ -56,6 +56,6 @@ val hideNavBarDividerPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        NavigationBarDividerCtorFingerprint.method.hideViewAfterConstruction()
+        NavigationBarDividerCtorFingerprint.classDef.keepViewHidden()
     }
 }

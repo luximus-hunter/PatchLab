@@ -2,7 +2,7 @@ package app.morphe.patches.youtube.privacy
 
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.shared.compat.AppCompatibilities
-import app.morphe.util.hideViewAfterConstruction
+import app.morphe.util.keepViewHidden
 
 @Suppress("unused")
 val disableHatsSurveysPatch = patch(
@@ -15,8 +15,8 @@ val disableHatsSurveysPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        HatsSurveyCtorFingerprint.method.hideViewAfterConstruction()
-        HatsContainerCtorFingerprint.method.hideViewAfterConstruction()
-        HatsHorizontalSurveyCtorFingerprint.method.hideViewAfterConstruction()
+        HatsSurveyCtorFingerprint.classDef.keepViewHidden()
+        HatsContainerCtorFingerprint.classDef.keepViewHidden()
+        HatsHorizontalSurveyCtorFingerprint.classDef.keepViewHidden()
     }
 }
