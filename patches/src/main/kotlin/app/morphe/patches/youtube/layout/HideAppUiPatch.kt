@@ -2,7 +2,7 @@ package app.morphe.patches.youtube.layout
 
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.shared.compat.AppCompatibilities
-import app.morphe.util.hideViewAfterConstruction
+import app.morphe.util.keepViewHidden
 
 @Suppress("unused")
 val hideTutorialClingsPatch = patch(
@@ -14,8 +14,8 @@ val hideTutorialClingsPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        ClingTutorialViewCtorFingerprint.method.hideViewAfterConstruction()
-        ClingViewCtorFingerprint.method.hideViewAfterConstruction()
+        ClingTutorialViewCtorFingerprint.classDef.keepViewHidden()
+        ClingViewCtorFingerprint.classDef.keepViewHidden()
     }
 }
 
@@ -29,8 +29,8 @@ val hideScrubPreviewPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        YoutubeScrubbedPreviewCtorFingerprint.method.hideViewAfterConstruction()
-        ReelScrubbedPreviewCtorFingerprint.method.hideViewAfterConstruction()
+        YoutubeScrubbedPreviewCtorFingerprint.classDef.keepViewHidden()
+        ReelScrubbedPreviewCtorFingerprint.classDef.keepViewHidden()
     }
 }
 
@@ -44,6 +44,6 @@ val hideOfflineArrowPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        OfflineArrowViewCtorFingerprint.method.hideViewAfterConstruction()
+        OfflineArrowViewCtorFingerprint.classDef.keepViewHidden()
     }
 }

@@ -9,11 +9,14 @@ import com.android.tools.smali.dexlib2.AccessFlags
 internal const val LOG_SAMPLER_DESCRIPTOR = "Lcom/google/android/libraries/youtube/logging/sampling/LogSamplerImpl;"
 
 /**
- * `LogSamplerImpl.a()Z` reports whether YouTube logging sampling is enabled.
+ * `LogSamplerImpl.a()Z` reports whether the native log sampler was configured.
  *
- * Observed in 21.46.523: reads the instance field `a:Z` and returns it. Forcing it
- * to `false` is the documented on/off switch for the sampler; the sibling methods
- * `b(I)` / `c(IJ)` then return a no-op sampler.
+ * Observed in 21.46.524: returns the field `a:Z`, which the constructor sets to `false` and the
+ * server config callback sets to `true` after `configureLogSampler([B)V`. When it is `false`,
+ * callers fall back to their own sampling instead of the server-configured native sampler.
+ *
+ * `d()V` is not a flush: it calls `nativeDisableCoordination(2)`. It is left alone, because
+ * returning early from it kept logging coordination enabled.
  */
 internal object LogSamplerEnabledFingerprint : Fingerprint(
     definingClass = LOG_SAMPLER_DESCRIPTOR,
@@ -23,22 +26,11 @@ internal object LogSamplerEnabledFingerprint : Fingerprint(
     parameters = emptyList(),
 )
 
-/**
- * `LogSamplerImpl.d()V` flushes sampled log batches.
- */
-internal object LogSamplerFlushFingerprint : Fingerprint(
-    definingClass = LOG_SAMPLER_DESCRIPTOR,
-    name = "d",
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    returnType = "V",
-    parameters = emptyList(),
-)
-
 @Suppress("unused")
 val disableLoggingSamplerPatch = patch(
     name = "Disable logging sampler",
-    description = "Forces YouTube's logging sampler off and stops its batch flush path, reducing background " +
-        "telemetry batching write traffic.",
+    description = "Makes YouTube treat its server-configured native log sampler as unconfigured, so the " +
+        "server cannot tune which events are sampled.",
     default = false,
 ) {
     category("Privacy")
@@ -46,6 +38,5 @@ val disableLoggingSamplerPatch = patch(
 
     execute {
         LogSamplerEnabledFingerprint.method.returnEarly(false)
-        LogSamplerFlushFingerprint.method.returnEarly()
     }
 }

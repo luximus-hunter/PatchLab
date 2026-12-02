@@ -3,7 +3,7 @@ package app.morphe.patches.youtube.shorts
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.shared.compat.AppCompatibilities
-import app.morphe.util.hideViewAfterConstruction
+import app.morphe.util.keepViewHidden
 import com.android.tools.smali.dexlib2.AccessFlags
 
 internal const val SUBSCRIBE_BUTTON_SHORTS_DESCRIPTOR =
@@ -26,6 +26,6 @@ val hideShortsSubscribeButtonPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        SubscribeButtonShortsCtorFingerprint.method.hideViewAfterConstruction()
+        SubscribeButtonShortsCtorFingerprint.classDef.keepViewHidden()
     }
 }

@@ -11,9 +11,9 @@ internal const val ADS_INLINE_WEBSITE_DESCRIPTOR = "Lcom/google/android/librarie
 /**
  * `AdsWebView` constructors.
  *
- * Observed in 21.46.523: five constructors (`Context`, `Context+AttributeSet`,
- * +`I`, +`II`, +`IZ`). This is the WebView host for display and playable ads.
- * Returning early prevents the WebView from being created.
+ * Observed in 21.46.523 and 21.46.524: five constructors (`Context`, `Context+AttributeSet`,
+ * +`I`, +`II`, +`IZ`) that do not chain to each other. This is the WebView host for display
+ * and playable ads. The fingerprint only locates the class; every constructor is patched.
  */
 internal object AdsWebViewContextCtorFingerprint : Fingerprint(
     definingClass = ADS_WEBVIEW_DESCRIPTOR,
@@ -22,18 +22,11 @@ internal object AdsWebViewContextCtorFingerprint : Fingerprint(
     parameters = listOf("Landroid/content/Context;"),
 )
 
-internal object AdsWebViewAttributeSetCtorFingerprint : Fingerprint(
-    definingClass = ADS_WEBVIEW_DESCRIPTOR,
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
-    returnType = "V",
-    parameters = listOf("Landroid/content/Context;", "Landroid/util/AttributeSet;"),
-)
-
 /**
  * `AdsWebView.onAttachedToWindow()`.
  *
- * Observed: calls `WebView.onAttachedToWindow`, then resolves its parent view and
- * forwards into the ad rendering path.
+ * Observed in 21.46.524: calls `WebView.onAttachedToWindow`, then resolves its parent view
+ * and sets its own height to the parent's height.
  */
 internal object AdsWebViewAttachFingerprint : Fingerprint(
     definingClass = ADS_WEBVIEW_DESCRIPTOR,

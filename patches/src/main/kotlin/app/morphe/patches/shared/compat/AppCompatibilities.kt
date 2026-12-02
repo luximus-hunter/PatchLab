@@ -60,7 +60,10 @@ internal object AppCompatibilities {
     // v3.1 certificate SHA-256 (for rotation)
     const val YOUTUBE_SIGNER_SHA256_V31 = "5aad2bee6db95d17e05a08d7d1e64c10a1511879154483916b6ae6c7fd9cb0c6"
     const val YOUTUBE_21_46_VERSION_CODE = 1561314016
-    const val YOUTUBE_21_46_524_VERSION_CODE = 1561314017
+    // 21.46.524 is the Android 12L+ (API 32) build. Its version code was read from the original
+    // APKMirror bundle (versionCode 1561314026), not derived from 21.46.523.
+    const val YOUTUBE_21_46_524_VERSION_CODE = 1561314026
+    const val YOUTUBE_21_46_524_MIN_SDK = 32
 
     fun youtube(): Array<Compatibility> = arrayOf(
         Compatibility(
@@ -70,7 +73,11 @@ internal object AppCompatibilities {
             signatures = setOf(YOUTUBE_SIGNER_SHA256, YOUTUBE_SIGNER_SHA256_V31),
             targets = listOf(
                 AppTarget(version = "21.46.523", versionCode = YOUTUBE_21_46_VERSION_CODE),
-                AppTarget(version = "21.46.524", versionCode = YOUTUBE_21_46_524_VERSION_CODE),
+                AppTarget(
+                    version = "21.46.524",
+                    versionCode = YOUTUBE_21_46_524_VERSION_CODE,
+                    minSdk = YOUTUBE_21_46_524_MIN_SDK,
+                ),
             ),
         ),
     )
