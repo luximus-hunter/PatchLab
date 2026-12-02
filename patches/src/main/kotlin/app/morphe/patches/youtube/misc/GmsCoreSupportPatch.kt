@@ -28,18 +28,24 @@ import app.morphe.patcher.patch.classDefByStrings
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceXml
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patches.shared.compat.AppCompatibilities
+import app.morphe.util.addInstruction
+import app.morphe.util.indexOfFirstInstructionOrThrow
 import app.morphe.util.addInstructions
 import app.morphe.util.addInstructionsWithLabels
 import app.morphe.util.getReference
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21c
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringReference
 
 /** Package prefix of microG RE (`app.revanced.android.gms`), the GmsCore that Morphe supports. */
@@ -90,6 +96,28 @@ internal object AccountHasCapabilitiesFingerprint : Fingerprint(
     strings = listOf("This call can involve network request. It is unsafe to call from main thread."),
 )
 
+/** Where to download MicroG-RE, the GmsCore build that Morphe maintains. */
+private const val MICROG_RE_DOWNLOAD_URL = "https://github.com/MorpheApp/MicroG-RE/releases/latest"
+
+/**
+ * A provider of GmsCore. It cannot be reached when GmsCore is not installed, or when it is not
+ * allowed to run in the background. Morphe checks the same provider.
+ */
+private const val GMS_CORE_PROVIDER_URI = "content://$GMS_CORE_VENDOR_GROUP_ID.android.gsf.gservices/prefix"
+
+private const val MICROG_RE_MISSING_MESSAGE =
+    "YouTube (PatchLab) necesita MicroG-RE. Instálalo desde la página que se abre. " +
+        "Si ya está instalado, ábrelo, añade tu cuenta y quita la optimización de batería de MicroG-RE."
+
+private const val CHECK_GMS_CORE_METHOD = "patchlab_checkGmsCore"
+
+internal object MainActivityOnCreateFingerprint : Fingerprint(
+    definingClass = "Lcom/google/android/apps/youtube/app/watchwhile/MainActivity;",
+    name = "onCreate",
+    returnType = "V",
+    parameters = listOf("Landroid/os/Bundle;"),
+)
+
 /** Capabilities of supervised accounts, which GmsCore must not grant. */
 private val SUPERVISED_ACCOUNT_CAPABILITIES = listOf(
     "gmydglldmfya",
@@ -103,7 +131,8 @@ val gmsCoreSupportPatch = patch(
     name = "GmsCore support",
     description = "Lets the renamed YouTube use microG RE (GmsCore, package `app.revanced.android.gms`) instead of " +
         "Google Play services, so you can sign in with a Google account. Required for non-root installs; " +
-        "microG RE must be installed. " +
+        "MicroG-RE must be installed (https://github.com/MorpheApp/MicroG-RE/releases/latest). If it cannot " +
+        "be reached on launch, the app says so and opens that page. " +
         "Requires \"Change package name\".",
     default = true,
 ) {
@@ -183,6 +212,63 @@ val gmsCoreSupportPatch = patch(
                     nop
                 """.trimIndent(),
             )
+        }
+
+        // On launch, if MicroG-RE cannot be reached, say so and open its download page.
+        MainActivityOnCreateFingerprint.let { fingerprint ->
+            val mainActivity = fingerprint.classDef
+            val checkMethod = ImmutableMethod(
+                mainActivity.type,
+                CHECK_GMS_CORE_METHOD,
+                listOf(ImmutableMethodParameter("Landroid/app/Activity;", null, null)),
+                "V",
+                AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
+                null,
+                null,
+                MutableMethodImplementation(4),
+            ).toMutable()
+            checkMethod.addInstructionsWithLabels(
+                0,
+                """
+                    invoke-virtual { p0 }, Landroid/content/Context;->getContentResolver()Landroid/content/ContentResolver;
+                    move-result-object v0
+                    const-string v1, "$GMS_CORE_PROVIDER_URI"
+                    invoke-static { v1 }, Landroid/net/Uri;->parse(Ljava/lang/String;)Landroid/net/Uri;
+                    move-result-object v1
+                    invoke-virtual { v0, v1 }, Landroid/content/ContentResolver;->acquireContentProviderClient(Landroid/net/Uri;)Landroid/content/ContentProviderClient;
+                    move-result-object v0
+                    if-eqz v0, :gms_core_missing
+                    invoke-virtual { v0 }, Landroid/content/ContentProviderClient;->close()V
+                    return-void
+                    :gms_core_missing
+                    const-string v0, "$MICROG_RE_MISSING_MESSAGE"
+                    const/4 v1, 0x1
+                    invoke-static { p0, v0, v1 }, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
+                    move-result-object v0
+                    invoke-virtual { v0 }, Landroid/widget/Toast;->show()V
+                    new-instance v0, Landroid/content/Intent;
+                    const-string v1, "android.intent.action.VIEW"
+                    const-string v2, "$MICROG_RE_DOWNLOAD_URL"
+                    invoke-static { v2 }, Landroid/net/Uri;->parse(Ljava/lang/String;)Landroid/net/Uri;
+                    move-result-object v2
+                    invoke-direct { v0, v1, v2 }, Landroid/content/Intent;-><init>(Ljava/lang/String;Landroid/net/Uri;)V
+                    invoke-virtual { p0, v0 }, Landroid/app/Activity;->startActivity(Landroid/content/Intent;)V
+                    return-void
+                """.trimIndent(),
+            )
+            mainActivity.methods.add(checkMethod)
+
+            // MainActivity.onCreate uses more than 16 registers, so the call uses the range form.
+            fingerprint.method.apply {
+                val superOnCreateIndex = indexOfFirstInstructionOrThrow {
+                    (opcode == Opcode.INVOKE_SUPER || opcode == Opcode.INVOKE_SUPER_RANGE) &&
+                        getReference<MethodReference>()?.name == "onCreate"
+                }
+                addInstruction(
+                    superOnCreateIndex + 1,
+                    "invoke-static/range { p0 .. p0 }, ${mainActivity.type}->$CHECK_GMS_CORE_METHOD(Landroid/app/Activity;)V",
+                )
+            }
         }
 
         // Point Google Play services names in the code at GmsCore.
