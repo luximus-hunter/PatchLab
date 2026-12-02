@@ -1,3 +1,9 @@
+## [0.7.0](https://github.com/stivencop-lab/PatchLab/compare/v0.6.0...v0.7.0) (2026-12-02)
+
+### ✨ New Features
+
+* **youtube:** add Change package name patch ([3876acd](https://github.com/stivencop-lab/PatchLab/commit/3876acdabc3f7b96455a16a869a2eef8df7e64eb))
+
 ## [0.6.0](https://github.com/stivencop-lab/PatchLab/compare/v0.5.0...v0.6.0) (2026-12-01)
 
 ### ✨ New Features

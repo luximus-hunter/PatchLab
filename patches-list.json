@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "patches": [
     {
       "name": "Allow screenshots and screen recording",
@@ -704,6 +704,65 @@
         }
       ],
       "options": []
+    },
+    {
+      "name": "Change package name",
+      "description": "Installs the patched YouTube under a different package name, next to the original app (the original cannot be replaced by an app with another signature). Renames the app's own permissions, content providers and launcher shortcuts so both apps can be installed together. Signing in with a Google account needs GmsCore (microG) support, which this bundle does not provide.",
+      "default": true,
+      "category": "Misc",
+      "compatiblePackages": [
+        {
+          "packageName": "com.google.android.youtube",
+          "name": "YouTube",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": "#FF0000",
+          "signatures": [
+            "3d7a1223019aa39d9ea0e3436ab7c0896bfb4fb679f4de5fe7c23f326c8f994a",
+            "5aad2bee6db95d17e05a08d7d1e64c10a1511879154483916b6ae6c7fd9cb0c6"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "21.46.523",
+              "versionCodes": {
+                "ARM64_V8A": 1561314016,
+                "ARMEABI_V7A": 1561314016,
+                "X86_64": 1561314016,
+                "X86": 1561314016
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "21.46.524",
+              "versionCodes": {
+                "ARM64_V8A": 1561314017,
+                "ARMEABI_V7A": 1561314017,
+                "X86_64": 1561314017,
+                "X86": 1561314017
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "packageName",
+          "title": "Package name",
+          "description": "The package name of the patched app. It must differ from com.google.android.youtube.",
+          "required": true,
+          "type": "kotlin.String",
+          "default": "app.patchlab.android.youtube",
+          "values": {
+            "PatchLab": "app.patchlab.android.youtube"
+          }
+        }
+      ]
     },
     {
       "name": "Disable Firebase Analytics collection",

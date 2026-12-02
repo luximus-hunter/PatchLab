@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.6.0** (`main`) · **48 patches** across **5 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.7.0** (`main`) · **49 patches** across **5 apps** · back to [README](README.md)
 
 ---
 
@@ -72,6 +72,7 @@
 | **Block ad countdown/progress text overlays** | Hides the ad countdown timer (`AdCountdownTextView`) and the ad progress label (`AdProgressTextView`). |
 | **Bypass consent dialog delay** | Skips the OneTrust/GDPR consent WebView initialization at startup. The consent prompt is dismissed immediately, avoiding the blocking delay on launch. |
 | **Bypass forced app update** | Prevents `NewVersionAvailableActivity` from presenting the forced-upgrade screen by returning before its content view is created. |
+| **Change package name** | Installs the patched YouTube under a different package name, next to the original app (the original cannot be replaced by an app with another signature). Renames the app's own permissions, content providers and launcher shortcuts so both apps can be installed together. Signing in with a Google account needs GmsCore (microG) support, which this bundle does not provide.<br><sub>Options: Package name</sub> |
 | **Disable Firebase Analytics collection** | Stops YouTube from enabling Firebase Analytics collection and strips the Advertising ID permissions (`AD_ID`, `AD_ID_NOTIFICATION`, `ACCESS_ADSERVICES_AD_ID`, `ACCESS_ADSERVICES_ATTRIBUTION`) from `AndroidManifest.xml`. |
 | **Disable HATS surveys** | Hides Google HATS (Human Ads Testing System) survey prompts (`HatsSurvey`, `HatsContainer`, `HatsHorizontalSurvey`). |
 | **Disable app promotional popups** | Disables in-app promotional banners and upgrade prompts controlled by the `Laebr` feature flag system. |
