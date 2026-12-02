@@ -1,3 +1,10 @@
+## [0.8.0](https://github.com/stivencop-lab/PatchLab/compare/v0.7.2...v0.8.0) (2026-12-02)
+
+### ✨ New Features
+
+* **youtube:** add GmsCore support for the renamed app ([0679f3c](https://github.com/stivencop-lab/PatchLab/commit/0679f3cf38c8c55a0deb6314389c5b50b5fa3a3c))
+* **youtube:** make GmsCore support required for non-root installs ([0b3f448](https://github.com/stivencop-lab/PatchLab/commit/0b3f4489b8d04932893270cda4b2a2286b44e12d))
+
 ## [0.7.2](https://github.com/stivencop-lab/PatchLab/compare/v0.7.1...v0.7.2) (2026-12-02)
 
 ### 🐛 Bug Fixes
