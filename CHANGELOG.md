@@ -1,3 +1,9 @@
+## [0.7.2](https://github.com/stivencop-lab/PatchLab/compare/v0.7.1...v0.7.2) (2026-12-02)
+
+### 🐛 Bug Fixes
+
+* **youtube:** stop the renamed app from crashing in Primes ([4313b2a](https://github.com/stivencop-lab/PatchLab/commit/4313b2ab23056619748eb3d8fcedd3a7c0a063b1))
+
 ## [0.7.1](https://github.com/stivencop-lab/PatchLab/compare/v0.7.0...v0.7.1) (2026-12-02)
 
 ### 🐛 Bug Fixes
