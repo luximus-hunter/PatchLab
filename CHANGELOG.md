@@ -1,3 +1,9 @@
+## [0.9.3](https://github.com/stivencop-lab/PatchLab/compare/v0.9.2...v0.9.3) (2026-12-02)
+
+### 🐛 Bug Fixes
+
+* **youtube:** require merged APK, fix searchable authority, add GNP fixes, and drop obfuscated pins ([#13](https://github.com/stivencop-lab/PatchLab/issues/13)) ([1c39ab0](https://github.com/stivencop-lab/PatchLab/commit/1c39ab08552ecfbf57a56b6e257070ed3c250457))
+
 ## [0.9.2](https://github.com/stivencop-lab/PatchLab/compare/v0.9.1...v0.9.2) (2026-12-02)
 
 ### 🐛 Bug Fixes
