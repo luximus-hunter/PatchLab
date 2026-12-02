@@ -129,16 +129,15 @@ private val SUPERVISED_ACCOUNT_CAPABILITIES = listOf(
 @Suppress("unused")
 val gmsCoreSupportPatch = patch(
     name = "GmsCore support",
-    description = "Lets the renamed YouTube use microG RE (GmsCore, package `app.revanced.android.gms`) instead of " +
+    description = "Lets YouTube use MicroG-RE (GmsCore, package `app.revanced.android.gms`) instead of " +
         "Google Play services, so you can sign in with a Google account. Required for non-root installs; " +
         "MicroG-RE must be installed (https://github.com/MorpheApp/MicroG-RE/releases/latest). If it cannot " +
-        "be reached on launch, the app says so and opens that page. " +
-        "Requires \"Change package name\".",
+        "be reached on launch, the app says so and opens that page. Works with or without " +
+        "\"Change package name\"; without it, the app keeps the original package name.",
     default = true,
 ) {
     category("Misc")
     compatibleWith(*AppCompatibilities.youtube())
-    dependsOn(changePackageNamePatch)
 
     // Required whenever the app is installed as a separate, re-signed app: Google Play services
     // rejects it, so Google sign-in only works through GmsCore. A mount install keeps the
