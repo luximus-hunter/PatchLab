@@ -64,6 +64,8 @@ internal object AppCompatibilities {
     // APKMirror bundle (versionCode 1561314026), not derived from 21.46.523.
     const val YOUTUBE_21_46_524_VERSION_CODE = 1561314026
     const val YOUTUBE_21_46_524_MIN_SDK = 32
+    const val YOUTUBE_EXPERIMENTAL_NOTE =
+        "Experimental: the patched app may show a blank screen after the launch animation."
 
     fun youtube(): Array<Compatibility> = arrayOf(
         Compatibility(
@@ -71,12 +73,21 @@ internal object AppCompatibilities {
             packageName = YOUTUBE_PACKAGE,
             appIconColor = YOUTUBE_COLOR,
             signatures = setOf(YOUTUBE_SIGNER_SHA256, YOUTUBE_SIGNER_SHA256_V31),
+            // Experimental: on 21.46.524 the patched app can show a blank screen after the launch
+            // animation. Under investigation.
             targets = listOf(
-                AppTarget(version = "21.46.523", versionCode = YOUTUBE_21_46_VERSION_CODE),
+                AppTarget(
+                    version = "21.46.523",
+                    versionCode = YOUTUBE_21_46_VERSION_CODE,
+                    isExperimental = true,
+                    description = YOUTUBE_EXPERIMENTAL_NOTE,
+                ),
                 AppTarget(
                     version = "21.46.524",
                     versionCode = YOUTUBE_21_46_524_VERSION_CODE,
+                    isExperimental = true,
                     minSdk = YOUTUBE_21_46_524_MIN_SDK,
+                    description = YOUTUBE_EXPERIMENTAL_NOTE,
                 ),
             ),
         ),
