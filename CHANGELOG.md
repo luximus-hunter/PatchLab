@@ -1,3 +1,10 @@
+## [0.9.0](https://github.com/stivencop-lab/PatchLab/compare/v0.8.0...v0.9.0) (2026-12-02)
+
+### ✨ New Features
+
+* **youtube:** add temporary diagnostic logging ([68a7f63](https://github.com/stivencop-lab/PatchLab/commit/68a7f637c78ca70b94365996a71112ba578131b9))
+* **youtube:** warn on launch when MicroG-RE cannot be reached ([b7e8d97](https://github.com/stivencop-lab/PatchLab/commit/b7e8d974d1f4410eaae1d0cdf99600f4c8c61f06))
+
 ## [0.8.0](https://github.com/stivencop-lab/PatchLab/compare/v0.7.2...v0.8.0) (2026-12-02)
 
 ### ✨ New Features

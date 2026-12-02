@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.8.0** (`main`) · **49 patches** across **5 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.9.0** (`main`) · **50 patches** across **5 apps** · back to [README](README.md)
 
 ---
 
@@ -72,6 +72,7 @@
 | **Block ad countdown/progress text overlays** | Hides the ad countdown timer (`AdCountdownTextView`) and the ad progress label (`AdProgressTextView`). |
 | **Bypass forced app update** | Stops YouTube from routing to the forced-upgrade screen when the server asks for a newer version, and makes `NewVersionAvailableActivity` close itself and continue to the original screen if it is opened anyway. |
 | **Change package name** | Installs the patched YouTube under a different package name, next to the original app (the original cannot be replaced by an app with another signature). Renames the app's own permissions, content providers and launcher shortcuts so both apps can be installed together. Signing in with a Google account needs the "GmsCore support" patch and microG RE.<br><sub>Options: Package name</sub> |
+| **Diagnostic logging (temporary)** | Writes diagnostic messages to logcat with the tag `PatchLab`, to find why the app hangs: launch milestones, every message handled by the main thread (the last "Dispatching" without "Finished" is what blocks it), and StrictMode warnings for slow work on the main thread. Read them with `adb logcat -s PatchLab StrictMode`. Slows the app down; only for troubleshooting. |
 | **Disable Firebase Analytics collection** | Stops YouTube from enabling Firebase Analytics collection and strips the Advertising ID permissions (`AD_ID`, `AD_ID_NOTIFICATION`, `ACCESS_ADSERVICES_AD_ID`, `ACCESS_ADSERVICES_ATTRIBUTION`) from `AndroidManifest.xml`. |
 | **Disable HATS surveys** | Hides Google HATS (Human Ads Testing System) survey prompts (`HatsSurvey`, `HatsContainer`, `HatsHorizontalSurvey`). |
 | **Disable app promotional popups** | Turns off the app install promotion (`appPromoEnabled`) of the in-player ad overlay. |
@@ -80,7 +81,7 @@
 | **Disable quick-seek tap bloom animation** | Hides the animated ripple (`TapBloomView`, `CircularClipTapBloomView`) shown while scrubbing. |
 | **Disable subtitle rendering** | Hides both YouTube's native `SubtitleWindowView` and the ExoPlayer/Media3 `SubtitleView`. |
 | **Disable video heatmap/chapter markers** | Hides the chapter/heatmap markers overlay (`HeatMarkerView`) on the seek bar. |
-| **GmsCore support** | Lets the renamed YouTube use microG RE (GmsCore, package `app.revanced.android.gms`) instead of Google Play services, so you can sign in with a Google account. Required for non-root installs; microG RE must be installed. Requires "Change package name". |
+| **GmsCore support** | Lets the renamed YouTube use microG RE (GmsCore, package `app.revanced.android.gms`) instead of Google Play services, so you can sign in with a Google account. Required for non-root installs; MicroG-RE must be installed (https://github.com/MorpheApp/MicroG-RE/releases/latest). If it cannot be reached on launch, the app says so and opens that page. Requires "Change package name". |
 | **Hide Cast buttons** | Hides the Cast device picker button (`MdxMediaRouteButton`) and the player overlay Cast entry point (`MdxEntryPointButton`). |
 | **Hide Subscribe button on Shorts** | Hides the Subscribe button overlay on Shorts. |
 | **Hide cinematic ambient backdrop** | Hides the blurred `CinematicImageView` backdrop behind watch pages (saves battery/rendering). |
