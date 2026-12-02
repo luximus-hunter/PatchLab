@@ -102,7 +102,8 @@ private val SUPERVISED_ACCOUNT_CAPABILITIES = listOf(
 val gmsCoreSupportPatch = patch(
     name = "GmsCore support",
     description = "Lets the renamed YouTube use microG RE (GmsCore, package `app.revanced.android.gms`) instead of " +
-        "Google Play services, so you can sign in with a Google account. microG RE must be installed. " +
+        "Google Play services, so you can sign in with a Google account. Required for non-root installs; " +
+        "microG RE must be installed. " +
         "Requires \"Change package name\".",
     default = true,
 ) {
@@ -110,11 +111,13 @@ val gmsCoreSupportPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
     dependsOn(changePackageNamePatch)
 
-    // A mount install keeps the original package name and uses Google Play services.
+    // Required whenever the app is installed as a separate, re-signed app: Google Play services
+    // rejects it, so Google sign-in only works through GmsCore. A mount install keeps the
+    // original package name and uses Google Play services.
     availability { installer, _ ->
         when (installer) {
             InstallerType.MOUNT -> PatchAvailability.UNAVAILABLE
-            InstallerType.STANDARD, InstallerType.SHIZUKU -> PatchAvailability.ENABLED
+            InstallerType.STANDARD, InstallerType.SHIZUKU -> PatchAvailability.REQUIRED
         }
     }
 
