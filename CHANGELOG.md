@@ -1,3 +1,9 @@
+## [0.9.4](https://github.com/stivencop-lab/PatchLab/compare/v0.9.3...v0.9.4) (2026-12-02)
+
+### 🐛 Bug Fixes
+
+* **youtube:** fix blank screen from nav bar divider, startup splash, and ContentProvider nulls ([#14](https://github.com/stivencop-lab/PatchLab/issues/14)) ([c89c5b9](https://github.com/stivencop-lab/PatchLab/commit/c89c5b92c23f5cb615dd9121ab07bbf9883c1693))
+
 ## [0.9.3](https://github.com/stivencop-lab/PatchLab/compare/v0.9.2...v0.9.3) (2026-12-02)
 
 ### 🐛 Bug Fixes

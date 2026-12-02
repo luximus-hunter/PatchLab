@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.9.3** (`main`) · **50 patches** across **5 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.9.4** (`main`) · **52 patches** across **5 apps** · back to [README](README.md)
 
 ---
 
@@ -61,7 +61,7 @@
 
 ## YouTube (com.google.android.youtube)
 
-**Supported versions:** `experimental 21.46.523` `experimental 21.46.524`
+**Supported versions:** `experimental 21.46.523` `21.46.524`
 
 | Patch | Details |
 |---|---|
@@ -79,8 +79,10 @@
 | **Disable haptic feedback** | Disables all haptic feedback (vibration) in the app. |
 | **Disable logging sampler** | Makes YouTube treat its server-configured native log sampler as unconfigured, so the server cannot tune which events are sampled. |
 | **Disable quick-seek tap bloom animation** | Hides the animated ripple (`TapBloomView`, `CircularClipTapBloomView`) shown while scrubbing. |
+| **Disable startup splash animation** | Skips YouTube's in-app Rive/Lottie launch splash animation so cold start opens directly into the UI without risking a blank screen. |
 | **Disable subtitle rendering** | Hides both YouTube's native `SubtitleWindowView` and the ExoPlayer/Media3 `SubtitleView`. |
 | **Disable video heatmap/chapter markers** | Hides the chapter/heatmap markers overlay (`HeatMarkerView`) on the seek bar. |
+| **Fix ContentProvider null map crash** | Strips null keys and values from ContentProvider flag maps before `ConcurrentMap.putAll` to avoid startup `NullPointerException` crashes on some ROMs. |
 | **GmsCore support** | Lets YouTube use MicroG-RE (GmsCore, package `app.revanced.android.gms`) instead of Google Play services, so you can sign in with a Google account. Required for non-root installs; MicroG-RE must be installed (https://github.com/MorpheApp/MicroG-RE/releases/latest). If it cannot be reached on launch, the app says so and opens that page. Works with or without "Change package name"; without it, the app keeps the original package name. |
 | **Hide Cast buttons** | Hides the Cast device picker button (`MdxMediaRouteButton`) and the player overlay Cast entry point (`MdxEntryPointButton`). |
 | **Hide Subscribe button on Shorts** | Hides the Subscribe button overlay on Shorts. |
