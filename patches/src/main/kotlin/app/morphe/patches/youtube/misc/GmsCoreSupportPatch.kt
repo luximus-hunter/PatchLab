@@ -1,0 +1,535 @@
+/*
+ * Ported from Morphe's "GmsCore support" patch (GPLv3):
+ * https://github.com/MorpheApp/morphe-patches/blob/main/patches/src/main/kotlin/app/morphe/patches/shared/misc/gms/GmsCoreSupportPatch.kt
+ *
+ * Copyright 2026 Morphe.
+ * https://github.com/MorpheApp/morphe-patches
+ *
+ * Original hard forked code:
+ * https://github.com/ReVanced/revanced-patches/commit/724e6d61b2ecd868c1a9a37d465a688e83a74799
+ *
+ * See the included NOTICE file for GPLv3 Section 7 terms that apply to Morphe contributions.
+ *
+ * Changes in PatchLab: no Morphe extension is used. The GmsCore install check, the settings
+ * entries, the push notification (GNP) fixes and the video stream spoofing of the original are
+ * not included.
+ */
+
+package app.morphe.patches.youtube.misc
+
+import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.StringComparisonType
+import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
+import app.morphe.patcher.patch.InstallerType
+import app.morphe.patcher.patch.PatchAvailability
+import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefByStrings
+import app.morphe.patcher.patch.mutableClassDefBy
+import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.resourceXml
+import app.morphe.patches.shared.compat.AppCompatibilities
+import app.morphe.util.addInstructions
+import app.morphe.util.addInstructionsWithLabels
+import app.morphe.util.getReference
+import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21c
+import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringReference
+
+/** Package prefix of microG RE (`app.revanced.android.gms`), the GmsCore that Morphe supports. */
+private const val GMS_CORE_VENDOR_GROUP_ID = "app.revanced"
+
+/** SHA-1 of the original YouTube signing certificate, which GmsCore reports to Google for the app. */
+private const val YOUTUBE_PACKAGE_SIGNATURE = "24bb24c05e47e0aefa68a58a766179d9b613a600"
+
+/**
+ * `GooglePlayServicesUtil` availability check (`Ltph;->b(Landroid/content/Context;I)I` in 21.46.524).
+ * Returning `0` (`ConnectionResult.SUCCESS`) makes the app accept GmsCore.
+ */
+internal object GooglePlayUtilityFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "I",
+    parameters = listOf("L", "I"),
+    strings = listOf("MetadataValueReader", "This should never happen.", "com.google.android.gms"),
+)
+
+/** Throws "Google Play Services not available" (`Ltph;->d(Landroid/content/Context;I)V` in 21.46.524). */
+internal object ServiceCheckFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    returnType = "V",
+    parameters = listOf("L", "I"),
+    strings = listOf("Google Play Services not available"),
+)
+
+/**
+ * Device compliance check (`Lizi;->a(Lbwjs;)V` in 21.46.524). GmsCore answering "not compliant"
+ * sends the app to the background and opens `UncertifiedDeviceActivity`. When the check is turned
+ * off the method emits `Boolean.FALSE` to its Rx emitter, so the patch always does that.
+ */
+internal object GmsDeviceComplianceCheckFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("L"),
+    strings = listOf("failsafe_enable_gms_device_compliance_check"),
+)
+
+/**
+ * Account capability lookup (`Lnjk;->w(Landroid/accounts/Account;[Ljava/lang/String;)Ljava/lang/Integer;`
+ * in 21.46.524). GmsCore allows the capabilities it cannot look up, which makes every account a
+ * supervised account.
+ */
+internal object AccountHasCapabilitiesFingerprint : Fingerprint(
+    returnType = "Ljava/lang/Integer;",
+    parameters = listOf("Landroid/accounts/Account;", "[Ljava/lang/String;"),
+    strings = listOf("This call can involve network request. It is unsafe to call from main thread."),
+)
+
+/** Capabilities of supervised accounts, which GmsCore must not grant. */
+private val SUPERVISED_ACCOUNT_CAPABILITIES = listOf(
+    "gmydglldmfya",
+    "gezdimrnmnqxa",
+    "ge3tqnrnmnqxa",
+    "gmzdelldmfya",
+)
+
+@Suppress("unused")
+val gmsCoreSupportPatch = patch(
+    name = "GmsCore support",
+    description = "Lets the renamed YouTube use microG RE (GmsCore, package `app.revanced.android.gms`) instead of " +
+        "Google Play services, so you can sign in with a Google account. Required for non-root installs; " +
+        "microG RE must be installed. " +
+        "Requires \"Change package name\".",
+    default = true,
+) {
+    category("Misc")
+    compatibleWith(*AppCompatibilities.youtube())
+    dependsOn(changePackageNamePatch)
+
+    // Required whenever the app is installed as a separate, re-signed app: Google Play services
+    // rejects it, so Google sign-in only works through GmsCore. A mount install keeps the
+    // original package name and uses Google Play services.
+    availability { installer, _ ->
+        when (installer) {
+            InstallerType.MOUNT -> PatchAvailability.UNAVAILABLE
+            InstallerType.STANDARD, InstallerType.SHIZUKU -> PatchAvailability.REQUIRED
+        }
+    }
+
+    execute {
+        // Bytecode changes located by strings first, before those strings are replaced below.
+        GooglePlayUtilityFingerprint.method.addInstructions(
+            0,
+            """
+                const/4 v0, 0x0
+                return v0
+            """.trimIndent(),
+        )
+
+        ServiceCheckFingerprint.method.addInstructions(0, "return-void")
+
+        GmsDeviceComplianceCheckFingerprint.method.apply {
+            val emitter = instructions.firstNotNullOfOrNull { instruction ->
+                if (instruction.opcode != Opcode.INVOKE_VIRTUAL) return@firstNotNullOfOrNull null
+                instruction.getReference<MethodReference>()?.takeIf { reference ->
+                    reference.returnType == "V" &&
+                        reference.parameterTypes.map { it.toString() } == listOf("Ljava/lang/Object;")
+                }
+            } ?: throw PatchException("Rx emitter call not found in $definingClass->$name")
+            val emitterReference = "${emitter.definingClass}->${emitter.name}(Ljava/lang/Object;)V"
+            addInstructions(
+                0,
+                """
+                    sget-object v0, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;
+                    invoke-virtual { p1, v0 }, $emitterReference
+                    return-void
+                """.trimIndent(),
+            )
+        }
+
+        AccountHasCapabilitiesFingerprint.method.apply {
+            val checks = SUPERVISED_ACCOUNT_CAPABILITIES.joinToString("\n") { capability ->
+                """
+                    const-string v3, "$capability"
+                    invoke-virtual { v3, v2 }, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+                    move-result v3
+                    if-nez v3, :deny_capability
+                """.trimIndent()
+            }
+            // Same answer as Google Play services for an account without the capability.
+            addInstructionsWithLabels(
+                0,
+                """
+                    if-eqz p2, :ask_gms_core
+                    array-length v0, p2
+                    const/4 v1, 0x0
+                    :next_capability
+                    if-ge v1, v0, :ask_gms_core
+                    aget-object v2, p2, v1
+                """.trimIndent() + "\n" + checks + "\n" + """
+                    add-int/lit8 v1, v1, 0x1
+                    goto :next_capability
+                    :deny_capability
+                    const/4 v0, 0x2
+                    invoke-static { v0 }, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+                    move-result-object v0
+                    return-object v0
+                    :ask_gms_core
+                    nop
+                """.trimIndent(),
+            )
+        }
+
+        // Point Google Play services names in the code at GmsCore.
+        val exactReplacements = mapOf(
+            "com.google" to GMS_CORE_VENDOR_GROUP_ID,
+            "com.google.android.gms" to "$GMS_CORE_VENDOR_GROUP_ID.android.gms",
+        ) + (GmsCoreConstants.PERMISSIONS + GmsCoreConstants.ACTIONS + GmsCoreConstants.AUTHORITIES)
+            .associateWith { it.replace("com.google", GMS_CORE_VENDOR_GROUP_ID) }
+
+        fun contentUriReplacement(string: String): String? {
+            for (authority in GmsCoreConstants.AUTHORITIES) {
+                val prefix = "content://$authority"
+                if (string.startsWith(prefix)) {
+                    return "content://" + authority.replace("com.google", GMS_CORE_VENDOR_GROUP_ID) +
+                        string.removePrefix(prefix)
+                }
+            }
+            return null
+        }
+
+        fun replaceStrings(classDefs: Collection<ClassDef>, replacement: (String) -> String?) {
+            classDefs.forEach { classDef ->
+                mutableClassDefBy(classDef).methods.forEach { method ->
+                    val instructions = method.implementation?.instructions?.toList() ?: return@forEach
+                    instructions.forEachIndexed { index, instruction ->
+                        if (instruction.opcode != Opcode.CONST_STRING && instruction.opcode != Opcode.CONST_STRING_JUMBO) {
+                            return@forEachIndexed
+                        }
+                        val string = ((instruction as ReferenceInstruction).reference as StringReference).string
+                        val replaced = replacement(string) ?: return@forEachIndexed
+                        method.replaceInstruction(
+                            index,
+                            BuilderInstruction21c(
+                                Opcode.CONST_STRING,
+                                (instruction as OneRegisterInstruction).registerA,
+                                ImmutableStringReference(replaced),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
+        exactReplacements.forEach { (from, to) ->
+            replaceStrings(classDefByStrings(from)) { string -> to.takeIf { string == from } }
+        }
+        replaceStrings(classDefByStrings("content://", StringComparisonType.STARTS_WITH)) { contentUriReplacement(it) }
+
+        resourceXml("AndroidManifest.xml").use { manifest ->
+            // GCM permissions and actions of Google Play services.
+            manifest.elements().forEach { element ->
+                element.attributeNames.toList().forEach { name ->
+                    val value = element.attribute(name) ?: return@forEach
+                    val replaced = value.replace("com.google.android.c2dm", "$GMS_CORE_VENDOR_GROUP_ID.android.c2dm")
+                    if (replaced != value) element.setAttribute(name, replaced)
+                }
+            }
+
+            // GmsCore reports the original package name and signature to Google.
+            val application = manifest.elements("application").first()
+            application.appendChild("meta-data") {
+                setAttribute("android:name", "$GMS_CORE_VENDOR_GROUP_ID.android.gms.SPOOFED_PACKAGE_NAME")
+                setAttribute("android:value", AppCompatibilities.YOUTUBE_PACKAGE)
+            }
+            application.appendChild("meta-data") {
+                setAttribute("android:name", "$GMS_CORE_VENDOR_GROUP_ID.android.gms.SPOOFED_PACKAGE_SIGNATURE")
+                setAttribute("android:value", YOUTUBE_PACKAGE_SIGNATURE)
+            }
+            application.appendChild("meta-data") {
+                setAttribute("android:name", "app.revanced.MICROG_PACKAGE_NAME")
+                setAttribute("android:value", "$GMS_CORE_VENDOR_GROUP_ID.android.gms")
+            }
+
+            // Android 11+ only lets the app bind to packages it declares in <queries>.
+            val queries = manifest.elements("queries").firstOrNull()
+                ?: manifest.root.appendChild("queries")
+            queries.appendChild("package") {
+                setAttribute("android:name", "$GMS_CORE_VENDOR_GROUP_ID.android.gms")
+            }
+        }
+    }
+}
+
+/**
+ * Permissions, intent actions and content provider authorities of Google Play services that
+ * GmsCore provides under its own package prefix. Copied from Morphe's GmsCore support patch.
+ */
+private object GmsCoreConstants {
+    /**
+     * All permissions.
+     */
+    val PERMISSIONS = setOf(
+        "com.google.android.c2dm.permission.RECEIVE",
+        "com.google.android.c2dm.permission.SEND",
+        "com.google.android.gms.auth.api.phone.permission.SEND",
+        "com.google.android.gms.permission.AD_ID",
+        "com.google.android.gms.permission.AD_ID_NOTIFICATION",
+        "com.google.android.gms.permission.CAR_FUEL",
+        "com.google.android.gms.permission.CAR_INFORMATION",
+        "com.google.android.gms.permission.CAR_MILEAGE",
+        "com.google.android.gms.permission.CAR_SPEED",
+        "com.google.android.gms.permission.CAR_VENDOR_EXTENSION",
+        "com.google.android.googleapps.permission.GOOGLE_AUTH",
+        "com.google.android.googleapps.permission.GOOGLE_AUTH.cp",
+        "com.google.android.googleapps.permission.GOOGLE_AUTH.local",
+        "com.google.android.googleapps.permission.GOOGLE_AUTH.mail",
+        "com.google.android.googleapps.permission.GOOGLE_AUTH.writely",
+        "com.google.android.gtalkservice.permission.GTALK_SERVICE",
+        "com.google.android.providers.gsf.permission.READ_GSERVICES",
+    )
+
+    /**
+     * All intent actions.
+     */
+    val ACTIONS = setOf(
+        "com.google.android.c2dm.intent.RECEIVE",
+        "com.google.android.c2dm.intent.REGISTER",
+        "com.google.android.c2dm.intent.UNREGISTER",
+        "com.google.android.contextmanager.service.ContextManagerService.START",
+        "com.google.android.gcm.intent.SEND",
+        "com.google.android.gms.accounts.ACCOUNT_SERVICE",
+        "com.google.android.gms.accountsettings.ACCOUNT_PREFERENCES_SETTINGS",
+        "com.google.android.gms.accountsettings.action.BROWSE_SETTINGS",
+        "com.google.android.gms.accountsettings.action.VIEW_SETTINGS",
+        "com.google.android.gms.accountsettings.MY_ACCOUNT",
+        "com.google.android.gms.accountsettings.PRIVACY_SETTINGS",
+        "com.google.android.gms.accountsettings.SECURITY_SETTINGS",
+        "com.google.android.gms.ads.gservice.START",
+        "com.google.android.gms.ads.identifier.service.EVENT_ATTESTATION",
+        "com.google.android.gms.ads.service.CACHE",
+        "com.google.android.gms.ads.service.CONSENT_LOOKUP",
+        "com.google.android.gms.ads.service.HTTP",
+        "com.google.android.gms.analytics.service.START",
+        "com.google.android.gms.appstate.service.START",
+        "com.google.android.gms.appusage.service.START",
+        "com.google.android.gms.asterism.service.START",
+        "com.google.android.gms.audiomodem.service.AudioModemService.START",
+        "com.google.android.gms.audit.service.START",
+        "com.google.android.gms.auth.account.authapi.START",
+        "com.google.android.gms.auth.account.authenticator.auto.service.START",
+        "com.google.android.gms.auth.account.authenticator.chromeos.START",
+        "com.google.android.gms.auth.account.authenticator.tv.service.START",
+        "com.google.android.gms.auth.account.data.service.START",
+        "com.google.android.gms.auth.api.credentials.PICKER",
+        "com.google.android.gms.auth.api.credentials.service.START",
+        "com.google.android.gms.auth.api.identity.service.authorization.START",
+        "com.google.android.gms.auth.api.identity.service.credentialsaving.START",
+        "com.google.android.gms.auth.api.identity.service.signin.START",
+        "com.google.android.gms.auth.api.phone.service.InternalService.START",
+        "com.google.android.gms.auth.api.signin.service.START",
+        "com.google.android.gms.auth.be.appcert.AppCertService",
+        "com.google.android.gms.auth.blockstore.service.START",
+        "com.google.android.gms.auth.config.service.START",
+        "com.google.android.gms.auth.cryptauth.cryptauthservice.START",
+        "com.google.android.gms.auth.GOOGLE_SIGN_IN",
+        "com.google.android.gms.auth.login.LOGIN",
+        "com.google.android.gms.auth.proximity.devicesyncservice.START",
+        "com.google.android.gms.auth.proximity.securechannelservice.START",
+        "com.google.android.gms.auth.proximity.START",
+        "com.google.android.gms.auth.service.START",
+        "com.google.android.gms.backup.ACTION_BACKUP_SETTINGS",
+        "com.google.android.gms.backup.G1_BACKUP",
+        "com.google.android.gms.backup.G1_RESTORE",
+        "com.google.android.gms.backup.GMS_MODULE_RESTORE",
+        "com.google.android.gms.beacon.internal.IBleService.START",
+        "com.google.android.gms.car.service.START",
+        "com.google.android.gms.carrierauth.service.START",
+        "com.google.android.gms.cast.firstparty.START",
+        "com.google.android.gms.cast.remote_display.service.START",
+        "com.google.android.gms.cast.service.BIND_CAST_DEVICE_CONTROLLER_SERVICE",
+        "com.google.android.gms.cast_mirroring.service.START",
+        "com.google.android.gms.checkin.BIND_TO_SERVICE",
+        "com.google.android.gms.chromesync.service.START",
+        "com.google.android.gms.clearcut.service.START",
+        "com.google.android.gms.common.account.CHOOSE_ACCOUNT",
+        "com.google.android.gms.common.download.START",
+        "com.google.android.gms.common.service.START",
+        "com.google.android.gms.common.telemetry.service.START",
+        "com.google.android.gms.config.START",
+        "com.google.android.gms.constellation.service.START",
+        "com.google.android.gms.credential.manager.service.firstparty.START",
+        "com.google.android.gms.deviceconnection.service.START",
+        "com.google.android.gms.drive.ApiService.RESET_AFTER_BOOT",
+        "com.google.android.gms.drive.ApiService.START",
+        "com.google.android.gms.drive.ApiService.STOP",
+        "com.google.android.gms.droidguard.service.INIT",
+        "com.google.android.gms.droidguard.service.PING",
+        "com.google.android.gms.droidguard.service.START",
+        "com.google.android.gms.enterprise.loader.service.START",
+        "com.google.android.gms.facs.cache.service.START",
+        "com.google.android.gms.facs.internal.service.START",
+        "com.google.android.gms.feedback.internal.IFeedbackService",
+        "com.google.android.gms.fido.credentialstore.internal_service.START",
+        "com.google.android.gms.fido.fido2.privileged.START",
+        "com.google.android.gms.fido.fido2.regular.START",
+        "com.google.android.gms.fido.fido2.zeroparty.START",
+        "com.google.android.gms.fido.sourcedevice.service.START",
+        "com.google.android.gms.fido.targetdevice.internal_service.START",
+        "com.google.android.gms.fido.u2f.privileged.START",
+        "com.google.android.gms.fido.u2f.thirdparty.START",
+        "com.google.android.gms.fido.u2f.zeroparty.START",
+        "com.google.android.gms.fitness.BleApi",
+        "com.google.android.gms.fitness.ConfigApi",
+        "com.google.android.gms.fitness.GoalsApi",
+        "com.google.android.gms.fitness.GoogleFitnessService.START",
+        "com.google.android.gms.fitness.HistoryApi",
+        "com.google.android.gms.fitness.InternalApi",
+        "com.google.android.gms.fitness.RecordingApi",
+        "com.google.android.gms.fitness.SensorsApi",
+        "com.google.android.gms.fitness.SessionsApi",
+        "com.google.android.gms.fonts.service.START",
+        "com.google.android.gms.freighter.service.START",
+        "com.google.android.gms.games.internal.connect.service.START",
+        "com.google.android.gms.games.PLAY_GAMES_UPGRADE",
+        "com.google.android.gms.games.service.START",
+        "com.google.android.gms.gass.START",
+        "com.google.android.gms.gmscompliance.service.START",
+        "com.google.android.gms.googlehelp.HELP",
+        "com.google.android.gms.googlehelp.service.GoogleHelpService.START",
+        "com.google.android.gms.growth.service.START",
+        "com.google.android.gms.herrevad.services.LightweightNetworkQualityAndroidService.START",
+        "com.google.android.gms.icing.INDEX_SERVICE",
+        "com.google.android.gms.icing.LIGHTWEIGHT_INDEX_SERVICE",
+        "com.google.android.gms.identity.service.BIND",
+        "com.google.android.gms.inappreach.service.START",
+        "com.google.android.gms.instantapps.START",
+        "com.google.android.gms.kids.service.START",
+        "com.google.android.gms.languageprofile.service.START",
+        "com.google.android.gms.learning.internal.dynamitesupport.START",
+        "com.google.android.gms.learning.intservice.START",
+        "com.google.android.gms.learning.predictor.START",
+        "com.google.android.gms.learning.trainer.START",
+        "com.google.android.gms.learning.training.background.START",
+        "com.google.android.gms.location.places.GeoDataApi",
+        "com.google.android.gms.location.places.PlaceDetectionApi",
+        "com.google.android.gms.location.places.PlacesApi",
+        "com.google.android.gms.location.reporting.service.START",
+        "com.google.android.gms.location.settings.LOCATION_HISTORY",
+        "com.google.android.gms.location.settings.LOCATION_REPORTING_SETTINGS",
+        "com.google.android.location.internal.GoogleLocationManagerService",
+        "com.google.android.gms.locationsharing.api.START",
+        "com.google.android.gms.locationsharingreporter.service.START",
+        "com.google.android.gms.lockbox.service.START",
+        "com.google.android.gms.matchstick.lighter.service.START",
+        "com.google.android.gms.mdm.services.DeviceManagerApiService.START",
+        "com.google.android.gms.mdm.services.START",
+        "com.google.android.gms.mdns.service.START",
+        "com.google.android.gms.measurement.START",
+        "com.google.android.gms.nearby.bootstrap.service.NearbyBootstrapService.START",
+        "com.google.android.gms.nearby.connection.service.START",
+        "com.google.android.gms.nearby.fastpair.START",
+        "com.google.android.gms.nearby.messages.service.NearbyMessagesService.START",
+        "com.google.android.gms.nearby.sharing.service.NearbySharingService.START",
+        "com.google.android.gms.nearby.sharing.START_SERVICE",
+        "com.google.android.gms.notifications.service.START",
+        "com.google.android.gms.ocr.service.internal.START",
+        "com.google.android.gms.ocr.service.START",
+        "com.google.android.gms.oss.licenses.service.START",
+        "com.google.android.gms.payse.service.BIND",
+        "com.google.android.gms.people.contactssync.service.START",
+        "com.google.android.gms.people.service.START",
+        "com.google.android.gms.phenotype.service.START",
+        "com.google.android.gms.photos.autobackup.service.START",
+        "com.google.android.gms.playlog.service.START",
+        "com.google.android.gms.plus.service.default.INTENT",
+        "com.google.android.gms.plus.service.image.INTENT",
+        "com.google.android.gms.plus.service.internal.START",
+        "com.google.android.gms.plus.service.START",
+        "com.google.android.gms.potokens.service.START",
+        "com.google.android.gms.pseudonymous.service.START",
+        "com.google.android.gms.rcs.START",
+        "com.google.android.gms.reminders.service.START",
+        "com.google.android.gms.romanesco.MODULE_BACKUP_AGENT",
+        "com.google.android.gms.romanesco.service.START",
+        "com.google.android.gms.safetynet.service.START",
+        "com.google.android.gms.scheduler.ACTION_PROXY_SCHEDULE",
+        "com.google.android.gms.search.service.SEARCH_AUTH_START",
+        "com.google.android.gms.semanticlocation.service.START_ODLH",
+        "com.google.android.gms.sesame.service.BIND",
+        "com.google.android.gms.settings.EXPOSURE_NOTIFICATION_SETTINGS",
+        "com.google.android.gms.setup.auth.SecondDeviceAuth.START",
+        "com.google.android.gms.signin.service.START",
+        "com.google.android.gms.smartdevice.d2d.SourceDeviceService.START",
+        "com.google.android.gms.smartdevice.d2d.TargetDeviceService.START",
+        "com.google.android.gms.smartdevice.directtransfer.SourceDirectTransferService.START",
+        "com.google.android.gms.smartdevice.directtransfer.TargetDirectTransferService.START",
+        "com.google.android.gms.smartdevice.postsetup.PostSetupService.START",
+        "com.google.android.gms.smartdevice.setup.accounts.AccountsService.START",
+        "com.google.android.gms.smartdevice.wifi.START_WIFI_HELPER_SERVICE",
+        "com.google.android.gms.social.location.activity.service.START",
+        "com.google.android.gms.speech.service.START",
+        "com.google.android.gms.statementservice.EXECUTE",
+        "com.google.android.gms.stats.ACTION_UPLOAD_DROPBOX_ENTRIES",
+        "com.google.android.gms.tapandpay.service.BIND",
+        "com.google.android.gms.telephonyspam.service.START",
+        "com.google.android.gms.testsupport.service.START",
+        "com.google.android.gms.thunderbird.service.START",
+        "com.google.android.gms.trustagent.BridgeApi.START",
+        "com.google.android.gms.trustagent.StateApi.START",
+        "com.google.android.gms.trustagent.trustlet.trustletmanagerservice.BIND",
+        "com.google.android.gms.trustlet.bluetooth.service.BIND",
+        "com.google.android.gms.trustlet.connectionlessble.service.BIND",
+        "com.google.android.gms.trustlet.face.service.BIND",
+        "com.google.android.gms.trustlet.nfc.service.BIND",
+        "com.google.android.gms.trustlet.onbody.service.BIND",
+        "com.google.android.gms.trustlet.place.service.BIND",
+        "com.google.android.gms.trustlet.voiceunlock.service.BIND",
+        "com.google.android.gms.udc.service.START",
+        "com.google.android.gms.update.START_API_SERVICE",
+        "com.google.android.gms.update.START_SERVICE",
+        "com.google.android.gms.update.START_SINGLE_USER_API_SERVICE",
+        "com.google.android.gms.update.START_TV_API_SERVICE",
+        "com.google.android.gms.usagereporting.service.START",
+        "com.google.android.gms.userlocation.service.START",
+        "com.google.android.gms.vehicle.cabin.service.START",
+        "com.google.android.gms.vehicle.climate.service.START",
+        "com.google.android.gms.vehicle.info.service.START",
+        "com.google.android.gms.wallet.firstparty.ACTION_PURCHASE_MANAGER",
+        "com.google.android.gms.wallet.service.BIND",
+        "com.google.android.gms.walletp2p.service.firstparty.BIND",
+        "com.google.android.gms.walletp2p.service.zeroparty.BIND",
+        "com.google.android.gms.wearable.BIND",
+        "com.google.android.gms.wearable.BIND_LISTENER",
+        "com.google.android.gms.wearable.DATA_CHANGED",
+        "com.google.android.gms.wearable.MESSAGE_RECEIVED",
+        "com.google.android.gms.wearable.NODE_CHANGED",
+        "com.google.android.gsf.action.GET_GLS",
+        "com.google.android.location.settings.LOCATION_REPORTING_SETTINGS",
+        "com.google.android.mdd.service.START",
+        "com.google.android.mdh.service.listener.START",
+        "com.google.android.mdh.service.START",
+        "com.google.android.mobstore.service.START",
+        "com.google.iid.TOKEN_REQUEST",
+        "com.google.android.gms.location.places.ui.PICK_PLACE",
+    )
+
+    /**
+     * All content provider authorities.
+     */
+    val AUTHORITIES = setOf(
+        "com.google.android.gms.auth.accounts",
+        "com.google.android.gms.chimera",
+        "com.google.android.gms.fonts",
+        "com.google.android.gms.phenotype",
+        "com.google.android.gsf.gservices",
+        "com.google.android.gsf.subscribedfeeds",
+        "com.google.settings",
+    )
+}
+

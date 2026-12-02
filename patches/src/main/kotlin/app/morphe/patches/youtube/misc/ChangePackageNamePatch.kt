@@ -60,7 +60,7 @@ val changePackageNamePatch = patch(
     description = "Installs the patched YouTube under a different package name, next to the original app " +
         "(the original cannot be replaced by an app with another signature). Renames the app's own permissions, " +
         "content providers and launcher shortcuts so both apps can be installed together. " +
-        "Signing in with a Google account needs GmsCore (microG) support, which this bundle does not provide.",
+        "Signing in with a Google account needs the \"GmsCore support\" patch and microG RE.",
     default = true,
 ) {
     category("Misc")
