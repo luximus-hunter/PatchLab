@@ -2,7 +2,7 @@ package app.morphe.patches.youtube.cast
 
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.shared.compat.AppCompatibilities
-import app.morphe.util.keepViewHidden
+import app.morphe.util.hideViewAfterConstruction
 
 @Suppress("unused")
 val hideCastButtonsPatch = patch(
@@ -15,7 +15,7 @@ val hideCastButtonsPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        MdxMediaRouteButtonCtorFingerprint.classDef.keepViewHidden()
-        MdxEntryPointButtonCtorFingerprint.classDef.keepViewHidden()
+        MdxMediaRouteButtonCtorFingerprint.method.hideViewAfterConstruction()
+        MdxEntryPointButtonCtorFingerprint.method.hideViewAfterConstruction()
     }
 }

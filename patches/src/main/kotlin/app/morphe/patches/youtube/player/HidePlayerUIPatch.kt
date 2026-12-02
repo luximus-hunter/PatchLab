@@ -2,7 +2,7 @@ package app.morphe.patches.youtube.player
 
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.shared.compat.AppCompatibilities
-import app.morphe.util.keepViewHidden
+import app.morphe.util.hideViewAfterConstruction
 
 @Suppress("unused")
 val disableQuickSeekBloomPatch = patch(
@@ -14,8 +14,8 @@ val disableQuickSeekBloomPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        TapBloomViewCtorFingerprint.classDef.keepViewHidden()
-        CircularClipTapBloomCtorFingerprint.classDef.keepViewHidden()
+        TapBloomViewCtorFingerprint.method.hideViewAfterConstruction()
+        CircularClipTapBloomCtorFingerprint.method.hideViewAfterConstruction()
     }
 }
 
@@ -29,7 +29,7 @@ val disableHeatMarkerPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        HeatMarkerViewCtorFingerprint.classDef.keepViewHidden()
+        HeatMarkerViewCtorFingerprint.method.hideViewAfterConstruction()
     }
 }
 
@@ -43,22 +43,22 @@ val disableSubtitlesPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        SubtitleWindowViewCtorFingerprint.classDef.keepViewHidden()
-        SubtitleViewCtorFingerprint.classDef.keepViewHidden()
+        SubtitleWindowViewCtorFingerprint.method.hideViewAfterConstruction()
+        SubtitleViewCtorFingerprint.method.hideViewAfterConstruction()
     }
 }
 
 @Suppress("unused")
 val disablePlayerSupplementalUiPatch = patch(
     name = "Hide supplemental player surfaces",
-    description = "Hides the core `PlayerView` container (and the Shorts and trim players that extend it). " +
-        "Intended only for testing: hiding `PlayerView` removes video rendering entirely.",
+    description = "Hides the core `PlayerView` container and the VR welcome screen. Intended only for testing: " +
+        "hiding `PlayerView` removes video rendering entirely.",
     default = false,
 ) {
     category("Player")
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        PlayerViewCtorFingerprint.classDef.keepViewHidden()
+        PlayerViewCtorFingerprint.method.hideViewAfterConstruction()
     }
 }

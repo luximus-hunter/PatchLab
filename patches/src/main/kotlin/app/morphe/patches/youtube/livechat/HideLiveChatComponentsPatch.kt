@@ -2,7 +2,7 @@ package app.morphe.patches.youtube.livechat
 
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.shared.compat.AppCompatibilities
-import app.morphe.util.keepViewHidden
+import app.morphe.util.hideViewAfterConstruction
 
 @Suppress("unused")
 val hideLiveChatComponentsPatch = patch(
@@ -15,8 +15,8 @@ val hideLiveChatComponentsPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        LiveChatRecyclerViewCtorFingerprint.classDef.keepViewHidden()
-        LiveChatBannerCtorFingerprint.classDef.keepViewHidden()
-        LiveChatSwipeableCtorFingerprint.classDef.keepViewHidden()
+        LiveChatRecyclerViewCtorFingerprint.method.hideViewAfterConstruction()
+        LiveChatBannerCtorFingerprint.method.hideViewAfterConstruction()
+        LiveChatSwipeableCtorFingerprint.method.hideViewAfterConstruction()
     }
 }

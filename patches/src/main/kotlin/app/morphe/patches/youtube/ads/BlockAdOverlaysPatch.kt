@@ -2,7 +2,7 @@ package app.morphe.patches.youtube.ads
 
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.shared.compat.AppCompatibilities
-import app.morphe.util.keepViewHidden
+import app.morphe.util.hideViewAfterConstruction
 
 @Suppress("unused")
 val blockAdOverlaysPatch = patch(
@@ -15,8 +15,8 @@ val blockAdOverlaysPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        BrandInteractionCtorFingerprint.classDef.keepViewHidden()
-        InfoChipCtorFingerprint.classDef.keepViewHidden()
+        BrandInteractionCtorFingerprint.method.hideViewAfterConstruction()
+        InfoChipCtorFingerprint.method.hideViewAfterConstruction()
     }
 }
 
@@ -31,7 +31,7 @@ val blockAdTextOverlaysPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        AdCountdownTextViewCtorFingerprint.classDef.keepViewHidden()
-        AdProgressTextViewCtorFingerprint.classDef.keepViewHidden()
+        AdCountdownTextViewCtorFingerprint.method.hideViewAfterConstruction()
+        AdProgressTextViewCtorFingerprint.method.hideViewAfterConstruction()
     }
 }
