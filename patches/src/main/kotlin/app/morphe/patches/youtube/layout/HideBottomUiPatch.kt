@@ -3,6 +3,7 @@ package app.morphe.patches.youtube.layout
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.keepViewHidden
+import app.morphe.util.returnEarly
 
 @Suppress("unused")
 val hidePromoSnackbarsPatch = patch(
@@ -56,6 +57,9 @@ val hideNavBarDividerPatch = patch(
     compatibleWith(*AppCompatibilities.youtube())
 
     execute {
-        NavigationBarDividerCtorFingerprint.classDef.keepViewHidden()
+        // NavigationBarDividerLayout wraps the root app container (`AccessibilityLayerLayout`).
+        // Hiding the ViewGroup collapses the entire UI to 0x0; returning early from onDraw(Canvas)
+        // removes only the divider line drawn via Canvas.drawRect.
+        NavigationBarDividerOnDrawFingerprint.method.returnEarly()
     }
 }

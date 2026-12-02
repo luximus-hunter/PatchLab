@@ -86,9 +86,7 @@ internal object AppCompatibilities {
                 AppTarget(
                     version = "21.46.524",
                     versionCode = YOUTUBE_21_46_524_VERSION_CODE,
-                    isExperimental = true,
                     minSdk = YOUTUBE_21_46_524_MIN_SDK,
-                    description = YOUTUBE_EXPERIMENTAL_NOTE,
                 ),
             ),
         ),

@@ -55,11 +55,13 @@ internal object CinematicImageViewCtorFingerprint : Fingerprint(
 )
 
 /**
- * `NavigationBarDividerLayout` draws the divider above the bottom navigation bar.
+ * `NavigationBarDividerLayout` wraps the root app content (`AccessibilityLayerLayout`) and draws
+ * the hairline divider above the bottom navigation bar inside `onDraw(Canvas)`.
  */
-internal object NavigationBarDividerCtorFingerprint : Fingerprint(
+internal object NavigationBarDividerOnDrawFingerprint : Fingerprint(
     definingClass = NAV_BAR_DIVIDER_DESCRIPTOR,
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
+    name = "onDraw",
+    accessFlags = listOf(AccessFlags.PROTECTED, AccessFlags.FINAL),
     returnType = "V",
-    parameters = listOf("Landroid/content/Context;"),
+    parameters = listOf("Landroid/graphics/Canvas;"),
 )

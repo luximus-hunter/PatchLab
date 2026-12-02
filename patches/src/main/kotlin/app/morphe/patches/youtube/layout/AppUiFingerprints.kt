@@ -65,3 +65,15 @@ internal object OfflineArrowViewCtorFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("Landroid/content/Context;"),
 )
+
+/**
+ * Startup launch splash controller that initializes the Rive/Lottie splash overlay (`ThemeColor`,
+ * `SplashScreen.setOnExitAnimationListener`). Returning early skips the in-app launch animation
+ * cleanly, matching YouTube's built-in flag-disabled branch.
+ */
+internal object StartupSplashAnimationFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = emptyList(),
+    strings = listOf("ThemeColor"),
+)

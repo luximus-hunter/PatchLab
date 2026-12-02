@@ -3,6 +3,7 @@ package app.morphe.patches.youtube.layout
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.keepViewHidden
+import app.morphe.util.returnEarly
 
 @Suppress("unused")
 val hideTutorialClingsPatch = patch(
@@ -45,5 +46,20 @@ val hideOfflineArrowPatch = patch(
 
     execute {
         OfflineArrowViewCtorFingerprint.classDef.keepViewHidden()
+    }
+}
+
+@Suppress("unused")
+val disableStartupSplashAnimationPatch = patch(
+    name = "Disable startup splash animation",
+    description = "Skips YouTube's in-app Rive/Lottie launch splash animation so cold start opens " +
+        "directly into the UI without risking a blank screen.",
+    default = true,
+) {
+    category("Layout")
+    compatibleWith(*AppCompatibilities.youtube())
+
+    execute {
+        StartupSplashAnimationFingerprint.method.returnEarly()
     }
 }
