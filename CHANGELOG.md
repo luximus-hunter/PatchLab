@@ -1,3 +1,9 @@
+## [0.9.5](https://github.com/stivencop-lab/PatchLab/compare/v0.9.4...v0.9.5) (2026-12-02)
+
+### 🐛 Bug Fixes
+
+* **youtube:** remove experimental flag from all targets ([#15](https://github.com/stivencop-lab/PatchLab/issues/15)) ([15a177e](https://github.com/stivencop-lab/PatchLab/commit/15a177eb472987e40b4c9ffc32d859db8c89a2e7))
+
 ## [0.9.4](https://github.com/stivencop-lab/PatchLab/compare/v0.9.3...v0.9.4) (2026-12-02)
 
 ### 🐛 Bug Fixes
