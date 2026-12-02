@@ -239,8 +239,14 @@ val gmsCoreSupportPatch = patch(
                     move-result-object v0
                     if-eqz v0, :gms_core_missing
                     invoke-virtual { v0 }, Landroid/content/ContentProviderClient;->close()V
+                    const-string v0, "PatchLab"
+                    const-string v1, "MicroG-RE OK: el provider gservices responde"
+                    invoke-static { v0, v1 }, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
                     return-void
                     :gms_core_missing
+                    const-string v0, "PatchLab"
+                    const-string v1, "MicroG-RE NO responde: no instalado o sin permiso en segundo plano"
+                    invoke-static { v0, v1 }, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;)I
                     const-string v0, "$MICROG_RE_MISSING_MESSAGE"
                     const/4 v1, 0x1
                     invoke-static { p0, v0, v1 }, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
