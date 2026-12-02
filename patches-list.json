@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "patches": [
     {
       "name": "Allow screenshots and screen recording",
@@ -69,13 +69,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -85,7 +85,7 @@
     },
     {
       "name": "Alternative Hide Ads (clean-room)",
-      "description": "Hides the five ad player UI components (`AdHighlightLayout`, `SkipAdButton`, `AdCountdownView`, `AdProgressView`, `AdDisclosureBannerView`) after construction so they never become visible.",
+      "description": "Keeps four ad player UI components hidden (`AdHighlightLayout`, `AdCountdownView`, `AdProgressView`, `AdDisclosureBannerView`). The ad video itself still plays, and the Skip button is left visible so ads can still be skipped.",
       "default": true,
       "category": "Ads",
       "compatiblePackages": [
@@ -116,13 +116,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -166,7 +166,7 @@
     },
     {
       "name": "Block ad WebViews",
-      "description": "Hides `AdsWebView` and `PlayableAdWebView` after construction so display and playable ad pages never become visible, and stops `AdsWebView` from attaching to a window.",
+      "description": "Keeps `AdsWebView` and `PlayableAdWebView` hidden so display and playable ad pages never become visible, and stops `AdsWebView` from resizing itself to fill its container when it is attached.",
       "default": true,
       "category": "Ads",
       "compatiblePackages": [
@@ -197,13 +197,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -244,13 +244,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -291,13 +291,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -544,53 +544,6 @@
       "options": []
     },
     {
-      "name": "Bypass consent dialog delay",
-      "description": "Skips the OneTrust/GDPR consent WebView initialization at startup. The consent prompt is dismissed immediately, avoiding the blocking delay on launch.",
-      "default": false,
-      "category": "Privacy",
-      "compatiblePackages": [
-        {
-          "packageName": "com.google.android.youtube",
-          "name": "YouTube",
-          "description": null,
-          "apkFileType": null,
-          "appIconColor": "#FF0000",
-          "signatures": [
-            "3d7a1223019aa39d9ea0e3436ab7c0896bfb4fb679f4de5fe7c23f326c8f994a",
-            "5aad2bee6db95d17e05a08d7d1e64c10a1511879154483916b6ae6c7fd9cb0c6"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "21.46.523",
-              "versionCodes": {
-                "ARM64_V8A": 1561314016,
-                "ARMEABI_V7A": 1561314016,
-                "X86_64": 1561314016,
-                "X86": 1561314016
-              },
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            },
-            {
-              "version": "21.46.524",
-              "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
-              },
-              "isExperimental": false,
-              "minSdk": null,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
       "name": "Bypass forced app update",
       "description": "Prevents SplashScreenFragment from displaying the blocking AppUpdateDialog.",
       "default": true,
@@ -626,7 +579,7 @@
     },
     {
       "name": "Bypass forced app update",
-      "description": "Prevents `NewVersionAvailableActivity` from presenting the forced-upgrade screen by returning before its content view is created.",
+      "description": "Stops YouTube from routing to the forced-upgrade screen when the server asks for a newer version, and makes `NewVersionAvailableActivity` close itself and continue to the original screen if it is opened anyway.",
       "default": true,
       "category": "Misc",
       "compatiblePackages": [
@@ -657,13 +610,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -738,13 +691,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -797,13 +750,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -844,13 +797,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -860,7 +813,7 @@
     },
     {
       "name": "Disable app promotional popups",
-      "description": "Disables in-app promotional banners and upgrade prompts controlled by the `Laebr` feature flag system.",
+      "description": "Turns off the app install promotion (`appPromoEnabled`) of the in-player ad overlay.",
       "default": false,
       "category": "Misc",
       "compatiblePackages": [
@@ -891,13 +844,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -938,13 +891,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -954,7 +907,7 @@
     },
     {
       "name": "Disable logging sampler",
-      "description": "Forces YouTube's logging sampler off and stops its batch flush path, reducing background telemetry batching write traffic.",
+      "description": "Makes YouTube treat its server-configured native log sampler as unconfigured, so the server cannot tune which events are sampled.",
       "default": false,
       "category": "Privacy",
       "compatiblePackages": [
@@ -985,13 +938,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -1032,13 +985,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -1079,13 +1032,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -1160,13 +1113,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -1241,13 +1194,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -1288,13 +1241,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -1335,13 +1288,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -1382,13 +1335,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -1429,13 +1382,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -1476,13 +1429,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -1523,13 +1476,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -1570,13 +1523,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -1617,13 +1570,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -1698,13 +1651,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -1745,13 +1698,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -1826,13 +1779,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -1842,7 +1795,7 @@
     },
     {
       "name": "Hide supplemental player surfaces",
-      "description": "Hides the core `PlayerView` container and the VR welcome screen. Intended only for testing: hiding `PlayerView` removes video rendering entirely.",
+      "description": "Hides the core `PlayerView` container (and the Shorts and trim players that extend it). Intended only for testing: hiding `PlayerView` removes video rendering entirely.",
       "default": false,
       "category": "Player",
       "compatiblePackages": [
@@ -1873,13 +1826,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -1920,13 +1873,13 @@
             {
               "version": "21.46.524",
               "versionCodes": {
-                "ARM64_V8A": 1561314017,
-                "ARMEABI_V7A": 1561314017,
-                "X86_64": 1561314017,
-                "X86": 1561314017
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]

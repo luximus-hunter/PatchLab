@@ -1,3 +1,9 @@
+## [0.7.1](https://github.com/stivencop-lab/PatchLab/compare/v0.7.0...v0.7.1) (2026-12-02)
+
+### 🐛 Bug Fixes
+
+* **youtube:** fix crashing and ineffective YouTube patches ([1a54b98](https://github.com/stivencop-lab/PatchLab/commit/1a54b98f0a9561e32607ad04e899cb1ef5b70233)), closes [#5](https://github.com/stivencop-lab/PatchLab/issues/5)
+
 ## [0.7.0](https://github.com/stivencop-lab/PatchLab/compare/v0.6.0...v0.7.0) (2026-12-02)
 
 ### ✨ New Features
