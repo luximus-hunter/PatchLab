@@ -57,7 +57,7 @@ val diagnosticLoggingPatch = patch(
     name = "Diagnostic logging (temporary)",
     description = "Logs startup milestones and two samples of the MainActivity window to logcat with the tag " +
         "`$DIAGNOSTIC_LOG_TAG`. The samples include focus, view bounds, visibility and alpha. For troubleshooting.",
-    default = true,
+    default = false,
 ) {
     category("Misc")
     compatibleWith(*AppCompatibilities.youtube())

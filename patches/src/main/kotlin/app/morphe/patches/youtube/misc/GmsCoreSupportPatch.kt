@@ -10,14 +10,18 @@
  *
  * See the included NOTICE file for GPLv3 Section 7 terms that apply to Morphe contributions.
  *
- * Changes in PatchLab: no Morphe extension is used. The GmsCore install check, the settings
- * entries, the push notification (GNP) fixes and the video stream spoofing of the original are
- * not included.
+ * Changes in PatchLab: no Morphe extension is used. The settings entries and the video stream
+ * spoofing of the original are not included; push notification (GNP) fixes are ported directly.
  */
 
 package app.morphe.patches.youtube.misc
 
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
+import app.morphe.patcher.InstructionLocation.MatchAfterWithin
+import app.morphe.patcher.methodCall
+import app.morphe.patcher.opcode
+import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
@@ -110,6 +114,59 @@ private const val MICROG_RE_MISSING_MESSAGE =
         "Si ya está instalado, ábrelo, añade tu cuenta y quita la optimización de batería de MicroG-RE."
 
 private const val CHECK_GMS_CORE_METHOD = "patchlab_checkGmsCore"
+
+/** GNP registration coroutine (`Lljn;` / `Lijn;` in 21.46.524) expects the original package name. */
+internal object GnpRegistrationTargetSuspendFingerprint : Fingerprint(
+    returnType = "Ljava/lang/Object;",
+    parameters = listOf("Ljava/lang/Object;"),
+    filters = listOf(
+        methodCall(
+            opcode = Opcode.INVOKE_VIRTUAL,
+            smali = "Landroid/content/Context;->getPackageName()Ljava/lang/String;",
+        ),
+        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+        methodCall(
+            opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("Ljava/lang/String;", "L"),
+            returnType = "V",
+            location = MatchAfterWithin(3),
+        ),
+        methodCall(opcode = Opcode.INVOKE_STATIC, parameters = listOf("J", "L"), returnType = "V"),
+        methodCall(opcode = Opcode.INVOKE_STATIC, parameters = listOf("Ljava/lang/String;", "L"), returnType = "V"),
+        methodCall(opcode = Opcode.INVOKE_STATIC, parameters = listOf("J", "L"), returnType = "V"),
+    ),
+)
+
+private fun gnpAndroidHeadersFilters() = listOf(
+    methodCall(smali = "Landroid/content/Context;->getPackageName()Ljava/lang/String;"),
+    opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+    methodCall(
+        parameters = listOf("L", "Ljava/lang/String;"),
+        returnType = "V",
+        location = MatchAfterWithin(3),
+    ),
+    methodCall(
+        parameters = listOf("L", "Ljava/lang/String;"),
+        returnType = "V",
+        location = MatchAfterWithin(5),
+    ),
+)
+
+/** Adds X-Android-Package and X-Android-Cert headers for GNP registration requests. */
+internal object GnpRegistrationHeadersFingerprint : Fingerprint(
+    filters = gnpAndroidHeadersFilters(),
+    strings = listOf("One of Account Name, Zwieback or API Key must be set."),
+)
+
+private object GnpRequestHeadersClassFingerprint : Fingerprint(
+    strings = listOf("One of Account representation or API Key must be set."),
+)
+
+/** Adds X-Android-Package and X-Android-Cert headers for other GNP requests. */
+internal object GnpRequestHeadersFingerprint : Fingerprint(
+    classFingerprint = GnpRequestHeadersClassFingerprint,
+    filters = gnpAndroidHeadersFilters(),
+)
 
 internal object MainActivityOnCreateFingerprint : Fingerprint(
     definingClass = "Lcom/google/android/apps/youtube/app/watchwhile/MainActivity;",
@@ -272,6 +329,38 @@ val gmsCoreSupportPatch = patch(
                 addInstruction(
                     superOnCreateIndex + 1,
                     "invoke-static/range { p0 .. p0 }, ${mainActivity.type}->$CHECK_GMS_CORE_METHOD(Landroid/app/Activity;)V",
+                )
+            }
+        }
+
+        // GNP expects the original Google package and signing cert even when renamed or re-signed.
+        GnpRegistrationTargetSuspendFingerprint.let { match ->
+            val result = match.instructionMatches[1]
+            match.method.replaceInstruction(
+                result.index,
+                BuilderInstruction21c(
+                    Opcode.CONST_STRING,
+                    (result.instruction as OneRegisterInstruction).registerA,
+                    ImmutableStringReference(AppCompatibilities.YOUTUBE_PACKAGE),
+                ),
+            )
+        }
+
+        val originalSignatureUpper = YOUTUBE_PACKAGE_SIGNATURE.uppercase()
+        arrayOf(GnpRegistrationHeadersFingerprint, GnpRequestHeadersFingerprint).forEach { fingerprint ->
+            fingerprint.method.apply {
+                val certHeaderMatch = fingerprint.instructionMatches[3]
+                val certRegister = certHeaderMatch.instruction.registersUsed[2]
+                addInstruction(
+                    certHeaderMatch.index,
+                    "const-string v$certRegister, \"$originalSignatureUpper\"",
+                )
+
+                val packageNameMatch = fingerprint.instructionMatches[1]
+                val packageNameRegister = packageNameMatch.instruction.registersUsed.first()
+                addInstruction(
+                    packageNameMatch.index + 1,
+                    "const-string v$packageNameRegister, \"${AppCompatibilities.YOUTUBE_PACKAGE}\"",
                 )
             }
         }

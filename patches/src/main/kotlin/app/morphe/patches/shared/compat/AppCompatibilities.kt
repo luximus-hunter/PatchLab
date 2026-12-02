@@ -71,6 +71,7 @@ internal object AppCompatibilities {
         Compatibility(
             name = YOUTUBE_NAME,
             packageName = YOUTUBE_PACKAGE,
+            apkFileType = ApkFileType.APK_REQUIRED,
             appIconColor = YOUTUBE_COLOR,
             signatures = setOf(YOUTUBE_SIGNER_SHA256, YOUTUBE_SIGNER_SHA256_V31),
             // Experimental: on 21.46.524 the patched app can show a blank screen after the launch

@@ -128,6 +128,15 @@ val changePackageNamePatch = patch(
             }
         }
 
+        resourceXmlOrNull("res/xml/searchable.xml")?.use { searchable ->
+            searchable.elements("searchable").forEach { elem ->
+                val authority = elem.attribute("android:searchSuggestAuthority") ?: return@forEach
+                if (authority.startsWith("$ORIGINAL_PACKAGE_NAME.")) {
+                    elem.setAttribute("android:searchSuggestAuthority", rename(authority))
+                }
+            }
+        }
+
         PrimesPackageAllowlistFingerprint.method.apply {
             val index = indexOfFirstStringInstructionOrThrow(ORIGINAL_PACKAGE_NAME)
             val register = getInstruction<OneRegisterInstruction>(index).registerA

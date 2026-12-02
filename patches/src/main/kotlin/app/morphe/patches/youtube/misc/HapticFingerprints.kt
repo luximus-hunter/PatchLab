@@ -15,7 +15,6 @@ internal const val HAPTIC_HELPER_DESCRIPTOR = "Lkae;"
  * path instead of patching every call site.
  */
 internal object HapticFeedbackPerformFingerprint : Fingerprint(
-    definingClass = HAPTIC_HELPER_DESCRIPTOR,
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
     parameters = emptyList(),

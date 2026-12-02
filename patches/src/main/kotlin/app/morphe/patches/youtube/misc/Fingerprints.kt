@@ -21,7 +21,6 @@ internal const val SURFACE_VIEW_SECURE_DESCRIPTOR = "Laqbl;"
  * the `b:Z` / `c:Z` state fields.
  */
 internal object FirebaseCollectionToggleFingerprint : Fingerprint(
-    definingClass = FIREBASE_TOGGLE_DESCRIPTOR,
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
     parameters = emptyList(),
@@ -72,7 +71,6 @@ internal object ForcedUpgradeRoutingFingerprint : Fingerprint(
  * inherited `e:Landroid/view/SurfaceView;` field and calls `setSecure(true)`.
  */
 internal object SecureSurfaceViewFingerprint : Fingerprint(
-    definingClass = SURFACE_VIEW_SECURE_DESCRIPTOR,
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
     returnType = "V",
     filters = listOf(
