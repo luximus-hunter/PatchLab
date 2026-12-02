@@ -1,3 +1,9 @@
+## [0.9.1](https://github.com/stivencop-lab/PatchLab/compare/v0.9.0...v0.9.1) (2026-12-02)
+
+### 🐛 Bug Fixes
+
+* **youtube:** let "Change package name" be turned off on its own ([6cff7fd](https://github.com/stivencop-lab/PatchLab/commit/6cff7fd71f3ed6c50546f59fa6c56ae89a21b787))
+
 ## [0.9.0](https://github.com/stivencop-lab/PatchLab/compare/v0.8.0...v0.9.0) (2026-12-02)
 
 ### ✨ New Features

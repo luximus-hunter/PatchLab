@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.9.0** (`main`) · **50 patches** across **5 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.9.1** (`main`) · **50 patches** across **5 apps** · back to [README](README.md)
 
 ---
 
@@ -81,7 +81,7 @@
 | **Disable quick-seek tap bloom animation** | Hides the animated ripple (`TapBloomView`, `CircularClipTapBloomView`) shown while scrubbing. |
 | **Disable subtitle rendering** | Hides both YouTube's native `SubtitleWindowView` and the ExoPlayer/Media3 `SubtitleView`. |
 | **Disable video heatmap/chapter markers** | Hides the chapter/heatmap markers overlay (`HeatMarkerView`) on the seek bar. |
-| **GmsCore support** | Lets the renamed YouTube use microG RE (GmsCore, package `app.revanced.android.gms`) instead of Google Play services, so you can sign in with a Google account. Required for non-root installs; MicroG-RE must be installed (https://github.com/MorpheApp/MicroG-RE/releases/latest). If it cannot be reached on launch, the app says so and opens that page. Requires "Change package name". |
+| **GmsCore support** | Lets YouTube use MicroG-RE (GmsCore, package `app.revanced.android.gms`) instead of Google Play services, so you can sign in with a Google account. Required for non-root installs; MicroG-RE must be installed (https://github.com/MorpheApp/MicroG-RE/releases/latest). If it cannot be reached on launch, the app says so and opens that page. Works with or without "Change package name"; without it, the app keeps the original package name. |
 | **Hide Cast buttons** | Hides the Cast device picker button (`MdxMediaRouteButton`) and the player overlay Cast entry point (`MdxEntryPointButton`). |
 | **Hide Subscribe button on Shorts** | Hides the Subscribe button overlay on Shorts. |
 | **Hide cinematic ambient backdrop** | Hides the blurred `CinematicImageView` backdrop behind watch pages (saves battery/rendering). |

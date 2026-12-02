@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "patches": [
     {
       "name": "Allow screenshots and screen recording",
@@ -1210,7 +1210,7 @@
     },
     {
       "name": "GmsCore support",
-      "description": "Lets the renamed YouTube use microG RE (GmsCore, package `app.revanced.android.gms`) instead of Google Play services, so you can sign in with a Google account. Required for non-root installs; MicroG-RE must be installed (https://github.com/MorpheApp/MicroG-RE/releases/latest). If it cannot be reached on launch, the app says so and opens that page. Requires \"Change package name\".",
+      "description": "Lets YouTube use MicroG-RE (GmsCore, package `app.revanced.android.gms`) instead of Google Play services, so you can sign in with a Google account. Required for non-root installs; MicroG-RE must be installed (https://github.com/MorpheApp/MicroG-RE/releases/latest). If it cannot be reached on launch, the app says so and opens that page. Works with or without \"Change package name\"; without it, the app keeps the original package name.",
       "default": true,
       "category": "Misc",
       "compatiblePackages": [
