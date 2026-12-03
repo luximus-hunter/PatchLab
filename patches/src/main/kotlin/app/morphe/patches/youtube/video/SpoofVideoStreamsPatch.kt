@@ -19,6 +19,7 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
@@ -306,6 +307,164 @@ val spoofVideoStreamsPatch = patch(
                     iput-object v$streamingPutReg, p0, ${streamingPutField.definingClass}->${streamingPutField.name}:${streamingPutField.type}
                 """.trimIndent(),
             )
+
+            // Also resolve PlayabilityStatus & presence bitmask fields on PlayerResponse (`Lbhsk`),
+            // so responses blocked with `LOGIN_REQUIRED` ("Sign in to confirm you're not a bot")
+            // and empty `StreamingData` can be upgraded cleanly before `Lalpo.<init>` checks `(b & 0x10)`.
+            val responseFlagsField = responseClass.fields.firstOrNull {
+                !AccessFlags.STATIC.isSet(it.accessFlags) && it.type == "I"
+            } ?: throw PatchException("No presence bitmask int field on $responseType")
+
+            val vdIdxInCtor = insns.drop(streamingPutIdx + 1).indexOfFirst { insn ->
+                insn.opcode == Opcode.IGET_OBJECT &&
+                    insn.getReference<FieldReference>()?.let {
+                        it.definingClass == responseType && it.type == videoDetailsField.type
+                    } == true
+            }.let { if (it >= 0) streamingPutIdx + 1 + it else streamingPutIdx + 1 }
+
+            val playabilityField = insns.drop(vdIdxInCtor + 1).firstNotNullOfOrNull { insn ->
+                if (insn.opcode == Opcode.IGET_OBJECT) {
+                    val f = insn.getReference<FieldReference>()
+                    if (f != null && f.definingClass == responseType && f.type.startsWith("L") &&
+                        f.type != STREAMING_DATA_DESCRIPTOR && f.type != videoDetailsField.type &&
+                        f.type != "Lbcax;"
+                    ) f else null
+                } else null
+            } ?: throw PatchException("No PlayabilityStatus field on $responseType")
+
+            val playabilityClass = classDefByOrNull(playabilityField.type)
+                ?: throw PatchException("Class not found: ${playabilityField.type}")
+            val playabilityStatusField = playabilityClass.fields.filter {
+                !AccessFlags.STATIC.isSet(it.accessFlags) && it.type == "I"
+            }.getOrNull(1) ?: throw PatchException("No status int field on ${playabilityField.type}")
+
+            val upgradeName = "patchlab_upgradeResponse"
+            val upgradeMethod = ImmutableMethod(
+                modelClass.type,
+                upgradeName,
+                listOf(ImmutableMethodParameter(responseType, null, null)),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                null,
+                null,
+                MutableMethodImplementation(6),
+            ).toMutable().apply {
+                addInstructionsWithLabels(
+                    0,
+                    """
+                        :try_start
+                        if-eqz p0, :done
+                        sget-object v0, $responseType->${responseDefaultField.name}:$responseType
+                        if-eq p0, v0, :done
+                        iget-object v0, p0, $responseType->${videoDetailsField.name}:${videoDetailsField.type}
+                        if-eqz v0, :done
+                        iget-object v0, v0, ${videoDetailsField.type}->${videoIdField.name}:Ljava/lang/String;
+                        invoke-static { v0 }, $SPOOF_HELPER_DESCRIPTOR->getStreamingData(Ljava/lang/String;)[B
+                        move-result-object v1
+                        if-eqz v1, :done
+                        sget-object v2, $responseType->${responseDefaultField.name}:$responseType
+                        invoke-static { v2, v1 }, $protoType->parseFrom($protoType[B)$protoType
+                        move-result-object v2
+                        check-cast v2, $responseType
+                        iget-object v3, v2, $responseType->${responseStreamingField.name}:$STREAMING_DATA_DESCRIPTOR
+                        if-eqz v3, :done
+                        sget-object v4, $STREAMING_DATA_DESCRIPTOR->${sdDefaultField.name}:$STREAMING_DATA_DESCRIPTOR
+                        if-eq v3, v4, :done
+                        iget-object v0, v3, $STREAMING_DATA_DESCRIPTOR->${sdFormatsField.name}:${sdFormatsField.type}
+                        if-eqz v0, :chk_up_adapt
+                        $sizeOpcode { v0 }, $listSizeMethod
+                        move-result v1
+                        if-gtz v1, :apply_upgrade
+                        :chk_up_adapt
+                        iget-object v0, v3, $STREAMING_DATA_DESCRIPTOR->${sdAdaptiveField.name}:${sdAdaptiveField.type}
+                        if-eqz v0, :chk_up_hls
+                        $sizeOpcode { v0 }, $listSizeMethod
+                        move-result v1
+                        if-gtz v1, :apply_upgrade
+                        :chk_up_hls
+                        iget-object v0, v3, $STREAMING_DATA_DESCRIPTOR->${sdHlsField.name}:Ljava/lang/String;
+                        if-eqz v0, :done
+                        invoke-virtual { v0 }, Ljava/lang/String;->isEmpty()Z
+                        move-result v1
+                        if-nez v1, :done
+                        :apply_upgrade
+                        iput-object v3, p0, $responseType->${responseStreamingField.name}:$STREAMING_DATA_DESCRIPTOR
+                        iget v0, p0, $responseType->${responseFlagsField.name}:I
+                        or-int/lit8 v0, v0, 0x10
+                        iput v0, p0, $responseType->${responseFlagsField.name}:I
+                        iget-object v0, p0, $responseType->${playabilityField.name}:${playabilityField.type}
+                        if-eqz v0, :try_replace_status
+                        iget v0, v0, ${playabilityField.type}->${playabilityStatusField.name}:I
+                        if-eqz v0, :done
+                        :try_replace_status
+                        iget-object v2, v2, $responseType->${playabilityField.name}:${playabilityField.type}
+                        if-eqz v2, :done
+                        iget v0, v2, ${playabilityField.type}->${playabilityStatusField.name}:I
+                        if-nez v0, :done
+                        iput-object v2, p0, $responseType->${playabilityField.name}:${playabilityField.type}
+                        :try_end
+                        .catchall { :try_start .. :try_end } :done
+                        :done
+                        return-void
+                    """.trimIndent(),
+                )
+            }
+            modelClass.methods.add(upgradeMethod)
+
+            // Upgrade incoming PlayerResponse protos right before callers test `(bhsk.b & 0x10) != 0`
+            // and skip constructing the streaming wrapper.
+            val callersFp = Fingerprint(
+                filters = listOf(
+                    methodCall(
+                        definingClass = modelClass.type,
+                        name = "<init>",
+                        parameters = listOf(responseType),
+                    ),
+                ),
+            )
+            val callerMatches = callersFp.matchAll()
+            if (callerMatches.isEmpty()) {
+                throw PatchException("Could not find any callers of ${modelClass.type}-><init>($responseType)V")
+            }
+            var injectedCallers = 0
+            for (cm in callerMatches) {
+                val m = cm.method
+                val mInsns = m.instructions.toList()
+                val hooks = LinkedHashMap<Int, Int>()
+                for (ctorIdx in mInsns.indices) {
+                    val ref = mInsns[ctorIdx].getReference<MethodReference>() ?: continue
+                    if (ref.definingClass != modelClass.type ||
+                        ref.name != "<init>" ||
+                        ref.parameterTypes.size != 1 ||
+                        ref.parameterTypes[0].toString() != responseType
+                    ) {
+                        continue
+                    }
+                    val flagsIgetIdx = (ctorIdx - 1 downTo maxOf(0, ctorIdx - 16)).firstOrNull { idx ->
+                        mInsns[idx].opcode == Opcode.IGET &&
+                            mInsns[idx].getReference<FieldReference>()?.let {
+                                it.definingClass == responseType && it.name == responseFlagsField.name
+                            } == true
+                    } ?: continue
+                    val hasBit10Check = (flagsIgetIdx + 1 until ctorIdx).any { idx ->
+                        (mInsns[idx] as? com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction)
+                            ?.narrowLiteral == 0x10
+                    }
+                    if (!hasBit10Check) continue
+                    val respReg = (mInsns[flagsIgetIdx] as TwoRegisterInstruction).registerB
+                    hooks[flagsIgetIdx] = respReg
+                }
+                for ((flagsIgetIdx, respReg) in hooks.entries.sortedByDescending { it.key }) {
+                    m.addInstructions(
+                        flagsIgetIdx,
+                        "invoke-static/range { v$respReg .. v$respReg }, ${modelClass.type}->$upgradeName($responseType)V",
+                    )
+                    injectedCallers++
+                }
+            }
+            if (injectedCallers == 0) {
+                throw PatchException("Failed to inject $upgradeName at any ${modelClass.type}-><init> guard")
+            }
         }
 
         // 3. Disable SABR/Platypus protocol selection when spoofed playback streams are active.

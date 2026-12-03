@@ -3,6 +3,7 @@ package app.morphe.patches.youtube.shorts
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.shared.compat.AppCompatibilities
+import app.morphe.patches.youtube.ads.installLithoComponentFilter
 import app.morphe.util.keepViewHidden
 import com.android.tools.smali.dexlib2.AccessFlags
 
@@ -17,15 +18,21 @@ internal object SubscribeButtonShortsCtorFingerprint : Fingerprint(
 )
 
 @Suppress("unused")
-val hideShortsSubscribeButtonPatch = patch(
-    name = "Hide Subscribe button on Shorts",
-    description = "Hides the Subscribe button overlay on Shorts.",
+val hideShortsComponentsPatch = patch(
+    name = "Hide Shorts components",
+    description = "Hides the Subscribe button overlay inside Shorts and removes Shorts shelves and cards from feeds.",
     default = false,
 ) {
     category("Shorts")
     compatibleWith(*AppCompatibilities.youtube())
+    extendWith(::shortsBlockHelperDex)
 
     execute {
         SubscribeButtonShortsCtorFingerprint.classDef.keepViewHidden()
+        installLithoComponentFilter(
+            helperMethodName = "patchlab_filterShortsComponent",
+            predicateDescriptor = SHORTS_BLOCK_HELPER_DESCRIPTOR,
+            predicateMethodName = "isShortsLithoComponent",
+        )
     }
 }

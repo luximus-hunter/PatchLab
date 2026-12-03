@@ -16,7 +16,7 @@ private val ADS_BLOCK_HELPER_SMALI = """
 
 # direct methods
 .method static constructor <clinit>()V
-    .locals 48
+    .locals 53
 
     const-string v0, "ads_video_with_context"
 
@@ -56,7 +56,7 @@ private val ADS_BLOCK_HELPER_SMALI = """
 
     const-string v18, "shorts_disclosures.e"
 
-    const-string v19, "_image_layout"
+    const-string v19, "ad_image_layout"
 
     const-string v20, "video_display_"
 
@@ -114,7 +114,17 @@ private val ADS_BLOCK_HELPER_SMALI = """
 
     const-string v47, "_ad_slot"
 
-    filled-new-array/range {v0 .. v47}, [Ljava/lang/String;
+    const-string v48, "active_view_display_container"
+
+    const-string v49, "landscape_image_wide_button_layout"
+
+    const-string v50, "full_width_square_image_layout"
+
+    const-string v51, "full_width_portrait_image_layout"
+
+    const-string v52, "full_width_landscape_image_layout"
+
+    filled-new-array/range {v0 .. v52}, [Ljava/lang/String;
 
     move-result-object v0
 

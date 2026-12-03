@@ -44,14 +44,14 @@ private val FETCH_STREAMS_CALLABLE_SMALI = """
     move-result v6
     if-ne v5, v6, :cond_001c
     add-int/lit8 v4, v4, 1
-    goto :cond_000b
+    goto :goto_000b
     :cond_001c
     if-ne v4, v0, :cond_0020
     const/4 v7, 1
     return v7
     :cond_0020
     add-int/lit8 v3, v3, 1
-    goto :cond_0008
+    goto :goto_0008
     :cond_0023
     return v2
 .end method
@@ -102,7 +102,7 @@ private val FETCH_STREAMS_CALLABLE_SMALI = """
     check-cast v2, Ljava/net/HttpURLConnection;
     :try_end_0
     :try_start_1
-    .catchall {:try_start_0 .. :try_end_0} :catch_0131
+    .catchall {:try_start_0 .. :try_end_1} :catch_0131
     const-string v3, "POST"
     invoke-virtual {v2, v3}, Ljava/net/HttpURLConnection;->setRequestMethod(Ljava/lang/String;)V
     const/16 v3, 5000
@@ -697,8 +697,20 @@ private val SPOOF_VIDEO_STREAMS_HELPER_SMALI = """
     :cond_003d
     move-object v3, v4
     :cond_003e
-    sget-object v4, Ljava/util/concurrent/TimeUnit;->MILLISECONDS:Ljava/util/concurrent/TimeUnit;
+    invoke-virtual {v3}, Ljava/util/concurrent/FutureTask;->isDone()Z
+    move-result v4
+    if-nez v4, :cond_wait_ready
+    invoke-static {}, Landroid/os/Looper;->myLooper()Landroid/os/Looper;
+    move-result-object v4
+    invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
+    move-result-object v5
+    if-ne v4, v5, :cond_wait_ready
+    const-wide/16 v5, 2200
+    goto :cond_do_wait
+    :cond_wait_ready
     const-wide/16 v5, 8000
+    :cond_do_wait
+    sget-object v4, Ljava/util/concurrent/TimeUnit;->MILLISECONDS:Ljava/util/concurrent/TimeUnit;
     invoke-virtual {v3, v5, v6, v4}, Ljava/util/concurrent/FutureTask;->get(JLjava/util/concurrent/TimeUnit;)Ljava/lang/Object;
     move-result-object v4
     check-cast v4, [B
