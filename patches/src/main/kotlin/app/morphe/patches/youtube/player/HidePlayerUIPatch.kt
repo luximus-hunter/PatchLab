@@ -47,18 +47,3 @@ val disableSubtitlesPatch = patch(
         SubtitleViewCtorFingerprint.classDef.keepViewHidden()
     }
 }
-
-@Suppress("unused")
-val disablePlayerSupplementalUiPatch = patch(
-    name = "Hide supplemental player surfaces",
-    description = "Hides the core `PlayerView` container (and the Shorts and trim players that extend it). " +
-        "Intended only for testing: hiding `PlayerView` removes video rendering entirely.",
-    default = false,
-) {
-    category("Player")
-    compatibleWith(*AppCompatibilities.youtube())
-
-    execute {
-        PlayerViewCtorFingerprint.classDef.keepViewHidden()
-    }
-}

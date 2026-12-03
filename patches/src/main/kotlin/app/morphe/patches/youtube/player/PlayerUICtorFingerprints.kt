@@ -3,8 +3,6 @@ package app.morphe.patches.youtube.player
 import app.morphe.patcher.Fingerprint
 import com.android.tools.smali.dexlib2.AccessFlags
 
-internal const val PLAYER_VIEW_DESCRIPTOR =
-    "Lcom/google/android/libraries/youtube/player/ui/PlayerView;"
 internal const val BACKGROUND_PLAYER_SERVICE_DESCRIPTOR =
     "Lcom/google/android/libraries/youtube/player/background/service/BackgroundPlayerService;"
 internal const val VR_WELCOME_ACTIVITY_DESCRIPTOR =
@@ -19,16 +17,6 @@ internal const val SUBTITLE_WINDOW_VIEW_DESCRIPTOR =
     "Lcom/google/android/libraries/youtube/player/subtitles/ui/SubtitleWindowView;"
 internal const val SUBTITLE_VIEW_DESCRIPTOR =
     "Landroidx/media3/ui/SubtitleView;"
-
-/**
- * `PlayerView` is the core player view container.
- */
-internal object PlayerViewCtorFingerprint : Fingerprint(
-    definingClass = PLAYER_VIEW_DESCRIPTOR,
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
-    returnType = "V",
-    parameters = listOf("Landroid/content/Context;"),
-)
 
 /**
  * `BackgroundPlayerService` handles background playback.
