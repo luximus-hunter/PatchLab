@@ -333,7 +333,7 @@ private val FETCH_STREAMS_CALLABLE_SMALI = """
     move-result-object v0
     new-instance v1, Ljava/lang/StringBuilder;
     invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
-    const-string v2, "{\"context\":{\"client\":{\"clientName\":\"ANDROID_VR\",\"clientVersion\":\"1.64.34\",\"deviceMake\":\"Oculus\",\"deviceModel\":\"Quest 3\",\"osName\":\"Android\",\"osVersion\":\"12L\",\"androidSdkVersion\":32}},\"videoId\":\""
+    const-string v2, "{\"context\":{\"client\":{\"clientName\":\"ANDROID_VR\",\"clientVersion\":\"1.64.34\",\"deviceMake\":\"Oculus\",\"deviceModel\":\"Quest 2\",\"osName\":\"Android\",\"osVersion\":\"12L\",\"androidSdkVersion\":32}},\"videoId\":\""
     invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     move-result-object v1
     invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
@@ -346,7 +346,7 @@ private val FETCH_STREAMS_CALLABLE_SMALI = """
     const-string v2, "ANDROID_VR"
     const-string v3, "28"
     const-string v4, "1.64.34"
-    const-string v5, "com.google.android.apps.youtube.vr.oculus/1.64.34 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
+    const-string v5, "com.google.android.apps.youtube.vr.oculus/1.64.34 (Linux; U; Android 12L; hollywood-user Build/SQ3A.220605.009.A1) gzip"
     if-eqz v9, :cond_002c
     iget-object v9, v8, Lapp/patchlab/video/FetchStreamsCallable;->auth:Ljava/lang/String;
     goto :cond_002d
