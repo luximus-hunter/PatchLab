@@ -1,3 +1,9 @@
+## [0.10.1](https://github.com/stivencop-lab/PatchLab/compare/v0.10.0...v0.10.1) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* **youtube:** execute VR stream swap past :cond_0, force ExoPlayer over Platypus SABR, and block Home/WatchNext banner ad slots ([#18](https://github.com/stivencop-lab/PatchLab/issues/18)) ([95ebb4c](https://github.com/stivencop-lab/PatchLab/commit/95ebb4cb2b8de9e62f3ecd0b49a0b9594516b82e))
+
 ## [0.10.0](https://github.com/stivencop-lab/PatchLab/compare/v0.9.6...v0.10.0) (2026-12-03)
 
 ### ✨ New Features
