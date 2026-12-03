@@ -230,7 +230,6 @@ private val SHARE_PRIVACY_HELPER_SMALI = """
 
     move v9, v4
 
-    .line 20
     :goto_7d
     if-ge v9, v7, :cond_c7
 
