@@ -171,6 +171,7 @@ val spoofVideoStreamsPatch = patch(
                 opcode == Opcode.IPUT_OBJECT &&
                     getReference<FieldReference>()?.type == STREAMING_DATA_DESCRIPTOR
             }
+            val streamingPutField = insns[streamingPutIdx].getReference<FieldReference>()!!
             val streamingPutReg = (insns[streamingPutIdx] as OneRegisterInstruction).registerA
 
             val videoDetailsField = insns.drop(streamingPutIdx + 1).firstNotNullOfOrNull { insn ->
@@ -295,22 +296,42 @@ val spoofVideoStreamsPatch = patch(
             }
             modelClass.methods.add(helperMethod)
 
+            // Insert AFTER the IPUT_OBJECT (past the if-nez :cond_0 merge label) so both
+            // non-null and default-instance StreamingData branches pass through the helper.
             ctor.addInstructions(
-                streamingPutIdx,
+                streamingPutIdx + 1,
                 """
                     invoke-static { p1, v$streamingPutReg }, ${modelClass.type}->$helperName($responseType$STREAMING_DATA_DESCRIPTOR)$STREAMING_DATA_DESCRIPTOR
                     move-result-object v$streamingPutReg
+                    iput-object v$streamingPutReg, p0, ${streamingPutField.definingClass}->${streamingPutField.name}:${streamingPutField.type}
                 """.trimIndent(),
             )
         }
 
-        // 3. Disable SABR protocol selection when spoofed playback streams are active.
+        // 3. Disable SABR/Platypus protocol selection when spoofed playback streams are active.
         MediaFetchSabrModeFingerprint.let { match ->
             val enumType = match.method.returnType
-            val disabledField = match.method.instructions
-                .firstOrNull { it.opcode == Opcode.SGET_OBJECT && it.getReference<FieldReference>()?.type == enumType }
+            val enumClass = classDefByOrNull(enumType)
+                ?: throw PatchException("Class not found: $enumType")
+            val clinitInsns = enumClass.methods.firstOrNull { it.name == "<clinit>" }
+                ?.implementation?.instructions?.toList()
+                ?: throw PatchException("Missing <clinit> on $enumType")
+            val disabledLabelIdx = clinitInsns.indexOfFirst { insn ->
+                insn.opcode == Opcode.CONST_STRING &&
+                    (insn as? com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction)
+                        ?.reference?.toString() == "DISABLED_BY_PLAYER_CONFIG"
+            }.takeIf { it >= 0 } ?: clinitInsns.indexOfFirst { insn ->
+                insn.opcode == Opcode.CONST_STRING &&
+                    (insn as? com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction)
+                        ?.reference?.toString() == "DISABLED_FOR_PLAYBACK"
+            }
+            if (disabledLabelIdx < 0) {
+                throw PatchException("Could not find disabled enum constant in $enumType")
+            }
+            val disabledField = clinitInsns.drop(disabledLabelIdx + 1)
+                .firstOrNull { it.opcode == Opcode.SPUT_OBJECT && it.getReference<FieldReference>()?.type == enumType }
                 ?.getReference<FieldReference>()
-                ?: throw PatchException("Could not find disabled SABR enum constant in ${match.method.name}")
+                ?: throw PatchException("Could not find disabled enum field on $enumType")
 
             match.method.addInstructionsWithLabels(
                 0,

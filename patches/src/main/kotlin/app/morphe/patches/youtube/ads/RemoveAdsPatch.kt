@@ -92,6 +92,22 @@ internal object EmptyComponentCtorFingerprint : Fingerprint(
     strings = listOf("EmptyComponent"),
 )
 
+internal object ConversionContextRootTemplateFingerprint : Fingerprint(
+    strings = listOf("Elements.toComponent:eml=", ":rooteml="),
+)
+
+internal object AdSlotExtractorFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    custom = { method, _ ->
+        method.parameterTypes.size == 2 &&
+            method.returnType == method.parameterTypes[0].toString()
+    },
+    strings = listOf(
+        "InFeedAdLayoutRenderer can not be found from AdSlotRenderer for SLOT_TYPE_IN_FEED.",
+        "BelowPlayerImmersiveAdLayoutRenderer can not be found from AdSlotRenderer for SLOT_TYPE_BELOW_PLAYER_IMMERSIVE.",
+    ),
+)
+
 internal object LithoComponentCreateFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     custom = { method, _ ->
@@ -242,6 +258,22 @@ val removeAdsPatch = patch(
             }?.returnEarly()
         }
 
+        // 2b. Prevent in-feed (Home) and below-player/recommended (WatchNext) AdSlotRenderers from creating ad slots.
+        AdSlotExtractorFingerprint.let { match ->
+            val m = match.method
+            val insns = m.instructions.toList()
+            val sizeCallIdx = insns.indexOfFirst { insn ->
+                (insn.opcode == Opcode.INVOKE_INTERFACE || insn.opcode == Opcode.INVOKE_INTERFACE_RANGE) &&
+                    insn.getReference<MethodReference>()?.name == "size" &&
+                    insn.getReference<MethodReference>()?.returnType == "I"
+            }
+            if (sizeCallIdx < 0 || sizeCallIdx + 1 >= insns.size || insns[sizeCallIdx + 1].opcode != Opcode.MOVE_RESULT) {
+                throw PatchException("Could not find slot list size() in ${m.definingClass}->${m.name}")
+            }
+            val sizeReg = (insns[sizeCallIdx + 1] as OneRegisterInstruction).registerA
+            m.addInstruction(sizeCallIdx + 2, "const/4 v$sizeReg, 0x0")
+        }
+
         // 3. Disable ad timely-shelf prompts and fullscreen interstitial overlays/dialogs.
         TimelyShelfAllowAdsFingerprint.method.returnEarly(false)
         InterstitialOverlayShowFingerprint.method.returnEarly()
@@ -293,6 +325,16 @@ val removeAdsPatch = patch(
                 !AccessFlags.STATIC.isSet(it.accessFlags) && it.type == "Ljava/lang/StringBuilder;"
             } ?: throw PatchException("Could not find path StringBuilder on $ctxType")
 
+            val rootTemplateField = ConversionContextRootTemplateFingerprint.method.let { tm ->
+                val tmInsns = tm.instructions.toList()
+                val rootIdx = tm.indexOfFirstStringInstructionOrThrow(":rooteml=")
+                tmInsns.drop(rootIdx + 1).firstOrNull { insn ->
+                    insn.opcode == Opcode.IGET_OBJECT &&
+                        insn.getReference<FieldReference>()?.definingClass == ctxType &&
+                        insn.getReference<FieldReference>()?.type == "Ljava/lang/String;"
+                }?.getReference<FieldReference>()
+            }
+
             val idCall = m.instructions.firstOrNull {
                 (it.opcode == Opcode.INVOKE_INTERFACE || it.opcode == Opcode.INVOKE_INTERFACE_RANGE) &&
                     it.getReference<MethodReference>()?.definingClass == elType &&
@@ -300,6 +342,12 @@ val removeAdsPatch = patch(
                     it.getReference<MethodReference>()?.parameterTypes?.isEmpty() == true
             }?.getReference<MethodReference>()
                 ?: throw PatchException("Could not find element identifier getter on $elType")
+
+            val rootReadSmali = if (rootTemplateField != null) {
+                "iget-object v2, p2, $ctxType->${rootTemplateField.name}:Ljava/lang/String;"
+            } else {
+                "const/4 v2, 0x0"
+            }
 
             val helperName = "patchlab_filterSponsoredComponent"
             cls.methods.add(
@@ -316,7 +364,7 @@ val removeAdsPatch = patch(
                     AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
                     null,
                     null,
-                    MutableMethodImplementation(6),
+                    MutableMethodImplementation(7),
                 ).toMutable().apply {
                     addInstructionsWithLabels(
                         0,
@@ -327,11 +375,13 @@ val removeAdsPatch = patch(
                             move-result-object v0
                             if-eqz p2, :no_sb
                             iget-object v1, p2, $ctxType->${pathBuilderField.name}:Ljava/lang/StringBuilder;
+                            $rootReadSmali
                             goto :check_ad
                             :no_sb
                             const/4 v1, 0x0
+                            const/4 v2, 0x0
                             :check_ad
-                            invoke-static { v0, v1 }, $ADS_BLOCK_HELPER_DESCRIPTOR->isSponsoredLithoComponent(Ljava/lang/String;Ljava/lang/StringBuilder;)Z
+                            invoke-static { v0, v1, v2 }, $ADS_BLOCK_HELPER_DESCRIPTOR->isSponsoredLithoComponent(Ljava/lang/String;Ljava/lang/StringBuilder;Ljava/lang/String;)Z
                             move-result v0
                             if-eqz v0, :pass
                             invoke-static { p1 }, ${emptyCreatorMethod.definingClass}->${emptyCreatorMethod.name}($hmmType)${emptyCreatorMethod.returnType}

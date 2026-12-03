@@ -11,104 +11,114 @@ private val ADS_BLOCK_HELPER_SMALI = """
 
 
 # static fields
-.field private static final AD_IDENTIFIERS:[Ljava/lang/String;
-
-.field private static final AD_PATHS:[Ljava/lang/String;
+.field private static final AD_PATTERNS:[Ljava/lang/String;
 
 
 # direct methods
 .method static constructor <clinit>()V
-    .locals 30
+    .locals 48
 
     const-string v0, "ads_video_with_context"
 
-    const-string v1, "carousel_ad"
-
-    const-string v2, "brand_video_shelf"
-
-    const-string v3, "brand_video_singleton"
-
-    const-string v4, "watch_metadata_app_promo"
-
-    const-string v5, "product_carousel"
-
-    const-string v6, "shopping_carousel.e"
-
-    const-string v7, "statement_banner"
-
-    const-string v8, "paid_content_overlay"
-
-    const-string v9, "offer_module_root"
-
-    const-string v10, "browsy_bar"
-
-    const-string v11, "reel_player_disclosure.e"
-
-    const-string v12, "shorts_disclosures.e"
-
-    const-string v13, "full_width_portrait_image_layout"
-
-    const-string v14, "square_image_layout"
-
-    const-string v15, "landscape_image_wide_button_layout"
-
-    const-string v16, "text_search_ad"
-
-    const-string v17, "video_display_full_layout"
-
-    const-string v18, "video_display_button_group_layout"
-
-    const-string v19, "video_display_carousel_button_group_layout"
-
-    const-string v20, "ad_badge"
-
-    const-string v21, "EgliaWd5b29kbGU"
-
-    const-string v22, "inline_injection_entrypoint_layout"
-
-    const-string v23, "compact_ypc_offer"
-
-    const-string v24, "premium_upsell"
-
-    const-string v25, "mealbar_promo"
-
-    const-string v26, "search_ads_"
-
-    const-string v27, "brand_interaction"
-
-    const-string v28, "_ad_with_"
-
-    const-string v29, "_ad_slot"
-
-    filled-new-array/range {v0 .. v29}, [Ljava/lang/String;
-
-    move-result-object v0
-
-    sput-object v0, Lapp/patchlab/ads/AdsBlockHelper;->AD_IDENTIFIERS:[Ljava/lang/String;
-
-    const-string v1, "ads_video_with_context"
+    const-string v1, "ads_with_context"
 
     const-string v2, "carousel_ad"
 
     const-string v3, "brand_video_"
 
-    const-string v4, "product_carousel"
+    const-string v4, "brand_interaction"
 
-    const-string v5, "statement_banner"
+    const-string v5, "watch_metadata_app_promo"
 
-    const-string v6, "browsy_bar"
+    const-string v6, "product_carousel"
 
-    const-string v7, "paid_content_overlay"
+    const-string v7, "product_shelf"
 
-    const-string v8, "offer_module_root"
+    const-string v8, "product_item"
 
-    const-string v9, "_ad_slot"
+    const-string v9, "featured_product"
 
-    filled-new-array/range {v1 .. v9}, [Ljava/lang/String;
+    const-string v10, "shopping_"
+
+    const-string v11, "merchandise_"
+
+    const-string v12, "statement_banner"
+
+    const-string v13, "banner_text_icon"
+
+    const-string v14, "paid_content_overlay"
+
+    const-string v15, "offer_module_root"
+
+    const-string v16, "browsy_bar"
+
+    const-string v17, "reel_player_disclosure.e"
+
+    const-string v18, "shorts_disclosures.e"
+
+    const-string v19, "_image_layout"
+
+    const-string v20, "video_display_"
+
+    const-string v21, "_button_group_layout"
+
+    const-string v22, "_buttoned_layout"
+
+    const-string v23, "_buttoned_short_"
+
+    const-string v24, "text_search_ad"
+
+    const-string v25, "search_ads_"
+
+    const-string v26, "promoted_"
+
+    const-string v27, "compact_promoted_"
+
+    const-string v28, "sparkles"
+
+    const-string v29, "ad_badge"
+
+    const-string v30, "_ad_badge"
+
+    const-string v31, "sponsored_badge"
+
+    const-string v32, "ad_lockup"
+
+    const-string v33, "ad_card"
+
+    const-string v34, "feed_ad"
+
+    const-string v35, "in_feed_ad"
+
+    const-string v36, "infeed_"
+
+    const-string v37, "below_player_"
+
+    const-string v38, "ad_companion"
+
+    const-string v39, "companion_ad"
+
+    const-string v40, "masthead"
+
+    const-string v41, "EgliaWd5b29kbGU"
+
+    const-string v42, "inline_injection_entrypoint_layout"
+
+    const-string v43, "compact_ypc_offer"
+
+    const-string v44, "premium_upsell"
+
+    const-string v45, "mealbar_promo"
+
+    const-string v46, "_ad_with_"
+
+    const-string v47, "_ad_slot"
+
+    filled-new-array/range {v0 .. v47}, [Ljava/lang/String;
 
     move-result-object v0
 
-    sput-object v0, Lapp/patchlab/ads/AdsBlockHelper;->AD_PATHS:[Ljava/lang/String;
+    sput-object v0, Lapp/patchlab/ads/AdsBlockHelper;->AD_PATTERNS:[Ljava/lang/String;
 
     return-void
 .end method
@@ -185,33 +195,33 @@ private val ADS_BLOCK_HELPER_SMALI = """
     return v0
 .end method
 
-.method public static isSponsoredLithoComponent(Ljava/lang/String;Ljava/lang/StringBuilder;)Z
+.method public static isSponsoredLithoComponent(Ljava/lang/String;Ljava/lang/StringBuilder;Ljava/lang/String;)Z
     .locals 6
 
-    const/16 v0, 0x8
+    sget-object v0, Lapp/patchlab/ads/AdsBlockHelper;->AD_PATTERNS:[Ljava/lang/String;
 
-    const/4 v1, 0x0
+    const/4 v1, 0x7
 
-    const/4 v2, 0x1
+    const/4 v2, 0x0
+
+    const/4 v3, 0x1
 
     if-eqz p0, :cond_1
 
     invoke-virtual {p0}, Ljava/lang/String;->length()I
 
-    move-result v3
+    move-result v4
 
-    if-lt v3, v0, :cond_1
+    if-lt v4, v1, :cond_1
 
-    sget-object v3, Lapp/patchlab/ads/AdsBlockHelper;->AD_IDENTIFIERS:[Ljava/lang/String;
-
-    move v4, v1
+    move v4, v2
 
     :goto_0
-    array-length v5, v3
+    array-length v5, v0
 
     if-ge v4, v5, :cond_1
 
-    aget-object v5, v3, v4
+    aget-object v5, v0, v4
 
     invoke-virtual {p0, v5}, Ljava/lang/String;->indexOf(Ljava/lang/String;)I
 
@@ -219,7 +229,7 @@ private val ADS_BLOCK_HELPER_SMALI = """
 
     if-ltz v5, :cond_0
 
-    return v2
+    return v3
 
     :cond_0
     add-int/lit8 v4, v4, 0x1
@@ -233,34 +243,63 @@ private val ADS_BLOCK_HELPER_SMALI = """
 
     move-result p0
 
-    if-lt p0, v0, :cond_3
+    if-lt p0, v1, :cond_3
 
-    sget-object p0, Lapp/patchlab/ads/AdsBlockHelper;->AD_PATHS:[Ljava/lang/String;
-
-    move v0, v1
+    move p0, v2
 
     :goto_1
-    array-length v3, p0
+    array-length v4, v0
 
-    if-ge v0, v3, :cond_3
+    if-ge p0, v4, :cond_3
 
-    aget-object v3, p0, v0
+    aget-object v4, v0, p0
 
-    invoke-virtual {p1, v3}, Ljava/lang/StringBuilder;->indexOf(Ljava/lang/String;)I
+    invoke-virtual {p1, v4}, Ljava/lang/StringBuilder;->indexOf(Ljava/lang/String;)I
 
-    move-result v3
+    move-result v4
 
-    if-ltz v3, :cond_2
+    if-ltz v4, :cond_2
 
-    return v2
+    return v3
 
     :cond_2
-    add-int/lit8 v0, v0, 0x1
+    add-int/lit8 p0, p0, 0x1
 
     goto :goto_1
 
     :cond_3
-    return v1
+    if-eqz p2, :cond_5
+
+    invoke-virtual {p2}, Ljava/lang/String;->length()I
+
+    move-result p0
+
+    if-lt p0, v1, :cond_5
+
+    move p0, v2
+
+    :goto_2
+    array-length p1, v0
+
+    if-ge p0, p1, :cond_5
+
+    aget-object p1, v0, p0
+
+    invoke-virtual {p2, p1}, Ljava/lang/String;->indexOf(Ljava/lang/String;)I
+
+    move-result p1
+
+    if-ltz p1, :cond_4
+
+    return v3
+
+    :cond_4
+    add-int/lit8 p0, p0, 0x1
+
+    goto :goto_2
+
+    :cond_5
+    return v2
 .end method
 
 .method public static shouldHideEngagementPanel(Ljava/lang/String;)Z
