@@ -1,3 +1,9 @@
+## [0.11.1](https://github.com/stivencop-lab/PatchLab/compare/v0.11.0...v0.11.1) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* **youtube:** restore exact Smali labels in SpoofVideoStreamsHelper ([43dfee8](https://github.com/stivencop-lab/PatchLab/commit/43dfee8d86d72704f017e8b77fd4488e9b8a61fb))
+
 ## [0.11.0](https://github.com/stivencop-lab/PatchLab/compare/v0.10.1...v0.11.0) (2026-12-03)
 
 ### ✨ New Features
