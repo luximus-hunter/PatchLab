@@ -1,3 +1,9 @@
+## [0.10.0](https://github.com/stivencop-lab/PatchLab/compare/v0.9.6...v0.10.0) (2026-12-03)
+
+### ✨ New Features
+
+* **youtube:** restore player controls/miniplayer X, fix AV1 stutters, add background/PiP, and consolidate patches ([#17](https://github.com/stivencop-lab/PatchLab/issues/17)) ([aad4442](https://github.com/stivencop-lab/PatchLab/commit/aad4442063e51b260b3a85b896e888d737ff87a9))
+
 ## [0.9.6](https://github.com/stivencop-lab/PatchLab/compare/v0.9.5...v0.9.6) (2026-12-03)
 
 ### 🐛 Bug Fixes
