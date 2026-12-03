@@ -1,3 +1,9 @@
+## [0.11.0](https://github.com/stivencop-lab/PatchLab/compare/v0.10.1...v0.11.0) (2026-12-03)
+
+### ✨ New Features
+
+* **youtube:** fix bot-check playability, tighten feed ads, add share tracking strip and Shorts feed filter ([67b58e5](https://github.com/stivencop-lab/PatchLab/commit/67b58e509436d73bb076a14530cd3afdbc9ab744))
+
 ## [0.10.1](https://github.com/stivencop-lab/PatchLab/compare/v0.10.0...v0.10.1) (2026-12-03)
 
 ### 🐛 Bug Fixes
