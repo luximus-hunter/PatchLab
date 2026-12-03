@@ -1,3 +1,9 @@
+## [0.9.6](https://github.com/stivencop-lab/PatchLab/compare/v0.9.5...v0.9.6) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* **youtube:** fix video playback, ad blocking, and 2026 recap stability ([#16](https://github.com/stivencop-lab/PatchLab/issues/16)) ([d876fc5](https://github.com/stivencop-lab/PatchLab/commit/d876fc55ec62333b6c5d46b0fa0e5eccfa771bc1))
+
 ## [0.9.5](https://github.com/stivencop-lab/PatchLab/compare/v0.9.4...v0.9.5) (2026-12-02)
 
 ### 🐛 Bug Fixes

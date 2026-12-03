@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.9.5** (`main`) · **52 patches** across **5 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.9.6** (`main`) · **55 patches** across **5 apps** · back to [README](README.md)
 
 ---
 
@@ -83,10 +83,12 @@
 | **Disable subtitle rendering** | Hides both YouTube's native `SubtitleWindowView` and the ExoPlayer/Media3 `SubtitleView`. |
 | **Disable video heatmap/chapter markers** | Hides the chapter/heatmap markers overlay (`HeatMarkerView`) on the seek bar. |
 | **Fix ContentProvider null map crash** | Strips null keys and values from ContentProvider flag maps before `ConcurrentMap.putAll` to avoid startup `NullPointerException` crashes on some ROMs. |
+| **Fix Litho layout loop crash** | Prevents ComponentTree from throwing a fatal RuntimeException when rapid state updates (such as animated 2026 Recap or Shorts cards) hit the 50-iteration layout warning. |
 | **GmsCore support** | Lets YouTube use MicroG-RE (GmsCore, package `app.revanced.android.gms`) instead of Google Play services, so you can sign in with a Google account. Required for non-root installs; MicroG-RE must be installed (https://github.com/MorpheApp/MicroG-RE/releases/latest). If it cannot be reached on launch, the app says so and opens that page. Works with or without "Change package name"; without it, the app keeps the original package name. |
 | **Hide Cast buttons** | Hides the Cast device picker button (`MdxMediaRouteButton`) and the player overlay Cast entry point (`MdxEntryPointButton`). |
 | **Hide Subscribe button on Shorts** | Hides the Subscribe button overlay on Shorts. |
 | **Hide cinematic ambient backdrop** | Hides the blurred `CinematicImageView` backdrop behind watch pages (saves battery/rendering). |
+| **Hide feed and sponsored ads** | Filters sponsored cards, Shorts/product carousels, paid promotions, upsell banners, shopping engagement panels, and end-screen store banners cleanly. |
 | **Hide filter chip cloud** | Hides the horizontal filter chips (`ChipCloudView`) above feeds and results. |
 | **Hide fullscreen engagement panel** | Hides the engagement panel that slides up in fullscreen (related videos, comments). |
 | **Hide in-app status bar** | Collapses the `SlimStatusBar` header so the in-app status bar takes no vertical space. |
@@ -96,7 +98,8 @@
 | **Hide player overlay containers** | Hides the inline player overlay (`InlinePlayerOverlayLayout`) and the main player overlay container (`YouTubePlayerOverlaysLayout`). Choosing this removes most on-video UI. |
 | **Hide promo/announcement snackbars** | Hides YouTube's bottom promo bar (`Mealbar`) used for feature announcements and offers. |
 | **Hide scrub preview thumbnails** | Hides the storyboard preview shown while dragging the seek bar (main player and Shorts). |
-| **Hide supplemental player surfaces** | Hides the core `PlayerView` container (and the Shorts and trim players that extend it). Intended only for testing: hiding `PlayerView` removes video rendering entirely. |
 | **Hide tutorial clings** | Hides first-run coach marks and tutorial popups (`ClingTutorialView`, `ClingView`). |
+| **Hide video ads** | Blocks pre-roll, mid-roll, post-roll, Shorts, and fullscreen interstitial video ads at the stream, ad-break slot, and InnerTube request level. |
+| **Spoof video streams** | Spoofs player streaming requests via ANDROID_VR / VISIONOS clients and disables SABR/Onesie enforcement so non-root playback works reliably without Play Integrity tokens. |
 
 ---

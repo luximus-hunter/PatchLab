@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "patches": [
     {
       "name": "Allow screenshots and screen recording",
@@ -1269,6 +1269,53 @@
       "options": []
     },
     {
+      "name": "Fix Litho layout loop crash",
+      "description": "Prevents ComponentTree from throwing a fatal RuntimeException when rapid state updates (such as animated 2026 Recap or Shorts cards) hit the 50-iteration layout warning.",
+      "default": true,
+      "category": "Layout",
+      "compatiblePackages": [
+        {
+          "packageName": "com.google.android.youtube",
+          "name": "YouTube",
+          "description": null,
+          "apkFileType": "APK_REQUIRED",
+          "appIconColor": "#FF0000",
+          "signatures": [
+            "3d7a1223019aa39d9ea0e3436ab7c0896bfb4fb679f4de5fe7c23f326c8f994a",
+            "5aad2bee6db95d17e05a08d7d1e64c10a1511879154483916b6ae6c7fd9cb0c6"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "21.46.523",
+              "versionCodes": {
+                "ARM64_V8A": 1561314016,
+                "ARMEABI_V7A": 1561314016,
+                "X86_64": 1561314016,
+                "X86": 1561314016
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "21.46.524",
+              "versionCodes": {
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Glass channel grid",
       "description": "Gives channel cards one translucent surface, more legible labels, and a simpler loading indicator.",
       "default": true,
@@ -1448,6 +1495,53 @@
       "description": "Hides the blurred `CinematicImageView` backdrop behind watch pages (saves battery/rendering).",
       "default": false,
       "category": "Layout",
+      "compatiblePackages": [
+        {
+          "packageName": "com.google.android.youtube",
+          "name": "YouTube",
+          "description": null,
+          "apkFileType": "APK_REQUIRED",
+          "appIconColor": "#FF0000",
+          "signatures": [
+            "3d7a1223019aa39d9ea0e3436ab7c0896bfb4fb679f4de5fe7c23f326c8f994a",
+            "5aad2bee6db95d17e05a08d7d1e64c10a1511879154483916b6ae6c7fd9cb0c6"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "21.46.523",
+              "versionCodes": {
+                "ARM64_V8A": 1561314016,
+                "ARMEABI_V7A": 1561314016,
+                "X86_64": 1561314016,
+                "X86": 1561314016
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "21.46.524",
+              "versionCodes": {
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide feed and sponsored ads",
+      "description": "Filters sponsored cards, Shorts/product carousels, paid promotions, upsell banners, shopping engagement panels, and end-screen store banners cleanly.",
+      "default": true,
+      "category": "Ads",
       "compatiblePackages": [
         {
           "packageName": "com.google.android.youtube",
@@ -1982,10 +2076,10 @@
       "options": []
     },
     {
-      "name": "Hide supplemental player surfaces",
-      "description": "Hides the core `PlayerView` container (and the Shorts and trim players that extend it). Intended only for testing: hiding `PlayerView` removes video rendering entirely.",
-      "default": false,
-      "category": "Player",
+      "name": "Hide tutorial clings",
+      "description": "Hides first-run coach marks and tutorial popups (`ClingTutorialView`, `ClingView`).",
+      "default": true,
+      "category": "Layout",
       "compatiblePackages": [
         {
           "packageName": "com.google.android.youtube",
@@ -2029,10 +2123,10 @@
       "options": []
     },
     {
-      "name": "Hide tutorial clings",
-      "description": "Hides first-run coach marks and tutorial popups (`ClingTutorialView`, `ClingView`).",
+      "name": "Hide video ads",
+      "description": "Blocks pre-roll, mid-roll, post-roll, Shorts, and fullscreen interstitial video ads at the stream, ad-break slot, and InnerTube request level.",
       "default": true,
-      "category": "Layout",
+      "category": "Ads",
       "compatiblePackages": [
         {
           "packageName": "com.google.android.youtube",
@@ -2136,6 +2230,53 @@
               },
               "isExperimental": false,
               "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Spoof video streams",
+      "description": "Spoofs player streaming requests via ANDROID_VR / VISIONOS clients and disables SABR/Onesie enforcement so non-root playback works reliably without Play Integrity tokens.",
+      "default": true,
+      "category": "Player",
+      "compatiblePackages": [
+        {
+          "packageName": "com.google.android.youtube",
+          "name": "YouTube",
+          "description": null,
+          "apkFileType": "APK_REQUIRED",
+          "appIconColor": "#FF0000",
+          "signatures": [
+            "3d7a1223019aa39d9ea0e3436ab7c0896bfb4fb679f4de5fe7c23f326c8f994a",
+            "5aad2bee6db95d17e05a08d7d1e64c10a1511879154483916b6ae6c7fd9cb0c6"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "21.46.523",
+              "versionCodes": {
+                "ARM64_V8A": 1561314016,
+                "ARMEABI_V7A": 1561314016,
+                "X86_64": 1561314016,
+                "X86": 1561314016
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            },
+            {
+              "version": "21.46.524",
+              "versionCodes": {
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
+              },
+              "isExperimental": false,
+              "minSdk": 32,
               "description": null
             }
           ]
