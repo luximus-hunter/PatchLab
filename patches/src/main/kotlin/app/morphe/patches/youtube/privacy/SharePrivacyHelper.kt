@@ -61,6 +61,15 @@ private val SHARE_PRIVACY_HELPER_SMALI = """
 .method public static sanitizeShareText(Ljava/lang/String;)Ljava/lang/String;
     .locals 14
 
+    invoke-static {}, Lapp/patchlab/settings/PatchLabPrefs;->isCleanShareLinks()Z
+
+    move-result v0
+
+    if-nez v0, :cond_clean_enabled
+
+    return-object p0
+
+    :cond_clean_enabled
     .line 14
     if-eqz p0, :cond_d1
 

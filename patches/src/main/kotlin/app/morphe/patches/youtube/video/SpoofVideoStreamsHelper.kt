@@ -89,6 +89,29 @@ private val FETCH_STREAMS_CALLABLE_SMALI = """
     return-object v5
 .end method
 
+.method private static openConn(Ljava/net/URL;)Ljava/net/HttpURLConnection;
+    .registers 3
+    invoke-static {}, Lapp/patchlab/video/SpoofVideoStreamsHelper;->getCronetEngine()Ljava/lang/Object;
+    move-result-object v0
+    if-eqz v0, :cond_default
+    :try_start_c
+    check-cast v0, Lorg/chromium/net/CronetEngine;
+    invoke-virtual {v0, v2}, Lorg/chromium/net/CronetEngine;->openConnection(Ljava/net/URL;)Ljava/net/URLConnection;
+    move-result-object v0
+    check-cast v0, Ljava/net/HttpURLConnection;
+    :try_end_c
+    nop
+    .catchall {:try_start_c .. :try_end_c} :catch_c
+    return-object v0
+    :catch_c
+    move-exception v0
+    :cond_default
+    invoke-virtual {v2}, Ljava/net/URL;->openConnection()Ljava/net/URLConnection;
+    move-result-object v0
+    check-cast v0, Ljava/net/HttpURLConnection;
+    return-object v0
+.end method
+
 .method private execute(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)[B
     .registers 12
     const-string v0, "PatchLab-Spoof"
@@ -97,9 +120,8 @@ private val FETCH_STREAMS_CALLABLE_SMALI = """
     new-instance v2, Ljava/net/URL;
     const-string v3, "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false&alt=proto"
     invoke-direct {v2, v3}, Ljava/net/URL;-><init>(Ljava/lang/String;)V
-    invoke-virtual {v2}, Ljava/net/URL;->openConnection()Ljava/net/URLConnection;
+    invoke-static {v2}, Lapp/patchlab/video/FetchStreamsCallable;->openConn(Ljava/net/URL;)Ljava/net/HttpURLConnection;
     move-result-object v2
-    check-cast v2, Ljava/net/HttpURLConnection;
     :try_end_0
     :try_start_1
     .catchall {:try_start_0 .. :try_end_0} :catch_0131
@@ -298,6 +320,34 @@ private val FETCH_STREAMS_CALLABLE_SMALI = """
     throw v6
 .end method
 
+.method private requestIos()[B
+    .registers 9
+    iget-object v0, v8, Lapp/patchlab/video/FetchStreamsCallable;->videoId:Ljava/lang/String;
+    invoke-static {v0}, Lapp/patchlab/video/FetchStreamsCallable;->escapeJson(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v0
+    new-instance v1, Ljava/lang/StringBuilder;
+    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v2, "{\"context\":{\"client\":{\"clientName\":\"IOS\",\"clientVersion\":\"20.10.4\",\"deviceMake\":\"Apple\",\"deviceModel\":\"iPhone16,2\",\"osName\":\"iPhone\",\"osVersion\":\"18.3.2.22D82\"}},\"videoId\":\""
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v1
+    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    const-string v1, "\",\"contentCheckOk\":true,\"racyCheckOk\":true}"
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v7
+    const-string v2, "IOS"
+    const-string v3, "5"
+    const-string v4, "20.10.4"
+    const-string v5, "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
+    const/4 v6, 0
+    move-object v1, v8
+    invoke-direct/range {v1 .. v7}, Lapp/patchlab/video/FetchStreamsCallable;->execute(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)[B
+    move-result-object v0
+    return-object v0
+.end method
+
 .method private requestVisionOs()[B
     .registers 9
     iget-object v0, v8, Lapp/patchlab/video/FetchStreamsCallable;->videoId:Ljava/lang/String;
@@ -333,7 +383,7 @@ private val FETCH_STREAMS_CALLABLE_SMALI = """
     move-result-object v0
     new-instance v1, Ljava/lang/StringBuilder;
     invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
-    const-string v2, "{\"context\":{\"client\":{\"clientName\":\"ANDROID_VR\",\"clientVersion\":\"1.64.34\",\"deviceMake\":\"Oculus\",\"deviceModel\":\"Quest 2\",\"osName\":\"Android\",\"osVersion\":\"12L\",\"androidSdkVersion\":32}},\"videoId\":\""
+    const-string v2, "{\"context\":{\"client\":{\"clientName\":\"ANDROID_VR\",\"clientVersion\":\"1.60.19\",\"deviceMake\":\"Oculus\",\"deviceModel\":\"Quest 3\",\"osName\":\"Android\",\"osVersion\":\"12L\",\"androidSdkVersion\":32}},\"videoId\":\""
     invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     move-result-object v1
     invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
@@ -345,8 +395,8 @@ private val FETCH_STREAMS_CALLABLE_SMALI = """
     move-result-object v7
     const-string v2, "ANDROID_VR"
     const-string v3, "28"
-    const-string v4, "1.64.34"
-    const-string v5, "com.google.android.apps.youtube.vr.oculus/1.64.34 (Linux; U; Android 12L; hollywood-user Build/SQ3A.220605.009.A1) gzip"
+    const-string v4, "1.60.19"
+    const-string v5, "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
     if-eqz v9, :cond_002c
     iget-object v9, v8, Lapp/patchlab/video/FetchStreamsCallable;->auth:Ljava/lang/String;
     goto :cond_002d
@@ -389,6 +439,11 @@ private val FETCH_STREAMS_CALLABLE_SMALI = """
     if-eqz v0, :cond_001a
     return-object v0
     :cond_001a
+    invoke-direct {v2}, Lapp/patchlab/video/FetchStreamsCallable;->requestIos()[B
+    move-result-object v0
+    if-eqz v0, :cond_try_vision
+    return-object v0
+    :cond_try_vision
     invoke-direct {v2}, Lapp/patchlab/video/FetchStreamsCallable;->requestVisionOs()[B
     move-result-object v0
     return-object v0
@@ -401,6 +456,7 @@ private val SPOOF_VIDEO_STREAMS_HELPER_SMALI = """
 
 .field private static final CACHE:Ljava/util/concurrent/ConcurrentHashMap;
 .field private static final EXECUTOR:Ljava/util/concurrent/ExecutorService;
+.field private static volatile cronetEngine:Ljava/lang/Object;
 .field private static volatile lastAuth:Ljava/lang/String;
 .field private static volatile lastSpoofSucceeded:Z
 .field private static volatile lastVisitorId:Ljava/lang/String;
@@ -606,6 +662,11 @@ private val SPOOF_VIDEO_STREAMS_HELPER_SMALI = """
 
 .method public static fetchFromRequest(Ljava/lang/String;Ljava/util/Map;[B)V
     .registers 6
+    invoke-static {}, Lapp/patchlab/settings/PatchLabPrefs;->isSpoofStreams()Z
+    move-result v0
+    if-nez v0, :cond_spoof_fetch_on
+    return-void
+    :cond_spoof_fetch_on
     if-eqz v3, :cond_000d
     const-string v0, "/youtubei/v1/"
     invoke-virtual {v3, v0}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
@@ -662,6 +723,12 @@ private val SPOOF_VIDEO_STREAMS_HELPER_SMALI = """
 .method public static getStreamingData(Ljava/lang/String;)[B
     .registers 8
     const/4 v0, 0
+    invoke-static {}, Lapp/patchlab/settings/PatchLabPrefs;->isSpoofStreams()Z
+    move-result v1
+    if-nez v1, :cond_spoof_get_on
+    sput-boolean v0, Lapp/patchlab/video/SpoofVideoStreamsHelper;->lastSpoofSucceeded:Z
+    return-object v0
+    :cond_spoof_get_on
     if-eqz v7, :cond_0079
     invoke-virtual {v7}, Ljava/lang/String;->isEmpty()Z
     move-result v1
@@ -710,6 +777,7 @@ private val SPOOF_VIDEO_STREAMS_HELPER_SMALI = """
     :cond_wait_ready
     const-wide/16 v5, 8000
     :cond_do_wait
+    :try_start_get
     sget-object v4, Ljava/util/concurrent/TimeUnit;->MILLISECONDS:Ljava/util/concurrent/TimeUnit;
     invoke-virtual {v3, v5, v6, v4}, Ljava/util/concurrent/FutureTask;->get(JLjava/util/concurrent/TimeUnit;)Ljava/lang/Object;
     move-result-object v4
@@ -722,6 +790,10 @@ private val SPOOF_VIDEO_STREAMS_HELPER_SMALI = """
     const/4 v2, 1
     sput-boolean v2, Lapp/patchlab/video/SpoofVideoStreamsHelper;->lastSpoofSucceeded:Z
     return-object v4
+    :try_end_get
+    nop
+    .catchall {:try_start_get .. :try_end_get} :catch_get
+    :catch_get
     move-exception v2
     invoke-static {v2}, Ljava/lang/String;->valueOf(Ljava/lang/Object;)Ljava/lang/String;
     move-result-object v2
@@ -737,7 +809,15 @@ private val SPOOF_VIDEO_STREAMS_HELPER_SMALI = """
     const-string v3, "PatchLab-Spoof"
     invoke-static {v3, v2}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;)I
     sget-object v2, Lapp/patchlab/video/SpoofVideoStreamsHelper;->CACHE:Ljava/util/concurrent/ConcurrentHashMap;
-    invoke-virtual {v2, v7}, Ljava/util/concurrent/ConcurrentHashMap;->remove(Ljava/lang/Object;)Ljava/lang/Object;
+    invoke-virtual {v2, v7}, Ljava/util/concurrent/ConcurrentHashMap;->get(Ljava/lang/Object;)Ljava/lang/Object;
+    move-result-object v3
+    check-cast v3, Ljava/util/concurrent/FutureTask;
+    if-eqz v3, :cond_0078
+    invoke-virtual {v3}, Ljava/util/concurrent/FutureTask;->isDone()Z
+    move-result v4
+    if-eqz v4, :cond_0078
+    invoke-virtual {v2, v7, v3}, Ljava/util/concurrent/ConcurrentHashMap;->remove(Ljava/lang/Object;Ljava/lang/Object;)Z
+    :cond_0078
     sput-boolean v1, Lapp/patchlab/video/SpoofVideoStreamsHelper;->lastSpoofSucceeded:Z
     return-object v0
     :cond_0079
@@ -746,6 +826,53 @@ private val SPOOF_VIDEO_STREAMS_HELPER_SMALI = """
 
 .method public static isSabrDisabled()Z
     .registers 1
+    invoke-static {}, Lapp/patchlab/settings/PatchLabPrefs;->isSpoofStreams()Z
+    move-result v0
+    if-nez v0, :cond_spoof_sabr_on
+    return v0
+    :cond_spoof_sabr_on
+    sget-boolean v0, Lapp/patchlab/video/SpoofVideoStreamsHelper;->lastSpoofSucceeded:Z
+    return v0
+.end method
+
+.method public static getCronetEngine()Ljava/lang/Object;
+    .registers 1
+    sget-object v0, Lapp/patchlab/video/SpoofVideoStreamsHelper;->cronetEngine:Ljava/lang/Object;
+    return-object v0
+.end method
+
+.method public static setCronetEngine(Ljava/lang/Object;)V
+    .registers 2
+    if-eqz v1, :cond_ret
+    sput-object v1, Lapp/patchlab/video/SpoofVideoStreamsHelper;->cronetEngine:Ljava/lang/Object;
+    :cond_ret
+    return-void
+.end method
+
+.method public static shouldBypassUmp(Ljava/lang/String;)Z
+    .registers 3
+    invoke-static {}, Lapp/patchlab/settings/PatchLabPrefs;->isSpoofStreams()Z
+    move-result v0
+    if-nez v0, :cond_spoof_ump_on
+    return v0
+    :cond_spoof_ump_on
+    if-eqz v2, :cond_check_sabr
+    const-string v0, "c=ANDROID_VR"
+    invoke-virtual {v2, v0}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v0
+    if-nez v0, :cond_yes
+    const-string v0, "c=IOS"
+    invoke-virtual {v2, v0}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v0
+    if-nez v0, :cond_yes
+    const-string v0, "c=VISIONOS"
+    invoke-virtual {v2, v0}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v0
+    if-eqz v0, :cond_check_sabr
+    :cond_yes
+    const/4 v0, 1
+    return v0
+    :cond_check_sabr
     sget-boolean v0, Lapp/patchlab/video/SpoofVideoStreamsHelper;->lastSpoofSucceeded:Z
     return v0
 .end method

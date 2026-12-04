@@ -9,6 +9,7 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.youtube.misc.FirebaseCollectionToggleFingerprint
+import app.morphe.patches.youtube.settings.patchLabSettingsPatch
 import app.morphe.util.addInstructions
 import app.morphe.util.getReference
 import app.morphe.util.indexOfFirstInstructionOrThrow
@@ -148,6 +149,7 @@ val disableAnalyticsPatch = patch(
 ) {
     category("Privacy")
     compatibleWith(*AppCompatibilities.youtube())
+    dependsOn(patchLabSettingsPatch)
     extendWith(::sharePrivacyHelperDex)
 
     execute {
