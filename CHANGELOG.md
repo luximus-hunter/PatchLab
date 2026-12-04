@@ -1,3 +1,9 @@
+## [0.13.2](https://github.com/stivencop-lab/PatchLab/compare/v0.13.1...v0.13.2) (2026-12-04)
+
+### 🐛 Bug Fixes
+
+* **youtube:** resolve video seek 403 stall via VisionOS 1.06 and Cronet fallback ([#24](https://github.com/stivencop-lab/PatchLab/issues/24)) ([dc26816](https://github.com/stivencop-lab/PatchLab/commit/dc268164f6f93fcc0f52f094743a1b38acf493af))
+
 ## [0.13.1](https://github.com/stivencop-lab/PatchLab/compare/v0.13.0...v0.13.1) (2026-12-04)
 
 ### 🐛 Bug Fixes
