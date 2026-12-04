@@ -20,7 +20,7 @@ private val PATCHLAB_PREFS_SMALI = """
 
 # direct methods
 .method private constructor <init>()V
-    .registers 1
+    .locals 0
 
     .line 12
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
@@ -29,17 +29,17 @@ private val PATCHLAB_PREFS_SMALI = """
 .end method
 
 .method private static ensurePrefs()Landroid/content/SharedPreferences;
-    .registers 5
+    .locals 5
 
-    .line 31
+    .line 25
     sget-object v0, Lapp/patchlab/settings/PatchLabPrefs;->prefs:Landroid/content/SharedPreferences;
 
-    .line 32
+    .line 26
     if-eqz v0, :cond_5
 
     return-object v0
 
-    .line 34
+    .line 28
     :cond_5
     const/4 v0, 0x0
 
@@ -50,7 +50,7 @@ private val PATCHLAB_PREFS_SMALI = """
 
     move-result-object v1
 
-    .line 35
+    .line 29
     const-string v2, "currentApplication"
 
     const/4 v3, 0x0
@@ -69,54 +69,33 @@ private val PATCHLAB_PREFS_SMALI = """
 
     check-cast v1, Landroid/app/Application;
 
-    .line 36
+    .line 30
     if-eqz v1, :cond_26
 
-    .line 37
+    .line 31
     invoke-static {v1}, Lapp/patchlab/settings/PatchLabPrefs;->init(Landroid/content/Context;)V
 
-    .line 38
+    .line 32
     sget-object v0, Lapp/patchlab/settings/PatchLabPrefs;->prefs:Landroid/content/SharedPreferences;
-    :try_end_24
-    .catchall {:try_start_6 .. :try_end_24} :catchall_25
+
+    :try_end_6
+    .catchall {:try_start_6 .. :try_end_6} :catchall_25
 
     return-object v0
 
-    .line 40
+    .line 34
     :catchall_25
     move-exception v1
 
     :cond_26
     nop
 
-    .line 41
-    return-object v0
-.end method
-
-.method public static getAppContext()Landroid/content/Context;
-    .registers 1
-
-    .line 25
-    sget-object v0, Lapp/patchlab/settings/PatchLabPrefs;->appContext:Landroid/content/Context;
-
-    if-eqz v0, :cond_7
-
-    sget-object v0, Lapp/patchlab/settings/PatchLabPrefs;->appContext:Landroid/content/Context;
-
-    return-object v0
-
-    .line 26
-    :cond_7
-    invoke-static {}, Lapp/patchlab/settings/PatchLabPrefs;->ensurePrefs()Landroid/content/SharedPreferences;
-
-    .line 27
-    sget-object v0, Lapp/patchlab/settings/PatchLabPrefs;->appContext:Landroid/content/Context;
-
+    .line 35
     return-object v0
 .end method
 
 .method public static init(Landroid/content/Context;)V
-    .registers 3
+    .locals 2
 
     .line 15
     if-nez p0, :cond_3
@@ -163,9 +142,9 @@ private val PATCHLAB_PREFS_SMALI = """
 .end method
 
 .method public static isBlockAds()Z
-    .registers 2
+    .locals 2
 
-    .line 56
+    .line 50
     const-string v0, "block_ads"
 
     const/4 v1, 0x1
@@ -177,10 +156,25 @@ private val PATCHLAB_PREFS_SMALI = """
     return v0
 .end method
 
-.method public static isCleanShareLinks()Z
-    .registers 2
+.method public static isBypassRedirect()Z
+    .locals 2
 
-    .line 63
+    .line 69
+    const-string v0, "bypass_redirect"
+
+    const/4 v1, 0x1
+
+    invoke-static {v0, v1}, Lapp/patchlab/settings/PatchLabPrefs;->isEnabled(Ljava/lang/String;Z)Z
+
+    move-result v0
+
+    return v0
+.end method
+
+.method public static isCleanShareLinks()Z
+    .locals 2
+
+    .line 57
     const-string v0, "clean_share_links"
 
     const/4 v1, 0x1
@@ -192,32 +186,44 @@ private val PATCHLAB_PREFS_SMALI = """
     return v0
 .end method
 
-.method public static isEnabled(Ljava/lang/String;Z)Z
-    .registers 3
+.method public static isDisableAutoplay()Z
+    .locals 2
 
-    .line 45
+    .line 68
+    const-string v0, "disable_autoplay"
+
+    const/4 v1, 0x0
+
+    invoke-static {v0, v1}, Lapp/patchlab/settings/PatchLabPrefs;->isEnabled(Ljava/lang/String;Z)Z
+
+    move-result v0
+
+    return v0
+.end method
+
+.method public static isEnabled(Ljava/lang/String;Z)Z
+    .locals 1
+
+    .line 39
     invoke-static {}, Lapp/patchlab/settings/PatchLabPrefs;->ensurePrefs()Landroid/content/SharedPreferences;
 
     move-result-object v0
 
-    .line 46
-    if-nez v0, :cond_7
+    .line 40
+    if-eqz v0, :cond_a
 
-    goto :goto_b
-
-    :cond_7
     invoke-interface {v0, p0, p1}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
 
     move-result p1
 
-    :goto_b
+    :cond_a
     return p1
 .end method
 
 .method public static isHideCast()Z
-    .registers 2
+    .locals 2
 
-    .line 60
+    .line 54
     const-string v0, "hide_cast"
 
     const/4 v1, 0x1
@@ -230,9 +236,9 @@ private val PATCHLAB_PREFS_SMALI = """
 .end method
 
 .method public static isHideCinematic()Z
-    .registers 2
+    .locals 2
 
-    .line 61
+    .line 55
     const-string v0, "hide_cinematic"
 
     const/4 v1, 0x1
@@ -244,10 +250,40 @@ private val PATCHLAB_PREFS_SMALI = """
     return v0
 .end method
 
-.method public static isHideLiveChat()Z
-    .registers 2
+.method public static isHideCreateButton()Z
+    .locals 2
 
-    .line 59
+    .line 64
+    const-string v0, "hide_create_button"
+
+    const/4 v1, 0x0
+
+    invoke-static {v0, v1}, Lapp/patchlab/settings/PatchLabPrefs;->isEnabled(Ljava/lang/String;Z)Z
+
+    move-result v0
+
+    return v0
+.end method
+
+.method public static isHideEndscreen()Z
+    .locals 2
+
+    .line 66
+    const-string v0, "hide_endscreen"
+
+    const/4 v1, 0x0
+
+    invoke-static {v0, v1}, Lapp/patchlab/settings/PatchLabPrefs;->isEnabled(Ljava/lang/String;Z)Z
+
+    move-result v0
+
+    return v0
+.end method
+
+.method public static isHideLiveChat()Z
+    .locals 2
+
+    .line 53
     const-string v0, "hide_live_chat"
 
     const/4 v1, 0x1
@@ -260,9 +296,9 @@ private val PATCHLAB_PREFS_SMALI = """
 .end method
 
 .method public static isHidePromos()Z
-    .registers 2
+    .locals 2
 
-    .line 58
+    .line 52
     const-string v0, "hide_promos"
 
     const/4 v1, 0x1
@@ -275,9 +311,9 @@ private val PATCHLAB_PREFS_SMALI = """
 .end method
 
 .method public static isHideShorts()Z
-    .registers 2
+    .locals 2
 
-    .line 57
+    .line 51
     const-string v0, "hide_shorts"
 
     const/4 v1, 0x1
@@ -289,10 +325,70 @@ private val PATCHLAB_PREFS_SMALI = """
     return v0
 .end method
 
-.method public static isSpoofStreams()Z
-    .registers 2
+.method public static isHideShortsTab()Z
+    .locals 2
 
-    .line 62
+    .line 63
+    const-string v0, "hide_shorts_tab"
+
+    const/4 v1, 0x0
+
+    invoke-static {v0, v1}, Lapp/patchlab/settings/PatchLabPrefs;->isEnabled(Ljava/lang/String;Z)Z
+
+    move-result v0
+
+    return v0
+.end method
+
+.method public static isHideWatermark()Z
+    .locals 2
+
+    .line 67
+    const-string v0, "hide_watermark"
+
+    const/4 v1, 0x0
+
+    invoke-static {v0, v1}, Lapp/patchlab/settings/PatchLabPrefs;->isEnabled(Ljava/lang/String;Z)Z
+
+    move-result v0
+
+    return v0
+.end method
+
+.method public static isLoopVideo()Z
+    .locals 2
+
+    .line 65
+    const-string v0, "loop_video"
+
+    const/4 v1, 0x0
+
+    invoke-static {v0, v1}, Lapp/patchlab/settings/PatchLabPrefs;->isEnabled(Ljava/lang/String;Z)Z
+
+    move-result v0
+
+    return v0
+.end method
+
+.method public static isPremiumHeaderLogo()Z
+    .locals 2
+
+    .line 59
+    const-string v0, "premium_header_logo"
+
+    const/4 v1, 0x1
+
+    invoke-static {v0, v1}, Lapp/patchlab/settings/PatchLabPrefs;->isEnabled(Ljava/lang/String;Z)Z
+
+    move-result v0
+
+    return v0
+.end method
+
+.method public static isSpoofStreams()Z
+    .locals 2
+
+    .line 56
     const-string v0, "spoof_streams"
 
     const/4 v1, 0x1
@@ -304,37 +400,57 @@ private val PATCHLAB_PREFS_SMALI = """
     return v0
 .end method
 
-.method public static setEnabled(Ljava/lang/String;Z)V
-    .registers 3
+.method public static maybeForcePremiumLogo(Z)Z
+    .locals 2
 
-    .line 50
+    .line 61
+    const-string v0, "premium_header_logo"
+
+    const/4 v1, 0x1
+
+    invoke-static {v0, v1}, Lapp/patchlab/settings/PatchLabPrefs;->isEnabled(Ljava/lang/String;Z)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_a
+
+    move p0, v1
+
+    :cond_a
+    return p0
+.end method
+
+.method public static setEnabled(Ljava/lang/String;Z)V
+    .locals 1
+
+    .line 44
     invoke-static {}, Lapp/patchlab/settings/PatchLabPrefs;->ensurePrefs()Landroid/content/SharedPreferences;
 
     move-result-object v0
 
-    .line 51
+    .line 45
     if-eqz v0, :cond_11
 
-    .line 52
-    invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences${'$'}Editor;
+    .line 46
+    invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences${"$"}Editor;
 
     move-result-object v0
 
-    invoke-interface {v0, p0, p1}, Landroid/content/SharedPreferences${'$'}Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences${'$'}Editor;
+    invoke-interface {v0, p0, p1}, Landroid/content/SharedPreferences${"$"}Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences${"$"}Editor;
 
     move-result-object p0
 
-    invoke-interface {p0}, Landroid/content/SharedPreferences${'$'}Editor;->apply()V
+    invoke-interface {p0}, Landroid/content/SharedPreferences${"$"}Editor;->apply()V
 
-    .line 54
+    .line 48
     :cond_11
     return-void
 .end method
 
 .method public static visBlockAds(I)I
-    .registers 2
+    .locals 1
 
-    .line 65
+    .line 71
     invoke-static {}, Lapp/patchlab/settings/PatchLabPrefs;->isBlockAds()Z
 
     move-result v0
@@ -348,9 +464,9 @@ private val PATCHLAB_PREFS_SMALI = """
 .end method
 
 .method public static visHideCast(I)I
-    .registers 2
+    .locals 1
 
-    .line 69
+    .line 72
     invoke-static {}, Lapp/patchlab/settings/PatchLabPrefs;->isHideCast()Z
 
     move-result v0
@@ -364,9 +480,9 @@ private val PATCHLAB_PREFS_SMALI = """
 .end method
 
 .method public static visHideCinematic(I)I
-    .registers 2
+    .locals 1
 
-    .line 70
+    .line 73
     invoke-static {}, Lapp/patchlab/settings/PatchLabPrefs;->isHideCinematic()Z
 
     move-result v0
@@ -380,9 +496,9 @@ private val PATCHLAB_PREFS_SMALI = """
 .end method
 
 .method public static visHideLiveChat(I)I
-    .registers 2
+    .locals 1
 
-    .line 68
+    .line 74
     invoke-static {}, Lapp/patchlab/settings/PatchLabPrefs;->isHideLiveChat()Z
 
     move-result v0
@@ -396,9 +512,9 @@ private val PATCHLAB_PREFS_SMALI = """
 .end method
 
 .method public static visHidePromos(I)I
-    .registers 2
+    .locals 1
 
-    .line 67
+    .line 75
     invoke-static {}, Lapp/patchlab/settings/PatchLabPrefs;->isHidePromos()Z
 
     move-result v0
@@ -412,9 +528,9 @@ private val PATCHLAB_PREFS_SMALI = """
 .end method
 
 .method public static visHideShorts(I)I
-    .registers 2
+    .locals 1
 
-    .line 66
+    .line 76
     invoke-static {}, Lapp/patchlab/settings/PatchLabPrefs;->isHideShorts()Z
 
     move-result v0
@@ -434,7 +550,7 @@ private val PATCHLAB_MENU_SMALI = """
 .source "PatchLabMenu.java"
 
 # interfaces
-.implements Landroid/widget/CompoundButton${'$'}OnCheckedChangeListener;
+.implements Landroid/widget/CompoundButton${"$"}OnCheckedChangeListener;
 
 
 # static fields
@@ -443,9 +559,9 @@ private val PATCHLAB_MENU_SMALI = """
 
 # direct methods
 .method static constructor <clinit>()V
-    .registers 1
+    .locals 1
 
-    .line 17
+    .line 16
     new-instance v0, Lapp/patchlab/settings/PatchLabMenu;
 
     invoke-direct {v0}, Lapp/patchlab/settings/PatchLabMenu;-><init>()V
@@ -456,38 +572,38 @@ private val PATCHLAB_MENU_SMALI = """
 .end method
 
 .method private constructor <init>()V
-    .registers 1
+    .locals 0
 
-    .line 19
+    .line 18
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
 
     return-void
 .end method
 
 .method private static addHeader(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Z)V
-    .registers 6
+    .locals 2
 
-    .line 35
+    .line 34
     new-instance v0, Landroid/widget/TextView;
 
     invoke-direct {v0, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
 
-    .line 36
+    .line 35
     invoke-virtual {v0, p2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 
-    .line 37
-    const/high16 p2, 0x41500000    # 13.0f
+    .line 36
+    const/high16 p2, 0x41500000
 
     invoke-virtual {v0, p2}, Landroid/widget/TextView;->setTextSize(F)V
 
-    .line 38
+    .line 37
     const/4 p2, 0x0
 
     const/4 v1, 0x1
 
     invoke-virtual {v0, p2, v1}, Landroid/widget/TextView;->setTypeface(Landroid/graphics/Typeface;I)V
 
-    .line 39
+    .line 38
     if-eqz p3, :cond_17
 
     const-string p2, "#3EA6FF"
@@ -504,7 +620,7 @@ private val PATCHLAB_MENU_SMALI = """
 
     invoke-virtual {v0, p2}, Landroid/widget/TextView;->setTextColor(I)V
 
-    .line 40
+    .line 39
     const/16 p2, 0xe
 
     invoke-static {p0, p2}, Lapp/patchlab/settings/PatchLabMenu;->dp(Landroid/content/Context;I)I
@@ -521,178 +637,175 @@ private val PATCHLAB_MENU_SMALI = """
 
     invoke-virtual {v0, p3, p2, p3, p0}, Landroid/widget/TextView;->setPadding(IIII)V
 
-    .line 41
+    .line 40
     invoke-virtual {p1, v0}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
-    .line 42
+    .line 41
     return-void
 .end method
 
 .method private static addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
-    .registers 13
+    .locals 6
 
-    .line 53
+    .line 51
     new-instance v0, Landroid/widget/LinearLayout;
 
     invoke-direct {v0, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
 
-    .line 54
+    .line 52
     const/4 v1, 0x0
 
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
 
-    .line 55
+    .line 53
     const/16 v2, 0x10
 
     invoke-virtual {v0, v2}, Landroid/widget/LinearLayout;->setGravity(I)V
 
-    .line 56
+    .line 54
     const/16 v2, 0x8
-
-    invoke-static {p0, v2}, Lapp/patchlab/settings/PatchLabMenu;->dp(Landroid/content/Context;I)I
-
-    move-result v3
 
     invoke-static {p0, v2}, Lapp/patchlab/settings/PatchLabMenu;->dp(Landroid/content/Context;I)I
 
     move-result v2
 
-    invoke-virtual {v0, v1, v3, v1, v2}, Landroid/widget/LinearLayout;->setPadding(IIII)V
+    .line 55
+    invoke-virtual {v0, v1, v2, v1, v2}, Landroid/widget/LinearLayout;->setPadding(IIII)V
 
-    .line 58
+    .line 57
     new-instance v2, Landroid/widget/LinearLayout;
 
     invoke-direct {v2, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
 
-    .line 59
+    .line 58
     const/4 v3, 0x1
 
     invoke-virtual {v2, v3}, Landroid/widget/LinearLayout;->setOrientation(I)V
 
-    .line 60
-    new-instance v3, Landroid/widget/LinearLayout${'$'}LayoutParams;
+    .line 59
+    new-instance v3, Landroid/widget/LinearLayout${"$"}LayoutParams;
 
     const/4 v4, -0x2
 
-    const/high16 v5, 0x3f800000    # 1.0f
+    const/high16 v5, 0x3f800000
 
-    invoke-direct {v3, v1, v4, v5}, Landroid/widget/LinearLayout${'$'}LayoutParams;-><init>(IIF)V
+    invoke-direct {v3, v1, v4, v5}, Landroid/widget/LinearLayout${"$"}LayoutParams;-><init>(IIF)V
 
-    .line 62
+    .line 61
     const/16 v1, 0xc
 
     invoke-static {p0, v1}, Lapp/patchlab/settings/PatchLabMenu;->dp(Landroid/content/Context;I)I
 
     move-result v1
 
-    iput v1, v3, Landroid/widget/LinearLayout${'$'}LayoutParams;->rightMargin:I
+    iput v1, v3, Landroid/widget/LinearLayout${"$"}LayoutParams;->rightMargin:I
 
-    .line 63
-    invoke-virtual {v2, v3}, Landroid/widget/LinearLayout;->setLayoutParams(Landroid/view/ViewGroup${'$'}LayoutParams;)V
+    .line 62
+    invoke-virtual {v2, v3}, Landroid/widget/LinearLayout;->setLayoutParams(Landroid/view/ViewGroup${"$"}LayoutParams;)V
 
-    .line 65
+    .line 64
     new-instance v1, Landroid/widget/TextView;
 
     invoke-direct {v1, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
 
-    .line 66
+    .line 65
     invoke-virtual {v1, p3}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 
-    .line 67
-    const/high16 p3, 0x41700000    # 15.0f
+    .line 66
+    const/high16 p3, 0x41700000
 
     invoke-virtual {v1, p3}, Landroid/widget/TextView;->setTextSize(F)V
 
-    .line 68
-    if-eqz p6, :cond_49
+    .line 67
+    if-eqz p6, :cond_45
 
     const-string p3, "#F1F1F1"
 
-    goto :goto_4b
+    goto :goto_47
 
-    :cond_49
+    :cond_45
     const-string p3, "#0F0F0F"
 
-    :goto_4b
+    :goto_47
     invoke-static {p3}, Landroid/graphics/Color;->parseColor(Ljava/lang/String;)I
 
     move-result p3
 
     invoke-virtual {v1, p3}, Landroid/widget/TextView;->setTextColor(I)V
 
-    .line 69
+    .line 68
     invoke-virtual {v2, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
-    .line 71
+    .line 70
     new-instance p3, Landroid/widget/TextView;
 
     invoke-direct {p3, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
 
-    .line 72
+    .line 71
     invoke-virtual {p3, p4}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 
-    .line 73
-    const/high16 p4, 0x41400000    # 12.0f
+    .line 72
+    const/high16 p4, 0x41400000
 
     invoke-virtual {p3, p4}, Landroid/widget/TextView;->setTextSize(F)V
 
-    .line 74
-    if-eqz p6, :cond_67
+    .line 73
+    if-eqz p6, :cond_63
 
     const-string p4, "#AAAAAA"
 
-    goto :goto_69
+    goto :goto_65
 
-    :cond_67
+    :cond_63
     const-string p4, "#606060"
 
-    :goto_69
+    :goto_65
     invoke-static {p4}, Landroid/graphics/Color;->parseColor(Ljava/lang/String;)I
 
     move-result p4
 
     invoke-virtual {p3, p4}, Landroid/widget/TextView;->setTextColor(I)V
 
-    .line 75
+    .line 74
     invoke-virtual {v2, p3}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
-    .line 77
+    .line 76
     new-instance p3, Landroid/widget/Switch;
 
     invoke-direct {p3, p0}, Landroid/widget/Switch;-><init>(Landroid/content/Context;)V
 
-    .line 78
+    .line 77
     invoke-static {p2, p5}, Lapp/patchlab/settings/PatchLabPrefs;->isEnabled(Ljava/lang/String;Z)Z
 
     move-result p0
 
     invoke-virtual {p3, p0}, Landroid/widget/Switch;->setChecked(Z)V
 
-    .line 79
+    .line 78
     invoke-virtual {p3, p2}, Landroid/widget/Switch;->setTag(Ljava/lang/Object;)V
 
-    .line 80
+    .line 79
     sget-object p0, Lapp/patchlab/settings/PatchLabMenu;->INSTANCE:Lapp/patchlab/settings/PatchLabMenu;
 
-    invoke-virtual {p3, p0}, Landroid/widget/Switch;->setOnCheckedChangeListener(Landroid/widget/CompoundButton${'$'}OnCheckedChangeListener;)V
+    invoke-virtual {p3, p0}, Landroid/widget/Switch;->setOnCheckedChangeListener(Landroid/widget/CompoundButton${"$"}OnCheckedChangeListener;)V
 
-    .line 82
+    .line 81
     invoke-virtual {v0, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
-    .line 83
+    .line 82
     invoke-virtual {v0, p3}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
-    .line 84
+    .line 83
     invoke-virtual {p1, v0}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
-    .line 85
+    .line 84
     return-void
 .end method
 
 .method private static dp(Landroid/content/Context;I)I
-    .registers 2
+    .locals 0
 
-    .line 30
+    .line 29
     invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
 
     move-result-object p0
@@ -703,7 +816,7 @@ private val PATCHLAB_MENU_SMALI = """
 
     iget p0, p0, Landroid/util/DisplayMetrics;->density:F
 
-    .line 31
+    .line 30
     int-to-float p1, p1
 
     mul-float/2addr p1, p0
@@ -718,18 +831,18 @@ private val PATCHLAB_MENU_SMALI = """
 .end method
 
 .method public static show(Landroid/content/Context;)V
-    .registers 13
+    .locals 12
 
-    .line 88
+    .line 87
     if-nez p0, :cond_3
 
     return-void
 
-    .line 89
+    .line 88
     :cond_3
     invoke-static {p0}, Lapp/patchlab/settings/PatchLabPrefs;->init(Landroid/content/Context;)V
 
-    .line 90
+    .line 89
     invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
 
     move-result-object v0
@@ -757,48 +870,48 @@ private val PATCHLAB_MENU_SMALI = """
     :cond_1a
     move v0, v3
 
-    .line 93
+    .line 92
     :goto_1b
     new-instance v1, Landroid/widget/ScrollView;
 
     invoke-direct {v1, p0}, Landroid/widget/ScrollView;-><init>(Landroid/content/Context;)V
 
-    .line 94
+    .line 93
     new-instance v11, Landroid/widget/LinearLayout;
 
     invoke-direct {v11, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
 
-    .line 95
+    .line 94
     invoke-virtual {v11, v2}, Landroid/widget/LinearLayout;->setOrientation(I)V
 
-    .line 96
+    .line 95
     const/16 v2, 0x14
 
     invoke-static {p0, v2}, Lapp/patchlab/settings/PatchLabMenu;->dp(Landroid/content/Context;I)I
 
     move-result v2
 
-    .line 97
+    .line 96
     const/16 v4, 0x8
 
     invoke-static {p0, v4}, Lapp/patchlab/settings/PatchLabMenu;->dp(Landroid/content/Context;I)I
 
     move-result v4
 
-    .line 98
+    .line 97
     invoke-virtual {v11, v2, v4, v2, v4}, Landroid/widget/LinearLayout;->setPadding(IIII)V
 
-    .line 100
-    const-string v2, "SponsorBlock"
+    .line 99
+    const-string v2, "Apariencia y navegaci\u00f3n"
 
     invoke-static {p0, v11, v2, v0}, Lapp/patchlab/settings/PatchLabMenu;->addHeader(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Z)V
 
-    .line 101
-    const-string v6, "sb_enabled"
+    .line 100
+    const-string v6, "premium_header_logo"
 
-    const-string v7, "Saltar patrocinadores"
+    const-string v7, "Logo YouTube Premium"
 
-    const-string v8, "Omite autom\u00e1ticamente segmentos patrocinados en v\u00eddeos"
+    const-string v8, "Muestra el logo de YouTube Premium en la barra superior"
 
     const/4 v9, 0x1
 
@@ -810,88 +923,38 @@ private val PATCHLAB_MENU_SMALI = """
 
     invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
 
-    .line 103
-    const-string v6, "sb_selfpromo"
+    .line 102
+    const-string v6, "hide_shorts_tab"
 
-    const-string v7, "Saltar autopromoci\u00f3n y recordatorios"
+    const-string v7, "Ocultar pesta\u00f1a Shorts"
 
-    const-string v8, "Omite autopromo y recordatorios de suscripci\u00f3n o like"
-
-    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
-
-    .line 105
-    const-string v6, "sb_intro_outro"
-
-    const-string v7, "Saltar intros, outros y avances"
-
-    const-string v8, "Omite introducciones, finales y vistas previas"
+    const-string v8, "Oculta el acceso a Shorts en la barra inferior"
 
     const/4 v9, 0x0
 
     invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
 
-    .line 107
-    const-string v6, "sb_toast"
+    .line 104
+    const-string v6, "hide_create_button"
 
-    const-string v7, "Mostrar aviso al saltar"
+    const-string v7, "Ocultar bot\u00f3n Crear (+)"
 
-    const-string v8, "Muestra un breve aviso cuando SponsorBlock omite un segmento"
+    const-string v8, "Oculta el bot\u00f3n \'+\' central en la barra inferior"
+
+    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+
+    .line 106
+    const-string v6, "hide_shorts"
+
+    const-string v7, "Ocultar Shorts en el feed"
+
+    const-string v8, "Oculta estantes de Shorts y botones en listas"
 
     const/4 v9, 0x1
 
     invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
 
-    .line 110
-    const-string v2, "Interfaz y bloqueo"
-
-    invoke-static {p0, v11, v2, v0}, Lapp/patchlab/settings/PatchLabMenu;->addHeader(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Z)V
-
-    .line 111
-    const-string v6, "block_ads"
-
-    const-string v7, "Bloquear anuncios"
-
-    const-string v8, "Oculta anuncios en v\u00eddeo, feed, paneles de compras y banners"
-
-    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
-
-    .line 113
-    const-string v6, "hide_shorts"
-
-    const-string v7, "Ocultar Shorts"
-
-    const-string v8, "Oculta estantes de Shorts en el feed y bot\u00f3n en Shorts"
-
-    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
-
-    .line 115
-    const-string v6, "hide_promos"
-
-    const-string v7, "Ocultar promos y encuestas"
-
-    const-string v8, "Oculta banners de Premium, tutoriales y encuestas"
-
-    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
-
-    .line 117
-    const-string v6, "hide_live_chat"
-
-    const-string v7, "Ocultar chat en vivo"
-
-    const-string v8, "Oculta la lista y banners del chat en directos"
-
-    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
-
-    .line 119
-    const-string v6, "hide_cast"
-
-    const-string v7, "Ocultar bot\u00f3n de Cast"
-
-    const-string v8, "Oculta el bot\u00f3n de enviar a TV o Chromecast"
-
-    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
-
-    .line 121
+    .line 108
     const-string v6, "hide_cinematic"
 
     const-string v7, "Ocultar fondo cinem\u00e1tico"
@@ -900,62 +963,215 @@ private val PATCHLAB_MENU_SMALI = """
 
     invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
 
-    .line 124
-    const-string v2, "Reproductor y privacidad"
+    .line 111
+    const-string v2, "Reproductor"
 
     invoke-static {p0, v11, v2, v0}, Lapp/patchlab/settings/PatchLabMenu;->addHeader(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Z)V
 
-    .line 125
+    .line 112
+    const-string v6, "loop_video"
+
+    const-string v7, "Repetir v\u00eddeo en bucle"
+
+    const-string v8, "Reinicia autom\u00e1ticamente el v\u00eddeo al llegar al final"
+
+    const/4 v9, 0x0
+
+    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+
+    .line 114
+    const-string v6, "hide_endscreen"
+
+    const-string v7, "Ocultar tarjetas finales"
+
+    const-string v8, "Oculta v\u00eddeos sugeridos y canales al terminar"
+
+    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+
+    .line 116
+    const-string v6, "hide_watermark"
+
+    const-string v7, "Ocultar marca de agua"
+
+    const-string v8, "Oculta el logo flotante del canal en el reproductor"
+
+    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+
+    .line 118
+    const-string v6, "disable_autoplay"
+
+    const-string v7, "Desactivar reproducci\u00f3n autom\u00e1tica"
+
+    const-string v8, "Evita la cuenta regresiva hacia el siguiente v\u00eddeo"
+
+    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+
+    .line 120
     const-string v6, "spoof_streams"
 
     const-string v7, "Spoof de transmisi\u00f3n"
 
-    const-string v8, "Usa clientes alternativos para evitar bloqueos y errores de stream"
+    const-string v8, "Usa clientes alternativos para evitar cortes y errores de stream"
+
+    const/4 v9, 0x1
 
     invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
 
-    .line 127
-    const-string v6, "clean_share_links"
+    .line 123
+    const-string v2, "SponsorBlock"
 
-    const-string v7, "Limpiar enlaces al compartir"
+    invoke-static {p0, v11, v2, v0}, Lapp/patchlab/settings/PatchLabMenu;->addHeader(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Z)V
 
-    const-string v8, "Elimina par\u00e1metros de rastreo (si, pp, feature, utm_*) al compartir"
+    .line 124
+    const-string v6, "sb_enabled"
+
+    const-string v7, "Saltar patrocinadores"
+
+    const-string v8, "Omite autom\u00e1ticamente segmentos patrocinados en v\u00eddeos"
+
+    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+
+    .line 126
+    const-string v6, "sb_selfpromo"
+
+    const-string v7, "Saltar autopromoci\u00f3n"
+
+    const-string v8, "Omite promociones de productos o redes propias"
+
+    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+
+    .line 128
+    const-string v6, "sb_interaction"
+
+    const-string v7, "Recordatorios de interacci\u00f3n"
+
+    const-string v8, "Omite avisos de \'suscr\u00edbete\', like o campanita"
 
     invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
 
     .line 130
+    const-string v6, "sb_intro_outro"
+
+    const-string v7, "Saltar intros, outros y relleno"
+
+    const-string v8, "Omite intros, cr\u00e9ditos finales, avances y tangentes"
+
+    const/4 v9, 0x0
+
+    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+
+    .line 132
+    const-string v6, "sb_music_offtopic"
+
+    const-string v7, "Saltar secci\u00f3n no musical"
+
+    const-string v8, "Omite partes habladas o silencios en v\u00eddeos musicales"
+
+    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+
+    .line 134
+    const-string v6, "sb_toast"
+
+    const-string v7, "Mostrar aviso al saltar"
+
+    const-string v8, "Muestra qu\u00e9 categor\u00eda omiti\u00f3 SponsorBlock"
+
+    const/4 v9, 0x1
+
+    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+
+    .line 137
+    const-string v2, "Anuncios, interfaz y privacidad"
+
+    invoke-static {p0, v11, v2, v0}, Lapp/patchlab/settings/PatchLabMenu;->addHeader(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Z)V
+
+    .line 138
+    const-string v6, "block_ads"
+
+    const-string v7, "Bloquear anuncios"
+
+    const-string v8, "Oculta anuncios en v\u00eddeo, feed, compras y banners"
+
+    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+
+    .line 140
+    const-string v6, "hide_promos"
+
+    const-string v7, "Ocultar promos y encuestas"
+
+    const-string v8, "Oculta banners de Premium, tutoriales y encuestas"
+
+    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+
+    .line 142
+    const-string v6, "hide_live_chat"
+
+    const-string v7, "Ocultar chat en vivo"
+
+    const-string v8, "Oculta la lista y avisos del chat en directos"
+
+    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+
+    .line 144
+    const-string v6, "hide_cast"
+
+    const-string v7, "Ocultar bot\u00f3n de Cast"
+
+    const-string v8, "Oculta el bot\u00f3n de enviar a TV o Chromecast"
+
+    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+
+    .line 146
+    const-string v6, "clean_share_links"
+
+    const-string v7, "Limpiar enlaces al compartir"
+
+    const-string v8, "Quita par\u00e1metros de rastreo (si, pp, feature, utm_*) al compartir"
+
+    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+
+    .line 148
+    const-string v6, "bypass_redirect"
+
+    const-string v7, "Saltar aviso youtube.com/redirect"
+
+    const-string v8, "Abre enlaces externos directamente sin pantalla intermedia"
+
+    invoke-static/range {v4 .. v10}, Lapp/patchlab/settings/PatchLabMenu;->addToggle(Landroid/content/Context;Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZ)V
+
+    .line 151
     new-instance v2, Landroid/widget/TextView;
 
     invoke-direct {v2, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
 
-    .line 131
-    const-string v4, "SponsorBlock, anuncios y enlaces aplican al instante. Shorts, chat o Cast aplican al recargar."
+    .line 152
+    const-string v4, "SponsorBlock, bucle, anuncios y enlaces aplican al instante. Logo, barra inferior, chat o Cast aplican al reiniciar o recargar."
 
     invoke-virtual {v2, v4}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 
-    .line 132
-    const/high16 v4, 0x41380000    # 11.5f
+    .line 153
+    const/high16 v4, 0x41380000
 
     invoke-virtual {v2, v4}, Landroid/widget/TextView;->setTextSize(F)V
 
-    .line 133
-    if-eqz v0, :cond_cc
+    .line 154
+    if-eqz v0, :cond_12f
 
     const-string v0, "#888888"
 
-    goto :goto_ce
+    goto :goto_131
 
-    :cond_cc
+    :cond_12f
     const-string v0, "#707070"
 
-    :goto_ce
+    :goto_131
     invoke-static {v0}, Landroid/graphics/Color;->parseColor(Ljava/lang/String;)I
 
     move-result v0
 
     invoke-virtual {v2, v0}, Landroid/widget/TextView;->setTextColor(I)V
 
-    .line 134
+    .line 155
     const/16 v0, 0xc
 
     invoke-static {p0, v0}, Lapp/patchlab/settings/PatchLabMenu;->dp(Landroid/content/Context;I)I
@@ -970,66 +1186,66 @@ private val PATCHLAB_MENU_SMALI = """
 
     invoke-virtual {v2, v3, v0, v3, v4}, Landroid/widget/TextView;->setPadding(IIII)V
 
-    .line 135
+    .line 156
     invoke-virtual {v11, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
-    .line 137
+    .line 158
     invoke-virtual {v1, v11}, Landroid/widget/ScrollView;->addView(Landroid/view/View;)V
 
-    .line 138
-    new-instance v0, Landroid/app/AlertDialog${'$'}Builder;
+    .line 159
+    new-instance v0, Landroid/app/AlertDialog${"$"}Builder;
 
-    invoke-direct {v0, p0}, Landroid/app/AlertDialog${'$'}Builder;-><init>(Landroid/content/Context;)V
+    invoke-direct {v0, p0}, Landroid/app/AlertDialog${"$"}Builder;-><init>(Landroid/content/Context;)V
 
-    .line 139
+    .line 160
     const-string p0, "PatchLab"
 
-    invoke-virtual {v0, p0}, Landroid/app/AlertDialog${'$'}Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog${'$'}Builder;
+    invoke-virtual {v0, p0}, Landroid/app/AlertDialog${"$"}Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog${"$"}Builder;
 
     move-result-object p0
 
-    .line 140
-    invoke-virtual {p0, v1}, Landroid/app/AlertDialog${'$'}Builder;->setView(Landroid/view/View;)Landroid/app/AlertDialog${'$'}Builder;
+    .line 161
+    invoke-virtual {p0, v1}, Landroid/app/AlertDialog${"$"}Builder;->setView(Landroid/view/View;)Landroid/app/AlertDialog${"$"}Builder;
 
     move-result-object p0
 
-    .line 141
+    .line 162
     const-string v0, "Cerrar"
 
     const/4 v1, 0x0
 
-    invoke-virtual {p0, v0, v1}, Landroid/app/AlertDialog${'$'}Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface${'$'}OnClickListener;)Landroid/app/AlertDialog${'$'}Builder;
+    invoke-virtual {p0, v0, v1}, Landroid/app/AlertDialog${"$"}Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface${"$"}OnClickListener;)Landroid/app/AlertDialog${"$"}Builder;
 
     move-result-object p0
 
-    .line 142
-    invoke-virtual {p0}, Landroid/app/AlertDialog${'$'}Builder;->show()Landroid/app/AlertDialog;
+    .line 163
+    invoke-virtual {p0}, Landroid/app/AlertDialog${"$"}Builder;->show()Landroid/app/AlertDialog;
 
-    .line 143
+    .line 164
     return-void
 .end method
 
 
 # virtual methods
 .method public onCheckedChanged(Landroid/widget/CompoundButton;Z)V
-    .registers 4
+    .locals 1
 
-    .line 23
+    .line 22
     invoke-virtual {p1}, Landroid/widget/CompoundButton;->getTag()Ljava/lang/Object;
 
     move-result-object p1
 
-    .line 24
+    .line 23
     instance-of v0, p1, Ljava/lang/String;
 
     if-eqz v0, :cond_d
 
-    .line 25
+    .line 24
     check-cast p1, Ljava/lang/String;
 
     invoke-static {p1, p2}, Lapp/patchlab/settings/PatchLabPrefs;->setEnabled(Ljava/lang/String;Z)V
 
-    .line 27
+    .line 26
     :cond_d
     return-void
 .end method

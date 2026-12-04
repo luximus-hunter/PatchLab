@@ -176,8 +176,37 @@ val spoofVideoStreamsPatch = patch(
             )
         }
 
+        // 2a. Resolve MediaFetch SABR enum decision method & serverAbrStreamingUrl field first
+        // so spoofed StreamingData can clear serverAbrStreamingUrl and gate SABR per-video.
+        val sabrMatch = MediaFetchSabrModeFingerprint
+        val sabrStreamingModelType = sabrMatch.method.parameterTypes[1].toString()
+        val sabrUriMethodRef = sabrMatch.method.instructions.firstNotNullOfOrNull { insn ->
+            val ref = insn.getReference<MethodReference>() ?: return@firstNotNullOfOrNull null
+            if (ref.definingClass == sabrStreamingModelType &&
+                ref.parameterTypes.isEmpty() &&
+                ref.returnType.endsWith("Optional;")
+            ) {
+                ref
+            } else {
+                null
+            }
+        } ?: throw PatchException("Could not find serverAbrStreamingUrl getter call in ${sabrMatch.method.name}")
+        val sabrUriMethod = classDefByOrNull(sabrStreamingModelType)?.methods?.firstOrNull {
+            it.name == sabrUriMethodRef.name && it.parameterTypes.isEmpty()
+        } ?: throw PatchException("Missing ${sabrUriMethodRef.name} on $sabrStreamingModelType")
+        val sdServerAbrField = sabrUriMethod.implementation?.instructions?.firstNotNullOfOrNull { insn ->
+            if (insn.opcode == Opcode.IGET_OBJECT) {
+                val f = insn.getReference<FieldReference>()
+                if (f != null && f.definingClass == STREAMING_DATA_DESCRIPTOR && f.type == "Ljava/lang/String;") f else null
+            } else {
+                null
+            }
+        } ?: throw PatchException("Could not resolve StreamingData serverAbrStreamingUrl field")
+
         // 2. Replace StreamingData inside PlayerResponse wrapper ctor when spoofed streams succeeded,
         // keeping the original StreamingData untouched if spoofing failed or returned empty.
+        var resolvedVideoDetailsType: String? = null
+        var resolvedVideoIdFieldName: String? = null
         PlayerStreamingModelCtorFingerprint.let { match ->
             val ctor = match.method
             val modelClass = match.classDef
@@ -213,6 +242,8 @@ val spoofVideoStreamsPatch = patch(
             val videoIdField = videoDetailsClass.fields.firstOrNull {
                 !AccessFlags.STATIC.isSet(it.accessFlags) && it.type == "Ljava/lang/String;"
             } ?: throw PatchException("No videoId String field on ${videoDetailsField.type}")
+            resolvedVideoDetailsType = videoDetailsField.type
+            resolvedVideoIdFieldName = videoIdField.name
 
             var protoBase = responseClass.superclass
             var parseFromMethod: MethodReference? = null
@@ -283,6 +314,7 @@ val spoofVideoStreamsPatch = patch(
                         iget-object v0, p0, $responseType->${videoDetailsField.name}:${videoDetailsField.type}
                         if-eqz v0, :fallback
                         iget-object v0, v0, ${videoDetailsField.type}->${videoIdField.name}:Ljava/lang/String;
+                        move-object v5, v0
                         invoke-static { v0 }, $SPOOF_HELPER_DESCRIPTOR->getStreamingData(Ljava/lang/String;)[B
                         move-result-object v1
                         if-eqz v1, :fallback
@@ -312,6 +344,10 @@ val spoofVideoStreamsPatch = patch(
                         move-result v4
                         if-nez v4, :fallback
                         :accept
+                        const-string v3, ""
+                        iput-object v3, v2, $STREAMING_DATA_DESCRIPTOR->${sdServerAbrField.name}:Ljava/lang/String;
+                        const/4 v3, 0x1
+                        invoke-static { v0, v3 }, $SPOOF_HELPER_DESCRIPTOR->markVideoSpoofed(Ljava/lang/String;Z)V
                         return-object v2
                         :catch_all
                         move-exception v0
@@ -385,6 +421,7 @@ val spoofVideoStreamsPatch = patch(
                         iget-object v0, p0, $responseType->${videoDetailsField.name}:${videoDetailsField.type}
                         if-eqz v0, :done
                         iget-object v0, v0, ${videoDetailsField.type}->${videoIdField.name}:Ljava/lang/String;
+                        move-object v5, v0
                         invoke-static { v0 }, $SPOOF_HELPER_DESCRIPTOR->getStreamingData(Ljava/lang/String;)[B
                         move-result-object v1
                         if-eqz v1, :done
@@ -414,6 +451,10 @@ val spoofVideoStreamsPatch = patch(
                         move-result v1
                         if-nez v1, :done
                         :apply_upgrade
+                        const-string v0, ""
+                        iput-object v0, v3, $STREAMING_DATA_DESCRIPTOR->${sdServerAbrField.name}:Ljava/lang/String;
+                        const/4 v0, 0x1
+                        invoke-static { v5, v0 }, $SPOOF_HELPER_DESCRIPTOR->markVideoSpoofed(Ljava/lang/String;Z)V
                         iput-object v3, p0, $responseType->${responseStreamingField.name}:$STREAMING_DATA_DESCRIPTOR
                         iget v0, p0, $responseType->${responseFlagsField.name}:I
                         or-int/lit8 v0, v0, 0x10
@@ -495,8 +536,8 @@ val spoofVideoStreamsPatch = patch(
             }
         }
 
-        // 3. Disable SABR/Platypus protocol selection when spoofed playback streams are active.
-        MediaFetchSabrModeFingerprint.let { match ->
+        // 3. Disable SABR/Platypus protocol selection per video when spoofed streams are active.
+        sabrMatch.let { match ->
             val enumType = match.method.returnType
             val enumClass = classDefByOrNull(enumType)
                 ?: throw PatchException("Class not found: $enumType")
@@ -520,10 +561,28 @@ val spoofVideoStreamsPatch = patch(
                 ?.getReference<FieldReference>()
                 ?: throw PatchException("Could not find disabled enum field on $enumType")
 
+            val vdType = resolvedVideoDetailsType
+                ?: throw PatchException("VideoDetails type not resolved before SABR hook")
+            val vidFldName = resolvedVideoIdFieldName
+                ?: throw PatchException("VideoId field not resolved before SABR hook")
+            val sabrModelClass = classDefByOrNull(sabrStreamingModelType)
+                ?: throw PatchException("Class not found: $sabrStreamingModelType")
+            val modelVideoDetailsField = sabrModelClass.fields.firstOrNull {
+                !AccessFlags.STATIC.isSet(it.accessFlags) && it.type == vdType
+            } ?: throw PatchException("No $vdType field on $sabrStreamingModelType")
+
             match.method.addInstructionsWithLabels(
                 0,
                 """
-                    invoke-static {}, $SPOOF_HELPER_DESCRIPTOR->isSabrDisabled()Z
+                    if-eqz p2, :patchlab_sabr_null
+                    iget-object v0, p2, $sabrStreamingModelType->${modelVideoDetailsField.name}:$vdType
+                    if-eqz v0, :patchlab_sabr_null
+                    iget-object v0, v0, $vdType->$vidFldName:Ljava/lang/String;
+                    goto :patchlab_sabr_chk
+                    :patchlab_sabr_null
+                    const/4 v0, 0x0
+                    :patchlab_sabr_chk
+                    invoke-static { v0 }, $SPOOF_HELPER_DESCRIPTOR->isSabrDisabledForVideo(Ljava/lang/String;)Z
                     move-result v0
                     if-eqz v0, :keep_sabr
                     sget-object v0, ${disabledField.definingClass}->${disabledField.name}:$enumType

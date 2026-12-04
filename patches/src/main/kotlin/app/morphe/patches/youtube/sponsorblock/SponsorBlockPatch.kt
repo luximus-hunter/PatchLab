@@ -100,17 +100,64 @@ val sponsorBlockPatch = patch(
                 } else null
             } ?: throw PatchException("Could not resolve seek reason enum field of type $reasonType on ${cls.type}")
 
+            val latmwType = progressMethod.parameterTypes[0].toString()
+            var latmxGetterName: String? = null
+            var latmxType: String? = null
+            var durationFieldName: String? = null
+
+            val invokedOnLatmw = progressMethod.instructions.mapNotNull { insn ->
+                insn.getReference<MethodReference>()?.takeIf {
+                    it.definingClass == latmwType && it.parameterTypes.isEmpty() && it.returnType.startsWith("L")
+                }
+            }.distinctBy { it.name to it.returnType }
+
+            for (mr in invokedOnLatmw) {
+                val candClass = app.morphe.patcher.patch.classDefByOrNull(mr.returnType) ?: continue
+                val durField = candClass.methods.firstNotNullOfOrNull { m ->
+                    if (m.returnType != "V" || m.parameterTypes.size != 1) return@firstNotNullOfOrNull null
+                    val insns = m.implementation?.instructions?.toList() ?: return@firstNotNullOfOrNull null
+                    val callIdx = insns.indexOfFirst { insn ->
+                        insn.opcode == Opcode.INVOKE_INTERFACE &&
+                            insn.getReference<MethodReference>()?.let { call ->
+                                call.parameterTypes.isEmpty() && call.returnType == "J"
+                            } == true
+                    }
+                    if (callIdx < 0) return@firstNotNullOfOrNull null
+                    insns.drop(callIdx + 1).firstNotNullOfOrNull { insn ->
+                        if (insn.opcode == Opcode.IPUT_WIDE) {
+                            insn.getReference<FieldReference>()?.takeIf {
+                                it.definingClass == candClass.type && it.type == "J"
+                            }
+                        } else {
+                            null
+                        }
+                    }
+                }
+                if (durField != null) {
+                    latmxGetterName = mr.name
+                    latmxType = candClass.type
+                    durationFieldName = durField.name
+                    break
+                }
+            }
+            if (latmxGetterName == null || latmxType == null || durationFieldName == null) {
+                throw PatchException("Could not resolve durationMs field from $latmwType in ${progressMethod.name}")
+            }
+
             val helperName = "patchlab_checkSponsorBlock"
             cls.methods.add(
                 ImmutableMethod(
                     cls.type,
                     helperName,
-                    listOf(ImmutableMethodParameter("J", null, null)),
+                    listOf(
+                        ImmutableMethodParameter(latmwType, null, null),
+                        ImmutableMethodParameter("J", null, null),
+                    ),
                     "V",
                     AccessFlags.PRIVATE.value,
                     null,
                     null,
-                    MutableMethodImplementation(8),
+                    MutableMethodImplementation(10),
                 ).toMutable().apply {
                     addInstructionsWithLabels(
                         0,
@@ -119,7 +166,15 @@ val sponsorBlockPatch = patch(
                             invoke-virtual { p0 }, ${cls.type}->${videoIdMethod.name}()Ljava/lang/String;
                             move-result-object v0
                             if-eqz v0, :done
-                            invoke-static { v0, p1, p2 }, $SPONSORBLOCK_HELPER_DESCRIPTOR->checkSkipMs(Ljava/lang/String;J)J
+                            const-wide/16 v3, 0x0
+                            if-eqz p1, :chk_progress
+                            invoke-interface { p1 }, $latmwType->$latmxGetterName()$latmxType
+                            move-result-object v5
+                            if-eqz v5, :chk_progress
+                            iget-wide v3, v5, $latmxType->$durationFieldName:J
+                            :chk_progress
+                            move-wide v1, p2
+                            invoke-static/range { v0 .. v4 }, $SPONSORBLOCK_HELPER_DESCRIPTOR->checkProgressMs(Ljava/lang/String;JJ)J
                             move-result-wide v0
                             const-wide/16 v2, 0x0
                             cmp-long v4, v0, v2
@@ -141,8 +196,9 @@ val sponsorBlockPatch = patch(
                 0,
                 """
                     move-object/from16 v0, p0
-                    move-wide/from16 v1, p4
-                    invoke-direct { v0, v1, v2 }, ${cls.type}->$helperName(J)V
+                    move-object/from16 v1, p1
+                    move-wide/from16 v2, p4
+                    invoke-direct/range { v0 .. v3 }, ${cls.type}->$helperName(${latmwType}J)V
                 """.trimIndent(),
             )
         }
