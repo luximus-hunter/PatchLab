@@ -1,3 +1,9 @@
+## [0.13.0](https://github.com/stivencop-lab/PatchLab/compare/v0.12.0...v0.13.0) (2026-12-04)
+
+### ✨ New Features
+
+* **youtube:** add Premium header logo, nav/player mods, and fix seek stability ([#22](https://github.com/stivencop-lab/PatchLab/issues/22)) ([e259a2d](https://github.com/stivencop-lab/PatchLab/commit/e259a2d83902d29b8647b7d8c95a25a0d95c1935))
+
 ## [0.12.0](https://github.com/stivencop-lab/PatchLab/compare/v0.11.1...v0.12.0) (2026-12-04)
 
 ### ✨ New Features
