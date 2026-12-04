@@ -1,3 +1,9 @@
+## [0.13.1](https://github.com/stivencop-lab/PatchLab/compare/v0.13.0...v0.13.1) (2026-12-04)
+
+### 🐛 Bug Fixes
+
+* **youtube:** resolve ART VerifyError and IllegalAccessError on startup and spoof upgrade ([#23](https://github.com/stivencop-lab/PatchLab/issues/23)) ([554563d](https://github.com/stivencop-lab/PatchLab/commit/554563df541c660e279462ad7d9011a53118c5d5))
+
 ## [0.13.0](https://github.com/stivencop-lab/PatchLab/compare/v0.12.0...v0.13.0) (2026-12-04)
 
 ### ✨ New Features
