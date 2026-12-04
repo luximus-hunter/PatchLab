@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.11.1** (`main`) · **32 patches** across **5 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.12.0** (`main`) · **34 patches** across **5 apps** · back to [README](README.md)
 
 ---
 
@@ -75,8 +75,10 @@
 | **Hide cinematic ambient backdrop** | Hides the blurred `CinematicImageView` backdrop behind watch pages to reduce GPU/battery usage. |
 | **Hide live chat components** | Hides the live chat message list (`LiveChatRecyclerView`), banners, and swipeable container. Choosing this removes the in-chat UI for live streams. |
 | **Hide promos and popups** | Hides bottom promo banners (`Mealbar`), first-run tutorial coach marks (`ClingTutorialView`, `ClingView`), and HATS survey prompts. |
+| **PatchLab settings** | Adds an in-app PatchLab settings menu inside YouTube Settings to toggle SponsorBlock, Shorts hiding, ad blocking, and player/privacy enhancements. |
 | **Remove ads** | Blocks video ads, Shorts/feed sponsored cards, shopping panels, fullscreen ad dialogs, ad WebViews, brand/CTA overlays, and in-player app install promos while keeping all normal player and miniplayer controls intact. |
-| **Spoof video streams** | Spoofs player streaming requests via ANDROID_VR / VISIONOS clients and disables SABR/Onesie enforcement so non-root playback works reliably without Play Integrity tokens. |
+| **SponsorBlock** | Automatically skips sponsored segments, self-promotions, and optional intro/outro sections using SponsorBlock, configurable in PatchLab settings. |
+| **Spoof video streams** | Spoofs player streaming requests via ANDROID_VR / IOS / VISIONOS clients and disables SABR/Onesie enforcement so non-root playback works reliably without Play Integrity tokens. |
 | **Stability and startup fixes** | Fixes ContentProvider null-map startup crashes, prevents Litho layout-loop crashes (2026 Recap and animated Shorts), skips the launch splash animation, and bypasses forced app updates. |
 
 ---
