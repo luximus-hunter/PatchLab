@@ -163,7 +163,8 @@ internal fun installLithoComponentFilter(
             .asReversed()
         for ((retIdx, retInsn) in retInsns) {
             val reg = (retInsn as OneRegisterInstruction).registerA
-            val moveOrig = if (reg != 0) "move-object v0, v$reg\n" else ""
+            // move-object/from16 also reads registers above v15, which a later app version can use here.
+            val moveOrig = if (reg != 0) "move-object/from16 v0, v$reg\n" else ""
             m.addInstructions(
                 retIdx,
                 """

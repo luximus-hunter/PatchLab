@@ -38,6 +38,9 @@ private val SPONSORBLOCK_HELPER_SMALI = """
     .end annotation
 .end field
 
+# videoId -> SystemClock.elapsedRealtime() of the last fetch attempt.
+.field private static final LAST_ATTEMPT:Ljava/util/concurrent/ConcurrentHashMap;
+
 .field private static final TAG:Ljava/lang/String; = "PatchLab-SB"
 
 .field private static volatile lastLoopElapsed:J
@@ -76,6 +79,12 @@ private val SPONSORBLOCK_HELPER_SMALI = """
     invoke-direct {v0}, Ljava/util/concurrent/ConcurrentHashMap;-><init>()V
 
     sput-object v0, Lapp/patchlab/sponsorblock/SponsorBlockHelper;->IN_FLIGHT:Ljava/util/concurrent/ConcurrentHashMap;
+
+    new-instance v0, Ljava/util/concurrent/ConcurrentHashMap;
+
+    invoke-direct {v0}, Ljava/util/concurrent/ConcurrentHashMap;-><init>()V
+
+    sput-object v0, Lapp/patchlab/sponsorblock/SponsorBlockHelper;->LAST_ATTEMPT:Ljava/util/concurrent/ConcurrentHashMap;
 
     .line 27
     invoke-static {}, Ljava/util/concurrent/Executors;->newCachedThreadPool()Ljava/util/concurrent/ExecutorService;
@@ -656,6 +665,14 @@ private val SPONSORBLOCK_HELPER_SMALI = """
 
     .line 155
     :cond_1c
+    # Failed fetches (other than 404) are not cached, and this is called on every progress update,
+    # so wait between attempts for the same video instead of sending a request each time.
+    invoke-static {p0}, Lapp/patchlab/sponsorblock/SponsorBlockHelper;->shouldThrottleFetch(Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-nez v0, :cond_31
+
     sget-object v0, Lapp/patchlab/sponsorblock/SponsorBlockHelper;->IN_FLIGHT:Ljava/util/concurrent/ConcurrentHashMap;
 
     sget-object v1, Ljava/lang/Boolean;->TRUE:Ljava/lang/Boolean;
@@ -685,6 +702,66 @@ private val SPONSORBLOCK_HELPER_SMALI = """
     :cond_32
     :goto_32
     return-void
+.end method
+
+# Returns true if a fetch for this video was started less than 30 seconds ago, otherwise records
+# this attempt and returns false.
+.method private static shouldThrottleFetch(Ljava/lang/String;)Z
+    .locals 6
+
+    invoke-static {}, Landroid/os/SystemClock;->elapsedRealtime()J
+
+    move-result-wide v0
+
+    sget-object v2, Lapp/patchlab/sponsorblock/SponsorBlockHelper;->LAST_ATTEMPT:Ljava/util/concurrent/ConcurrentHashMap;
+
+    invoke-virtual {v2, p0}, Ljava/util/concurrent/ConcurrentHashMap;->get(Ljava/lang/Object;)Ljava/lang/Object;
+
+    move-result-object v3
+
+    check-cast v3, Ljava/lang/Long;
+
+    if-eqz v3, :allow_fetch
+
+    invoke-virtual {v3}, Ljava/lang/Long;->longValue()J
+
+    move-result-wide v4
+
+    sub-long v4, v0, v4
+
+    const-wide/16 v2, 0x7530
+
+    cmp-long v2, v4, v2
+
+    if-gez v2, :allow_fetch
+
+    const/4 v2, 0x1
+
+    return v2
+
+    :allow_fetch
+    sget-object v2, Lapp/patchlab/sponsorblock/SponsorBlockHelper;->LAST_ATTEMPT:Ljava/util/concurrent/ConcurrentHashMap;
+
+    invoke-virtual {v2}, Ljava/util/concurrent/ConcurrentHashMap;->size()I
+
+    move-result v3
+
+    const/16 v4, 0x80
+
+    if-le v3, v4, :record_attempt
+
+    invoke-virtual {v2}, Ljava/util/concurrent/ConcurrentHashMap;->clear()V
+
+    :record_attempt
+    invoke-static {v0, v1}, Ljava/lang/Long;->valueOf(J)Ljava/lang/Long;
+
+    move-result-object v3
+
+    invoke-virtual {v2, p0, v3}, Ljava/util/concurrent/ConcurrentHashMap;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+
+    const/4 v2, 0x0
+
+    return v2
 .end method
 
 .method private static resolveAppContext()Landroid/content/Context;
