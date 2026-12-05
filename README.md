@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/stivencop414-bot/PatchLab/releases/latest"><img src="https://img.shields.io/github/v/release/stivencop414-bot/PatchLab?label=release&color=746bff" alt="Latest release"></a>
+  <a href="https://github.com/stivencop-lab/PatchLab/releases/latest"><img src="https://img.shields.io/github/v/release/stivencop-lab/PatchLab?label=release&color=746bff" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-4388c7" alt="License: GPL-3.0"></a>
   <img src="https://img.shields.io/badge/platform-Android-3bba81" alt="Platform: Android">
   <img src="https://img.shields.io/badge/works%20with-Morphe-26a99b" alt="Works with Morphe">
@@ -15,9 +15,9 @@
 </p>
 
 <p align="center">
-  <a href="https://morphe.software/add-source?github=stivencop414-bot%2FPatchLab"><img src="https://img.shields.io/badge/Add%20to-Morphe-7769ff?style=for-the-badge" alt="Add PatchLab to Morphe"></a>
+  <a href="https://morphe.software/add-source?github=stivencop-lab%2FPatchLab"><img src="https://img.shields.io/badge/Add%20to-Morphe-7769ff?style=for-the-badge" alt="Add PatchLab to Morphe"></a>
   &nbsp;
-  <a href="https://github.com/stivencop414-bot/PatchLab/releases/latest"><img src="https://img.shields.io/badge/View%20latest-release-26364e?style=for-the-badge" alt="View the latest release"></a>
+  <a href="https://github.com/stivencop-lab/PatchLab/releases/latest"><img src="https://img.shields.io/badge/View%20latest-release-26364e?style=for-the-badge" alt="View the latest release"></a>
 </p>
 
 ## What is PatchLab?
@@ -49,12 +49,12 @@ Each patch is intended for the versions and original signing certificates listed
 1. Install **Morphe Manager 2.6.0 or newer**.
 2. Tap **Add to Morphe** above, or add this repository under **Sources**:
 
-   `https://github.com/stivencop414-bot/PatchLab`
+   `https://github.com/stivencop-lab/PatchLab`
 
 3. Choose a compatible, original APK or XAPK obtained through authorized means.
 4. Select your patches and build the patched app on your device.
 
-[Browse all patches and compatibility details](PATCHES.md) · [Download the latest bundle](https://github.com/stivencop414-bot/PatchLab/releases/latest)
+[Browse all patches and compatibility details](PATCHES.md) · [Download the latest bundle](https://github.com/stivencop-lab/PatchLab/releases/latest)
 
 > Patches change app behavior on the client; they do not grant paid subscriptions or DRM licenses. Ads embedded in a broadcast may remain, and protected video surfaces can still block screenshots.
 
