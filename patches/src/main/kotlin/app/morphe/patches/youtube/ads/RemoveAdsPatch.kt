@@ -18,6 +18,7 @@ import app.morphe.util.addInstructionsWithLabels
 import app.morphe.util.getReference
 import app.morphe.util.indexOfFirstStringInstructionOrThrow
 import app.morphe.util.keepViewHiddenIf
+import app.morphe.util.requireLocalRegisters
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
@@ -226,6 +227,7 @@ val removeAdsPatch = patch(
 
         // 2. Skip registering and entering ad-break slots cleanly.
         AdBreakSlotLayoutFingerprint.let { match ->
+            match.method.requireLocalRegisters(1)
             match.method.addInstructionsWithLabels(
                 0,
                 """
@@ -243,10 +245,7 @@ val removeAdsPatch = patch(
                 it.returnType == "V" && it.parameterTypes.size == 1 &&
                     !AccessFlags.STATIC.isSet(it.accessFlags) && it.name != "<init>"
             }?.let { regMethod ->
-                val regCount = regMethod.implementation?.registerCount ?: 0
-                if (regCount <= 2) {
-                    throw PatchException("Expected >=1 local register in ${regMethod.definingClass}->${regMethod.name}")
-                }
+                regMethod.requireLocalRegisters(1)
                 regMethod.addInstructionsWithLabels(
                     0,
                     """
@@ -284,6 +283,7 @@ val removeAdsPatch = patch(
         }
 
         // 3. Disable ad timely-shelf prompts and fullscreen interstitial overlays/dialogs.
+        TimelyShelfAllowAdsFingerprint.method.requireLocalRegisters(1)
         TimelyShelfAllowAdsFingerprint.method.addInstructionsWithLabels(
             0,
             """
@@ -296,6 +296,7 @@ val removeAdsPatch = patch(
                 nop
             """.trimIndent(),
         )
+        InterstitialOverlayShowFingerprint.method.requireLocalRegisters(1)
         InterstitialOverlayShowFingerprint.method.addInstructionsWithLabels(
             0,
             """
@@ -310,6 +311,7 @@ val removeAdsPatch = patch(
         val dialogMatches = FullscreenInterstitialDialogFingerprint.matchAll()
         if (dialogMatches.isEmpty()) throw PatchException("FullscreenInterstitialDialogFingerprint matched no methods")
         dialogMatches.forEach { dialogMatch ->
+            dialogMatch.method.requireLocalRegisters(1)
             dialogMatch.method.addInstructionsWithLabels(
                 0,
                 """
