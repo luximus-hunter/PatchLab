@@ -1,3 +1,9 @@
+## [0.13.3](https://github.com/stivencop-lab/PatchLab/compare/v0.13.2...v0.13.3) (2026-12-05)
+
+### 🐛 Bug Fixes
+
+* **youtube:** fix empty Elements video quality sheet options ([c8bc5e0](https://github.com/stivencop-lab/PatchLab/commit/c8bc5e0a62a15df86a2cf95c1b657ee30703f353))
+
 ## [0.13.2](https://github.com/stivencop-lab/PatchLab/compare/v0.13.1...v0.13.2) (2026-12-04)
 
 ### 🐛 Bug Fixes
