@@ -3,8 +3,8 @@
 Revisión del repositorio con foco en los parches de YouTube 21.46.523 / 21.46.524, comparado con
 [Morphe Patches](https://github.com/MorpheApp/morphe-patches) y [morphe-patcher](https://github.com/MorpheApp/morphe-patcher) v2.8.2.
 
-> La carpeta de Google Drive indicada no se pudo abrir: no está compartida con la cuenta conectada y el enlace
-> público pide iniciar sesión. Esta revisión no usa su contenido.
+> Las rondas 1 y 2 se hicieron sin la carpeta de Google Drive, que no estaba compartida con la cuenta conectada.
+> La ronda 3 (§3) usa su contenido: el APKM original de YouTube 21.46.524 y morphe-cli 2.6.3.
 
 ## 1. Correcciones hechas en esta rama
 
@@ -40,21 +40,42 @@ Revisión del repositorio con foco en los parches de YouTube 21.46.523 / 21.46.5
   visible tiene su traducción en el mapa.
 - El workflow `build.yml` compila el bundle y ensambla las extensiones en GitHub (en local el plugin
   `app.morphe.patches` 2.1.1 pide autenticación de GitHub Packages).
-- **No probado en un dispositivo, ni parcheando un APK real**: no se pudo descargar el APK de YouTube desde aquí
-  (APKMirror y Uptodown protegen la descarga con un desafío anti-bot). Antes de publicar, parchear 21.46.523/524 con el
-  `.mpp` del workflow y probar: arranque y feed (filtros Litho), reproducción y volver a un vídeo tras >1 h,
-  cambio de cuenta e incógnito, cada cliente preferido, SponsorBlock (con y sin conexión), filtros personalizados,
-  logo Premium, y los ajustes con el móvil en inglés.
+- Parcheado con el APK real en la ronda 3 (§3). **No probado en un dispositivo**: antes de publicar, instalar el APK
+  parcheado y probar arranque y feed (filtros Litho), reproducción y volver a un vídeo tras >1 h, cambio de cuenta e
+  incógnito, cada cliente preferido, SponsorBlock (con y sin conexión), filtros personalizados, logo Premium, y los
+  ajustes con el móvil en inglés.
 
-## 3. Lo que no se hizo, y por qué
+## 3. Validación con el APK real (tercera ronda)
 
-1. **Sin el APK no se pueden verificar** (dejarlo para cuando se tenga el APK):
-   - `ads/RemoveAdsPatch.kt`: `0x7f0b00bf` y `0x7f0b089b`, cuyo nombre de recurso no se conoce; y el método de
-     registro del slot de anuncio, elegido con `firstOrNull { V, 1 parámetro, no estático }` (mejor un fingerprint).
-   - `video/SpoofVideoStreamsPatch.kt:236,391`: `Lbcax;`, que solo se usa para excluir un campo al buscar
-     VideoDetails/PlayabilityStatus. El parche está fijado a 21.46.523/524, así que solo importa al subir de versión.
-   - Calidad y velocidad por defecto, y Return YouTube Dislike: necesitan fingerprints nuevos en el código del
-     reproductor de YouTube.
+Con el contenido de la carpeta de Drive `PatchLab_Backup_2026-12-04`:
+
+- **APK:** `YouTube_21.46.524_original.apkm` (versionCode 1561314026). Firma v3 válida en `base.apk` y en los
+  splits, certificado SHA-256 `5aad2bee…cb0c6` (`YOUTUBE_SIGNER_SHA256_V31` de `AppCompatibilities`).
+- **Parcheo:** morphe-cli 2.6.3 con el `.mpp` de CI. Se aplican los 15 parches por defecto y también los 19 con los
+  cuatro opcionales (Hide Cast buttons, Hide cinematic ambient backdrop, Hide live chat components, Hide Shorts
+  components). 0 parches fallidos.
+- **Bytecode:** D8 acepta los DEX nuevos del APK parcheado: 232 clases, las de YouTube que modifican los parches y
+  las de las extensiones. Analizando cada método con el `MethodAnalyzer` de dexlib2 (todo el APK como classpath) y comparándolo
+  con su versión original, los parches no añaden ningún error de tipos en código alcanzable.
+- **Filtro Litho (§2, nº 8):** en 21.46.524 el método tiene un solo `return-object` y ningún salto llega a él: el
+  hook cubre todos los caminos.
+- **Código del backup (`PatchLab_clean`):** es la v0.11.1 con cambios locales (Cronet en el spoof, saltar UMP,
+  condición `isSabrDisabled()`, `catchall`). Todos están ya en esta rama: no falta nada por portar.
+
+Arreglos hechos con el APK (`ads/RemoveAdsPatch.kt`, `video/SpoofVideoStreamsPatch.kt`). En 21.46.524 eligen los mismos
+métodos y campos que antes: parcheando con el bundle de CI de este cambio, el smali de las 232 clases generadas es
+idéntico al del bundle anterior, y se siguen aplicando los 19 parches.
+
+| # | Antes | Ahora |
+|---|-------|-------|
+| 18 | `literal(0x7f0b00bf)` y `literal(0x7f0b089b)`, IDs que cambian con cada versión | `resourceLiteral(ID, "ad_attribution")` y `resourceLiteral(ID, "fullscreen_engagement_ad_container")` |
+| 19 | El método que bloquea el slot de anuncio se elegía por posición en la clase (`firstOrNull { V, 1 parámetro }`) | `AdBreakSlotLayoutBuildFingerprint`: el método que construye los layouts del slot, el único con el texto "Unable to create a layout due to the unsupported layout type." (`Ladjz;->b(Lalpv;)V` en 21.46.524) |
+| 20 | Se excluía el tipo `Lbcax;` al buscar VideoDetails y PlayabilityStatus | `Lbcax;` es el `ByteString` de protobuf: ahora se aceptan solo campos cuya clase es un mensaje protobuf (desciende de la misma clase base que la respuesta) |
+
+## 4. Lo que no se hizo, y por qué
+
+1. **Funciones nuevas sin hacer:** calidad y velocidad por defecto, y Return YouTube Dislike. Necesitan hooks nuevos
+   en el reproductor y en la fila de botones, y probarlos en un dispositivo; no son arreglos.
 2. **Necesita un dispositivo:** `getStreamingData` espera el fetch hasta 5 s / 12 s (`FutureTask.get`). Hay que medir
    desde qué hilo se llama antes de cambiar la espera.
 3. **Actualizar morphe-patcher 2.4.0 → 2.8.x:** ya no hace falta para los arreglos de §2, que usan funciones que la
