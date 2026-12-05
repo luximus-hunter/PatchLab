@@ -18,75 +18,51 @@ Revisión del repositorio con foco en los parches de YouTube 21.46.523 / 21.46.5
 | 6 | `.github/workflows/build.yml` (nuevo) | `release.yml` solo corre en `main`: los cambios de una rama o PR no se compilaban ni se podían probar. | Compila el bundle en PR y ramas ≠ `main` y lo sube como artefacto `.mpp` descargable. |
 | 7 | `patches/build.gradle.kts`, `util/smalicheck/ExtensionSmaliCheck.kt` (nuevo) | Las extensiones son smali dentro de strings de Kotlin: un error de smali solo aparecía en el móvil, al parchear. | Tarea `./gradlew :patches:checkExtensionSmali` que ensambla las 8 extensiones; la ejecuta el workflow de build. |
 
+## 2. Propuestas implementadas (segunda ronda)
+
+| # | Archivo | Cambio |
+|---|---------|--------|
+| 8 | `ads/LithoFilterHelper.kt`, `util/CheckedInstructions.kt` | Un `return-object` puede ser destino de un salto, y el código añadido con `addInstructions()` queda detrás de su etiqueta: esos caminos no se filtraban. Ahora el hook se añade con `addInstructionsAtControlFlowLabel()` (del propio morphe-patcher 2.4.0), pero solo si el método nunca reescribe p1–p3, los registros que lee el hook; si no, se mantiene el comportamiento anterior, para no provocar un VerifyError. |
+| 9 | `video/SpoofVideoStreamsPatch.kt` (hook UMP) | El registro temporal ya no es v0/v1 a ciegas: `findFreeRegister()` (morphe-patcher 2.4.0) busca uno que el código original escriba antes de leer. |
+| 10 | `util/BytecodeUtils.kt` y 13 hooks de YouTube | `requireLocalRegisters(n)`: los hooks que escriben v0–v3 al inicio de un método y luego siguen con el código original fallan al parchear si el método no tiene esos registros locales, en vez de sobrescribir un parámetro. Solo cambia el resultado en casos que ya estaban rotos. |
+| 11 | `layout/PremiumHeaderLogoPatch.kt` | Los atributos se buscan por nombre (`ytPremiumWordmarkHeader`, `ytWordmarkHeader`) con `resourceLiteral`/`resourceId`, la misma huella que usa Morphe, en vez de `0x7f040b44`/`0x7f040b85`. |
+| 12 | `misc/Fingerprints.kt` | `Lito;`, `Laldk;` y `Laqbl;` eran constantes **sin uso** (corrijo la ronda 1, que las contaba como riesgo): eliminadas. |
+| 13 | `sponsorblock/SponsorBlockHelper.kt` | SponsorBlock se consulta por prefijo hash: `/api/skipSegments/{4 primeros hex del SHA-256}` y se elige el vídeo de la respuesta, así el servidor no sabe qué vídeo se ve. Respuesta ~15 KB comprimida por vídeo (probado contra la API real). |
+| 14 | `settings/PatchLabSettingsHelper.kt`, `SponsorBlockHelper.kt`, `misc/GmsCoreSupportPatch.kt` | Ajustes, avisos de SponsorBlock y el aviso de MicroG-RE en inglés si el idioma del dispositivo no es español (`PatchLabPrefs.tr()` con un mapa español→inglés). |
+| 15 | `video/SpoofVideoStreamsHelper.kt`, ajustes | **Cliente preferido** (Automático, VisionOS, Android Creator, Android VR, iOS): se prueba primero, y después el resto en el orden por defecto. Se cambia tocando la fila en los ajustes de PatchLab. |
+| 16 | `layout/CustomFilterPatch.kt` (nuevo), ajustes | Parche **Custom filter**: oculta los componentes Litho cuyo identificador o ruta contiene un texto escrito en *Filtros personalizados* (uno por línea). Sin textos no oculta nada. |
+| 17 | `README.md`, `patches/build.gradle.kts` | URL del repo unificada en `stivencop-lab/PatchLab`: la antigua `stivencop414-bot/PatchLab` solo funciona por redirección de GitHub. El CHANGELOG histórico no se toca. |
+
 ### Validación
 
-- Todo el smali de las extensiones (11 clases) se extrajo y se ensambló con smali; los 107 métodos pasaron el
-  `MethodAnalyzer` de dexlib2 y un verificador de tipos propio, y D8 aceptó el DEX: 0 errores.
-- No se pudo compilar con Gradle aquí: el plugin `app.morphe.patches` 2.1.1 está en GitHub Packages y pide
-  autenticación. El workflow `build.yml` lo compila en GitHub con `GITHUB_TOKEN`.
-- **No probado en un dispositivo.** Antes de publicar: descargar el `.mpp` del workflow, parchear 21.46.523 y probar
-  reproducción normal, volver a un vídeo tras >1 h, cambio de cuenta / incógnito y SponsorBlock sin conexión.
+- Todo el smali de las extensiones (12 clases) se extrajo y se ensambló con smali; los 128 métodos pasaron el
+  `MethodAnalyzer` de dexlib2 y un verificador de tipos propio, y D8 aceptó el DEX: 0 errores. Cada texto en español
+  visible tiene su traducción en el mapa.
+- El workflow `build.yml` compila el bundle y ensambla las extensiones en GitHub (en local el plugin
+  `app.morphe.patches` 2.1.1 pide autenticación de GitHub Packages).
+- **No probado en un dispositivo, ni parcheando un APK real**: no se pudo descargar el APK de YouTube desde aquí
+  (APKMirror y Uptodown protegen la descarga con un desafío anti-bot). Antes de publicar, parchear 21.46.523/524 con el
+  `.mpp` del workflow y probar: arranque y feed (filtros Litho), reproducción y volver a un vídeo tras >1 h,
+  cambio de cuenta e incógnito, cada cliente preferido, SponsorBlock (con y sin conexión), filtros personalizados,
+  logo Premium, y los ajustes con el móvil en inglés.
 
-## 2. Riesgos encontrados que no se cambiaron (necesitan el APK para verificar)
+## 3. Lo que no se hizo, y por qué
 
-**Alta prioridad**
-
-1. **Nombres ofuscados y IDs de recursos fijos.** Cada actualización de YouTube los cambia, y el parche falla o,
-   peor, engancha otra clase:
-   - `misc/Fingerprints.kt:9-13`: `Lito;`, `Laldk;`, `Laqbl;`.
-   - `video/SpoofVideoStreamsPatch.kt:236` y `:391`: `Lbcax;`.
-   - `ads/RemoveAdsPatch.kt:120,129`: `0x7f0b00bf`, `0x7f0b089b`.
-   - `layout/PremiumHeaderLogoPatch.kt:32-33,161`: `0x7f040b44`, `0x7f040b85`.
-
-   Propuesta: buscar los IDs por nombre con `resourceLiteral(ResourceType.ID, "nombre")`, que ya trae
-   morphe-patcher desde la 1.14.0 y que Morphe usa en sus fingerprints, y sustituir los descriptores por
-   fingerprints de strings, literales o estructura.
-2. **Registro temporal del hook UMP** (`video/SpoofVideoStreamsPatch.kt:609`): `tmpReg` es v0 o v1 sin comprobar que
-   no esté vivo después del `iget-boolean`. Si YouTube usa ese registro más adelante, el método queda corrupto
-   (VerifyError o comportamiento erróneo). Propuesta: buscar un registro libre (o los registros temporales de
-   morphe-patcher ≥ 2.7, ver §4).
-3. **Hooks insertados antes de un destino de salto.** Con dexlib2, al insertar en el índice de una instrucción que es
-   destino de un salto, la etiqueta se queda en la instrucción original y el salto se salta el hook. En
-   `LithoFilterHelper.kt` (antes de cada `return-object`) algunos caminos de retorno pueden no filtrarse.
-   Propuesta: insertar con etiquetas externas o mover las etiquetas al principio del hook.
-
-**Media prioridad**
-
-4. `ads/RemoveAdsPatch.kt:228-245`: el método de registro del slot de anuncio se elige con
-   `firstOrNull { V, 1 parámetro, no estático }`; en otra versión puede elegir otro método. Mejor un fingerprint
-   propio. El hook en el índice 0 de `AdBreakSlotLayoutFingerprint` usa `v0` sin comprobar que haya registros locales.
-5. `SpoofVideoStreamsHelper.getStreamingData` espera el fetch hasta 5 s / 12 s (`FutureTask.get`). Si se llama
-   desde el hilo principal puede causar tirones o ANR con red lenta. Propuesta: medir desde qué hilo se llama y,
-   si es el principal, reducir la espera o lanzar el fetch antes (como ya hace `fetchFromRequest`).
-6. SponsorBlock consulta `skipSegments?videoID=` (`SponsorBlockHelper.kt:956`), que revela al servidor cada vídeo
-   visto (Morphe hace lo mismo). La API ofrece `/api/skipSegments/{prefijo SHA-256}` (k-anonimato), que usa PipePipe
-   y que Morphe usa para DeArrow. Sería una mejora de privacidad opcional.
-
-## 3. Comparación con Morphe Patches (funciones que faltan)
-
-Morphe Patches tiene para YouTube, entre otros: Return YouTube Dislike, DeArrow, títulos originales, calidad y
-velocidad por defecto, controles por gestos, filtro Litho personalizable, más opciones de ocultar (feed, barra de
-búsqueda, Shorts, miniplayer, barra de progreso), tema y fuente. Ideas ordenadas por valor/esfuerzo para PatchLab:
-
-1. Calidad de vídeo y velocidad por defecto (alto uso, poco código).
-2. Filtro Litho personalizable por el usuario (reutiliza `installLithoComponentFilter`).
-3. Return YouTube Dislike.
-4. Elección del cliente de spoofing en ajustes (VISIONOS / ANDROID_VR / ANDROID_CREATOR), útil cuando YouTube
-   bloquea uno: hoy el orden está fijo.
-
-## 4. Mantenimiento y arquitectura
-
-1. **Actualizar morphe-patcher 2.4.0 → 2.8.x.** Según su CHANGELOG aporta registros temporales declarados sin
-   buscarlos (#307), etiquetas externas en `addInstructions()` (#308, que deja obsoleto `addInstructionsWithLabels()`),
-   `MutableClass.addMethod()` desde smali, verificación con D8 y escritura del APK más rápida. Los puntos 2 y 3 de §2 se resuelven mejor con esto. Revisar el `smali` fijado en `libs.versions.toml`
-   y el `manager-floor` al actualizar.
-2. **Extensiones en Java/Kotlin compiladas** (módulo `extensions/` como en Morphe) en vez de ~7 500 líneas de smali
-   escrito a mano en strings: comprobación de tipos al compilar, depuración y revisiones más fáciles.
-3. **Traducciones:** la pantalla de ajustes solo está en español; pasar los textos a recursos `strings` (ES + EN).
-4. **URL del repositorio inconsistente:** `README.md` y `about {}` en `patches/build.gradle.kts` apuntan a
-   `stivencop414-bot/PatchLab`, mientras que `origin`, `patches-bundle.json` y `CHANGELOG.md` usan
-   `stivencop-lab/PatchLab`. El botón «Add to Morphe» y la fuente que ve Morphe Manager pueden apuntar a la cuenta
-   equivocada. Unificar en la cuenta correcta.
+1. **Sin el APK no se pueden verificar** (dejarlo para cuando se tenga el APK):
+   - `ads/RemoveAdsPatch.kt`: `0x7f0b00bf` y `0x7f0b089b`, cuyo nombre de recurso no se conoce; y el método de
+     registro del slot de anuncio, elegido con `firstOrNull { V, 1 parámetro, no estático }` (mejor un fingerprint).
+   - `video/SpoofVideoStreamsPatch.kt:236,391`: `Lbcax;`, que solo se usa para excluir un campo al buscar
+     VideoDetails/PlayabilityStatus. El parche está fijado a 21.46.523/524, así que solo importa al subir de versión.
+   - Calidad y velocidad por defecto, y Return YouTube Dislike: necesitan fingerprints nuevos en el código del
+     reproductor de YouTube.
+2. **Necesita un dispositivo:** `getStreamingData` espera el fetch hasta 5 s / 12 s (`FutureTask.get`). Hay que medir
+   desde qué hilo se llama antes de cambiar la espera.
+3. **Actualizar morphe-patcher 2.4.0 → 2.8.x:** ya no hace falta para los arreglos de §2, que usan funciones que la
+   2.4.0 ya tiene. Actualizar obligaría a los usuarios a tener un Morphe Manager con el patcher nuevo; conviene
+   hacerlo junto con el `manager-floor` en una versión aparte.
+4. **Pasar las extensiones a Java/Kotlin compilado** (módulo `extensions/` como Morphe): sigue recomendado, pero
+   reescribir ~7 500 líneas de smali es un proyecto propio con alto riesgo de regresión, que debe ir con pruebas en
+   dispositivo.
 
 ## Fuentes
 
