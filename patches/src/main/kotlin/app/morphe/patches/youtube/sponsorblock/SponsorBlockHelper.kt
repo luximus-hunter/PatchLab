@@ -1025,6 +1025,10 @@ private val SPONSORBLOCK_HELPER_SMALI = """
     sget-object v1, Lapp/patchlab/sponsorblock/SponsorBlockHelper;->lastToastMessage:Ljava/lang/String;
 
     :goto_15
+    invoke-static {v1}, Lapp/patchlab/settings/PatchLabPrefs;->tr(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v1
+
     invoke-static {v0, v1, v2}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
 
     move-result-object v0

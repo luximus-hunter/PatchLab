@@ -1691,10 +1691,9 @@ private val FETCH_STREAMS_CALLABLE_SMALI = """
     return-object v0
 .end method
 
-.method public call()[B
-    .registers 5
+.method private requestVisionOsVersions()[B
+    .locals 4
 
-    .line 293
     const-string v0, "27.2"
 
     const-string v1, "27_2"
@@ -1707,13 +1706,11 @@ private val FETCH_STREAMS_CALLABLE_SMALI = """
 
     move-result-object v0
 
-    .line 294
-    if-eqz v0, :cond_f
+    if-eqz v0, :older_visionos
 
     return-object v0
 
-    .line 295
-    :cond_f
+    :older_visionos
     const-string v0, "26.6.1"
 
     const-string v1, "26_6_1"
@@ -1724,40 +1721,126 @@ private val FETCH_STREAMS_CALLABLE_SMALI = """
 
     move-result-object v0
 
-    .line 296
-    if-eqz v0, :cond_1c
+    return-object v0
+.end method
+
+# The streams from the client chosen in the settings (see PatchLabPrefs.getSpoofClient), or null.
+.method private requestClient(I)[B
+    .locals 1
+
+    packed-switch p1, :clients
+
+    const/4 v0, 0x0
 
     return-object v0
 
-    .line 297
-    :cond_1c
+    :client_visionos
+    invoke-direct {p0}, Lapp/patchlab/video/FetchStreamsCallable;->requestVisionOsVersions()[B
+
+    move-result-object v0
+
+    return-object v0
+
+    :client_creator
     invoke-direct {p0}, Lapp/patchlab/video/FetchStreamsCallable;->requestCreator()[B
 
     move-result-object v0
 
-    .line 298
-    if-eqz v0, :cond_23
-
     return-object v0
 
-    .line 299
-    :cond_23
+    :client_vr
     invoke-direct {p0}, Lapp/patchlab/video/FetchStreamsCallable;->requestVr()[B
 
     move-result-object v0
 
-    .line 300
-    if-eqz v0, :cond_2a
-
     return-object v0
 
-    .line 301
-    :cond_2a
+    :client_ios
     invoke-direct {p0}, Lapp/patchlab/video/FetchStreamsCallable;->requestIos()[B
 
     move-result-object v0
 
     return-object v0
+
+    :clients
+    .packed-switch 0x1
+        :client_visionos
+        :client_creator
+        :client_vr
+        :client_ios
+    .end packed-switch
+.end method
+
+.method public call()[B
+    .locals 3
+
+    # The preferred client first, then the others in the default order.
+    invoke-static {}, Lapp/patchlab/settings/PatchLabPrefs;->getSpoofClient()I
+
+    move-result v0
+
+    invoke-direct {p0, v0}, Lapp/patchlab/video/FetchStreamsCallable;->requestClient(I)[B
+
+    move-result-object v1
+
+    if-eqz v1, :try_visionos
+
+    return-object v1
+
+    :try_visionos
+    const/4 v2, 0x1
+
+    if-eq v0, v2, :try_creator
+
+    invoke-direct {p0}, Lapp/patchlab/video/FetchStreamsCallable;->requestVisionOsVersions()[B
+
+    move-result-object v1
+
+    if-eqz v1, :try_creator
+
+    return-object v1
+
+    :try_creator
+    const/4 v2, 0x2
+
+    if-eq v0, v2, :try_vr
+
+    invoke-direct {p0}, Lapp/patchlab/video/FetchStreamsCallable;->requestCreator()[B
+
+    move-result-object v1
+
+    if-eqz v1, :try_vr
+
+    return-object v1
+
+    :try_vr
+    const/4 v2, 0x3
+
+    if-eq v0, v2, :try_ios
+
+    invoke-direct {p0}, Lapp/patchlab/video/FetchStreamsCallable;->requestVr()[B
+
+    move-result-object v1
+
+    if-eqz v1, :try_ios
+
+    return-object v1
+
+    :try_ios
+    const/4 v2, 0x4
+
+    if-eq v0, v2, :no_client
+
+    invoke-direct {p0}, Lapp/patchlab/video/FetchStreamsCallable;->requestIos()[B
+
+    move-result-object v1
+
+    return-object v1
+
+    :no_client
+    const/4 v1, 0x0
+
+    return-object v1
 .end method
 """.trimIndent()
 

@@ -114,6 +114,11 @@ private const val MICROG_RE_MISSING_MESSAGE =
     "YouTube (PatchLab) necesita MicroG-RE. Instálalo desde la página que se abre. " +
         "Si ya está instalado, ábrelo, añade tu cuenta y quita la optimización de batería de MicroG-RE."
 
+/** [MICROG_RE_MISSING_MESSAGE] for a device whose language is not Spanish. */
+private const val MICROG_RE_MISSING_MESSAGE_ENGLISH =
+    "YouTube (PatchLab) needs MicroG-RE. Install it from the page that opens. " +
+        "If it is already installed, open it, add your account and turn off battery optimization for MicroG-RE."
+
 private const val CHECK_GMS_CORE_METHOD = "patchlab_checkGmsCore"
 
 /** GNP registration coroutine (`Lljn;` / `Lijn;` in 21.46.524) expects the original package name. */
@@ -305,7 +310,17 @@ val gmsCoreSupportPatch = patch(
                     const-string v0, "PatchLab"
                     const-string v1, "MicroG-RE NO responde: no instalado o sin permiso en segundo plano"
                     invoke-static { v0, v1 }, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;)I
+                    invoke-static { }, Ljava/util/Locale;->getDefault()Ljava/util/Locale;
+                    move-result-object v0
+                    invoke-virtual { v0 }, Ljava/util/Locale;->getLanguage()Ljava/lang/String;
+                    move-result-object v0
+                    const-string v1, "es"
+                    invoke-virtual { v1, v0 }, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+                    move-result v1
                     const-string v0, "$MICROG_RE_MISSING_MESSAGE"
+                    if-nez v1, :gms_core_message
+                    const-string v0, "$MICROG_RE_MISSING_MESSAGE_ENGLISH"
+                    :gms_core_message
                     const/4 v1, 0x1
                     invoke-static { p0, v0, v1 }, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
                     move-result-object v0
