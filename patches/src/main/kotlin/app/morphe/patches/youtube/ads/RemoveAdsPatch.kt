@@ -2,11 +2,12 @@ package app.morphe.patches.youtube.ads
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.resource.ResourceType
+import app.morphe.patcher.resourceLiteral
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.patches.youtube.settings.PATCHLAB_PREFS_DESCRIPTOR
@@ -88,6 +89,14 @@ internal object FullscreenInterstitialDialogFingerprint : Fingerprint(
     ),
 )
 
+// Builds the layouts of an ad slot; in the same class as the AdBreakSlotLayoutFingerprint match.
+internal object AdBreakSlotLayoutBuildFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC),
+    returnType = "V",
+    custom = { method, _ -> method.parameterTypes.size == 1 },
+    strings = listOf("Unable to create a layout due to the unsupported layout type."),
+)
+
 internal object AdSlotExtractorFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     custom = { method, _ ->
@@ -118,7 +127,7 @@ internal object AdAttributionBadgeFingerprint : Fingerprint(
     returnType = "V",
     parameters = emptyList(),
     filters = listOf(
-        literal(0x7f0b00bfL),
+        resourceLiteral(ResourceType.ID, "ad_attribution"),
     ),
 )
 
@@ -127,7 +136,7 @@ internal object EndScreenStoreBannerFingerprint : Fingerprint(
     returnType = "V",
     parameters = emptyList(),
     filters = listOf(
-        literal(0x7f0b089bL),
+        resourceLiteral(ResourceType.ID, "fullscreen_engagement_ad_container"),
     ),
 )
 
@@ -241,10 +250,7 @@ val removeAdsPatch = patch(
                     nop
                 """.trimIndent(),
             )
-            match.classDef.methods.firstOrNull {
-                it.returnType == "V" && it.parameterTypes.size == 1 &&
-                    !AccessFlags.STATIC.isSet(it.accessFlags) && it.name != "<init>"
-            }?.let { regMethod ->
+            AdBreakSlotLayoutBuildFingerprint.methodOrNull?.let { regMethod ->
                 regMethod.requireLocalRegisters(1)
                 regMethod.addInstructionsWithLabels(
                     0,

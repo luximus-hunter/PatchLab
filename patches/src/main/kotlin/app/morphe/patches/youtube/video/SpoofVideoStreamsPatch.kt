@@ -223,6 +223,21 @@ val spoofVideoStreamsPatch = patch(
                 !AccessFlags.STATIC.isSet(it.accessFlags) && it.type == STREAMING_DATA_DESCRIPTOR
             } ?: throw PatchException("No StreamingData field on $responseType")
 
+            // VideoDetails and PlayabilityStatus are protobuf messages, like the response: they descend from its
+            // topmost base class. A ByteString field, read between them, does not, whatever its obfuscated name.
+            fun superclassesOf(type: String): List<String> {
+                val chain = mutableListOf<String>()
+                var current = classDefByOrNull(type)?.superclass
+                while (current != null && current != "Ljava/lang/Object;" && current !in chain) {
+                    chain += current
+                    current = classDefByOrNull(current)?.superclass
+                }
+                return chain
+            }
+            val messageBase = superclassesOf(responseType).lastOrNull()
+                ?: throw PatchException("No protobuf base class above $responseType")
+            fun isMessage(type: String) = messageBase in superclassesOf(type)
+
             val insns = ctor.instructions.toList()
             val streamingPutIdx = ctor.indexOfFirstInstructionOrThrow {
                 opcode == Opcode.IPUT_OBJECT &&
@@ -235,7 +250,7 @@ val spoofVideoStreamsPatch = patch(
                 if (insn.opcode == Opcode.IGET_OBJECT) {
                     val f = insn.getReference<FieldReference>()
                     if (f != null && f.definingClass == responseType && f.type.startsWith("L") &&
-                        f.type != STREAMING_DATA_DESCRIPTOR && f.type != "Lbcax;"
+                        f.type != STREAMING_DATA_DESCRIPTOR && isMessage(f.type)
                     ) f else null
                 } else null
             } ?: throw PatchException("No VideoDetails field on $responseType")
@@ -390,7 +405,7 @@ val spoofVideoStreamsPatch = patch(
                     val f = insn.getReference<FieldReference>()
                     if (f != null && f.definingClass == responseType && f.type.startsWith("L") &&
                         f.type != STREAMING_DATA_DESCRIPTOR && f.type != videoDetailsField.type &&
-                        f.type != "Lbcax;"
+                        isMessage(f.type)
                     ) f else null
                 } else null
             } ?: throw PatchException("No PlayabilityStatus field on $responseType")
