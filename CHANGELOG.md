@@ -1,3 +1,9 @@
+## [0.14.0](https://github.com/stivencop-lab/PatchLab/compare/v0.13.3...v0.14.0) (2026-12-05)
+
+### ✨ New Features
+
+* **vix:** update compatibility to 4.53.0_mobile and add new patches ([0b1d8da](https://github.com/stivencop-lab/PatchLab/commit/0b1d8daa13c058e2a050224ce155fe2ac2528d45))
+
 ## [0.13.3](https://github.com/stivencop-lab/PatchLab/compare/v0.13.2...v0.13.3) (2026-12-05)
 
 ### 🐛 Bug Fixes

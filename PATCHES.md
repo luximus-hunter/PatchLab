@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.13.3** (`main`) · **37 patches** across **5 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.14.0** (`main`) · **40 patches** across **5 apps** · back to [README](README.md)
 
 ---
 
@@ -44,7 +44,7 @@
 
 ## ViX (com.univision.prendetv)
 
-**Supported versions:** `4.52.1_mobile`
+**Supported versions:** `4.53.0_mobile`
 
 | Patch | Details |
 |---|---|
@@ -52,9 +52,12 @@
 | **Auto-skip server-side ads** | Automatically calls LuraPlayer.skipAd() when an ad starts on non-live VOD streams. |
 | **Block player ads** | Disables Lura client-side prerolls, pause ads, GAM pod-serve DAI configurations, clip ad tags, and Google IMA ad tag resolution in ViX players. |
 | **Bypass OneTrust consent delay** | Skips OneTrust CMP SDK initialization at startup and invokes the startup continuation immediately. |
-| **Bypass forced app update** | Prevents SplashScreenFragment from displaying the blocking AppUpdateDialog. |
-| **Disable telemetry and tracking** | Disables NewRelic, Permutive, AppsFlyer attribution, Conviva/PAL player telemetry, advertising ID collection, and strips the AD_ID manifest permission. |
-| **Hide promotional popups** | Suppresses Braze in-app promotional dialogs and upgrade banners. |
+| **Bypass forced app update** | Prevents SplashScreenFragment and MainScreenFragment from displaying the blocking AppUpdateDialog. |
+| **Disable telemetry and tracking** | Disables NewRelic, Permutive, AppsFlyer attribution, Segment analytics, Conviva/PAL player telemetry, advertising ID collection, and strips advertising permissions. |
+| **Hide Cast button** | Hides the Chromecast button and its toolbar container across navigation bars and video player controls. |
+| **Hide player upgrade button** | Hides the Watch with ViX Premium promotional button inside video player controls. |
+| **Hide promotional popups** | Suppresses Braze in-app promotional dialogs, upgrade banners, and Play Store in-app review prompts. |
+| **Skip startup splash video** | Skips the animated splash intro video at app launch so ViX opens directly into the main UI. |
 | **Unlock Developer Tools** | Bypasses the passcode gate for ViX's hidden Developer Tools menu. Tap the app version 6 times in Settings to open it. |
 
 ---
