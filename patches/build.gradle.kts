@@ -24,6 +24,13 @@ dependencies {
     implementation(libs.guava)
 }
 
+tasks.register<JavaExec>("checkExtensionSmali") {
+    description = "Assembles the smali of every extension, so a smali error fails the build instead of patching."
+    dependsOn(tasks.named("classes"))
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("app.morphe.util.smalicheck.ExtensionSmaliCheckKt")
+}
+
 tasks.register<JavaExec>("generatePatchesList") {
     description = "Generates patches-list.json from the built .mpp bundle."
     dependsOn(tasks.named("jar"))
