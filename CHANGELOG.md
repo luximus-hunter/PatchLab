@@ -1,3 +1,16 @@
+## [0.15.0](https://github.com/stivencop-lab/PatchLab/compare/v0.14.0...v0.15.0) (2026-12-05)
+
+### ✨ New Features
+
+* **youtube:** look up SponsorBlock segments by hash prefix ([41a02e2](https://github.com/stivencop-lab/PatchLab/commit/41a02e210dffeb07a59be648ca347ba5b38bce87))
+* **youtube:** translate settings, add preferred spoof client and custom filter ([d192c0b](https://github.com/stivencop-lab/PatchLab/commit/d192c0bed7e3e29ed9aa10a7e1429fa593197b69))
+
+### 🐛 Bug Fixes
+
+* **youtube:** find ad views and slot methods by name instead of fixed IDs ([cbe9ce4](https://github.com/stivencop-lab/PatchLab/commit/cbe9ce4b6a53942ecec052e89a34a876166b0c1e))
+* **youtube:** make hooks safe for registers and branch targets ([196cf47](https://github.com/stivencop-lab/PatchLab/commit/196cf47b1b74226dfb07e1d00f8e6f9f0535c448))
+* **youtube:** refetch stale spoofed streams and throttle SponsorBlock retries ([febdd8b](https://github.com/stivencop-lab/PatchLab/commit/febdd8bd2bd3708be8caed8d2a3c28f2f37670e8))
+
 ## [0.14.0](https://github.com/stivencop-lab/PatchLab/compare/v0.13.3...v0.14.0) (2026-12-05)
 
 ### ✨ New Features
