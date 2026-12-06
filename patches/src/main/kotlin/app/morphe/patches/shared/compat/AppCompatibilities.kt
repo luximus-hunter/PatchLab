@@ -68,4 +68,27 @@ internal object AppCompatibilities {
             ),
         ),
     )
+
+    const val OBSIDIAN_NAME = "Obsidian"
+    const val OBSIDIAN_PACKAGE = "md.obsidian"
+    const val OBSIDIAN_COLOR = 0x7C3AED
+    const val OBSIDIAN_SIGNER_SHA256 = "f6eec988e36eed4e9165b5b4bf2083ec1b1cf26611fabb01db4d4aa75735d999"
+    const val OBSIDIAN_1_15_1_VERSION_CODE = 404
+
+    fun obsidian(): Array<Compatibility> = arrayOf(
+        Compatibility(
+            name = OBSIDIAN_NAME,
+            packageName = OBSIDIAN_PACKAGE,
+            apkFileType = ApkFileType.XAPK,
+            appIconColor = OBSIDIAN_COLOR,
+            signatures = setOf(OBSIDIAN_SIGNER_SHA256),
+            targets = listOf(
+                AppTarget(
+                    version = "1.15.1",
+                    versionCode = OBSIDIAN_1_15_1_VERSION_CODE,
+                    minSdk = 23,
+                ),
+            ),
+        ),
+    )
 }
