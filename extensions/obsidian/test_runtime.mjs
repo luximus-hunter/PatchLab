@@ -133,7 +133,7 @@ const PL = sandbox.PatchLab;
 assert.ok(PL, "PatchLab namespace should initialize");
 
 // 1. Security checks
-assert.throws(() => PL.sanitizePath("../etc/passwd"), /Unsafe vault path/);
+assert.throws(() => PL.sanitizePath("../etc/passwd"), (e) => /Unsafe vault path/.test(String(e)));
 assert.equal(PL.redact("Authorization: Bearer sk-1234567890abcdef"), "Authorization: Bearer [REDACTED]");
 assert.equal(PL.AI.isExcludedFromRag("notes/a.md", "Secret #private note"), true);
 
@@ -152,7 +152,7 @@ const createdFolder = await gdrive.createFolder("ObsidianVault", "root");
 assert.equal(createdFolder.id, "fld_ObsidianVault");
 
 const recursiveFiles = await gdrive.listRemote();
-assert.deepEqual(recursiveFiles.map((f) => f.path).sort(), ["Daily/2026-12-06.md", "Welcome.md"]);
+assert.deepEqual(Array.from(recursiveFiles, (f) => f.path).sort(), ["Daily/2026-12-06.md", "Welcome.md"]);
 
 await gdrive.upload("Projects/Sub/Idea.md", "# Idea");
 const createdDirs = httpCalls
@@ -181,6 +181,6 @@ assert.equal(newRepo.isPrivate, true);
 assert.ok(oauthRefreshCalls >= 5, "OAuth auto-refresh must be invoked prior to Drive/OneDrive calls");
 
 // 4. MCP Read-Only write guard
-await assert.rejects(() => PL.McpServer.executeTool("create_note", { path: "x.md", content: "hi" }, true), /Read-Only/);
+await assert.rejects(() => PL.McpServer.executeTool("create_note", { path: "x.md", content: "hi" }, true), (e) => /Read-Only/.test(String(e)));
 
 console.log(`ALL PATCHLAB RUNTIME TESTS PASSED (oauthRefreshes=${oauthRefreshCalls}, httpCalls=${httpCalls.length})`);
