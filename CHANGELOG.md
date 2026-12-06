@@ -1,3 +1,9 @@
+## [0.16.0](https://github.com/stivencop-lab/PatchLab/compare/v0.15.0...v0.16.0) (2026-12-06)
+
+### ✨ New Features
+
+* **meitu:** remove the Meitu patch ([0d8d8da](https://github.com/stivencop-lab/PatchLab/commit/0d8d8da6394083d41e83ecc42ce649362b2ccebd))
+
 ## [0.15.0](https://github.com/stivencop-lab/PatchLab/compare/v0.14.0...v0.15.0) (2026-12-05)
 
 ### ✨ New Features
