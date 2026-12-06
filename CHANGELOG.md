@@ -1,3 +1,15 @@
+## [0.17.0](https://github.com/stivencop-lab/PatchLab/compare/v0.16.0...v0.17.0) (2026-12-06)
+
+### ✨ New Features
+
+* **obsidian:** add AI Gateway, RAG, Agent, MCP, Plugins, Performance, Automation, Diagnostics & Experimental patches ([d1bf191](https://github.com/stivencop-lab/PatchLab/commit/d1bf191a788b36d02b545c6f10dc99dda58d0033))
+* **obsidian:** add core Android DEX extension sources (Prefs, Keystore, Security, Runtime) & build script ([4737b70](https://github.com/stivencop-lab/PatchLab/commit/4737b708feb60657de6ed4a28f4c8ab765ff51e0))
+* **obsidian:** add native Android HTTP, AES-GCM backup, MCP server, JS bridge & Android integration classes ([092ec16](https://github.com/stivencop-lab/PatchLab/commit/092ec16c86578e1d6dac1ce1575055c4720018cd))
+* **obsidian:** add Obsidian 1.15.1 compatibility, core hooks & ExtensionSmaliCheck ([a97f919](https://github.com/stivencop-lab/PatchLab/commit/a97f91940b5a3226e32b6e02aa1abbe7177606cd))
+* **obsidian:** add Settings, Layout, Android, Backup, Security, Storage, Vault & Sync patches ([8150899](https://github.com/stivencop-lab/PatchLab/commit/81508995f8f8998a7f0563a97a15ff3d4b64b08c))
+* **obsidian:** add TypeScript AI/RAG/Agent/MCP/Settings modules, CSS, preboot JS, and build README ([6799d20](https://github.com/stivencop-lab/PatchLab/commit/6799d20c44c3e0b60bb8cce5c06fc7e67845dc15))
+* **obsidian:** add TypeScript runtime core, layout, storage/vault, and sync engine modules ([d5ffc8f](https://github.com/stivencop-lab/PatchLab/commit/d5ffc8f1494f472e1942d30ef709d34d18473484))
+
 ## [0.16.0](https://github.com/stivencop-lab/PatchLab/compare/v0.15.0...v0.16.0) (2026-12-06)
 
 ### ✨ New Features
