@@ -1,5 +1,6 @@
 package app.morphe.util.smalicheck
 
+import app.morphe.patches.obsidian.core.obsidianExtensionDex
 import app.morphe.patches.youtube.ads.adsBlockHelperDex
 import app.morphe.patches.youtube.layout.bottomBarHelperDex
 import app.morphe.patches.youtube.player.playerEnhancementsHelperDex
@@ -26,6 +27,7 @@ internal fun main(@Suppress("UNUSED_PARAMETER") args: Array<String>) {
         "Shorts" to ::shortsBlockHelperDex,
         "SponsorBlock" to ::sponsorBlockHelperDex,
         "spoof video streams" to ::spoofVideoStreamsDex,
+        "Obsidian Advanced" to ::obsidianExtensionDex,
     )
     extensions.forEach { (name, assemble) ->
         val size = assemble().use { it.readBytes().size }
