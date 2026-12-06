@@ -37,10 +37,26 @@ const sandbox = {
     readyState: "complete",
     documentElement: { classList: { toggle() {}, add() {}, remove() {} }, style: { setProperty() {} } },
     body: { classList: { toggle() {}, add() {}, remove() {} }, appendChild() {} },
+    createElement: () => ({
+      className: "",
+      textContent: "",
+      innerHTML: "",
+      style: {},
+      setAttribute() {},
+      addEventListener() {},
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      remove() {}
+    }),
     querySelector: () => null,
     querySelectorAll: () => [],
     addEventListener() {}
   },
+  MutationObserver: class MutationObserver {
+    observe() {}
+    disconnect() {}
+  },
+  innerWidth: 412,
   CustomEvent: class CustomEvent {
     constructor(type, init) { this.type = type; this.detail = init?.detail; }
   },
