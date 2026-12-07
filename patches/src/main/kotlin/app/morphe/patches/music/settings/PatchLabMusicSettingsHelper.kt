@@ -36,6 +36,8 @@ private val SMALI_CLASS_0 = """
     sput-wide v0, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->sLastPositionMs:J
     const/high16 v0, 0x3f800000    # 1.0f
     sput v0, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->sLastSpeed:F
+    const/4 v0, 0x0
+    sput-object v0, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->sDuckingRequest:Landroid/media/AudioFocusRequest;
     return-void
 .end method
 .method private constructor <init>()V
@@ -63,11 +65,12 @@ private val SMALI_CLASS_0 = """
     invoke-virtual {p0, v0}, Landroid/media/AudioManager;->abandonAudioFocusRequest(Landroid/media/AudioFocusRequest;)I
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
-    :cond_2
     goto :goto_0
     :catchall_0
     move-exception p0
+    :cond_2
     :goto_0
+    nop
     return-void
 .end method
 .method private static emitLocalState(Ljava/lang/String;)V
@@ -117,7 +120,23 @@ private val SMALI_CLASS_0 = """
     :catchall_0
     move-exception p0
     :goto_0
+    nop
     return-void
+.end method
+.method public static getCurrentArtist()Ljava/lang/String;
+    .locals 1
+    sget-object v0, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->sLastArtist:Ljava/lang/String;
+    return-object v0
+.end method
+.method public static getCurrentMediaId()Ljava/lang/String;
+    .locals 1
+    sget-object v0, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->sLastMediaId:Ljava/lang/String;
+    return-object v0
+.end method
+.method public static getCurrentTitle()Ljava/lang/String;
+    .locals 1
+    sget-object v0, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->sLastTitle:Ljava/lang/String;
+    return-object v0
 .end method
 .method public static getLastTrackSummary()Ljava/lang/String;
     .locals 8
@@ -159,11 +178,8 @@ private val SMALI_CLASS_0 = """
 .end method
 .method public static onMetadataChanged(Landroid/media/MediaMetadata;)V
     .locals 8
-    if-eqz p0, :cond_2
-    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isAiDjBridge()Z
-    move-result v0
-    if-nez v0, :cond_0
-    goto/16 :goto_1
+    if-nez p0, :cond_0
+    return-void
     :cond_0
     :try_start_0
     const-string v0, "android.media.metadata.TITLE"
@@ -192,21 +208,53 @@ private val SMALI_CLASS_0 = """
     sget-object p0, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->sLastTitle:Ljava/lang/String;
     invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result p0
-    if-eqz p0, :cond_1
+    if-eqz p0, :cond_2
     sget-object p0, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->sLastArtist:Ljava/lang/String;
     invoke-virtual {v1, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result p0
-    if-eqz p0, :cond_1
+    if-eqz p0, :cond_2
     sget-wide v6, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->sLastDurationMs:J
     cmp-long p0, v4, v6
-    if-nez p0, :cond_1
-    return-void
+    if-eqz p0, :cond_1
+    goto :goto_0
     :cond_1
-    sput-object v3, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->sLastMediaId:Ljava/lang/String;
+    const/4 p0, 0x0
+    goto :goto_1
+    :cond_2
+    :goto_0
+    const/4 p0, 0x1
+    :goto_1
+    invoke-virtual {v0}, Ljava/lang/String;->isEmpty()Z
+    move-result v6
+    if-nez v6, :cond_3
     sput-object v0, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->sLastTitle:Ljava/lang/String;
+    :cond_3
+    invoke-virtual {v1}, Ljava/lang/String;->isEmpty()Z
+    move-result v6
+    if-nez v6, :cond_4
     sput-object v1, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->sLastArtist:Ljava/lang/String;
+    :cond_4
+    invoke-virtual {v2}, Ljava/lang/String;->isEmpty()Z
+    move-result v6
+    if-nez v6, :cond_5
     sput-object v2, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->sLastAlbum:Ljava/lang/String;
+    :cond_5
+    invoke-virtual {v3}, Ljava/lang/String;->isEmpty()Z
+    move-result v2
+    if-nez v2, :cond_6
+    sput-object v3, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->sLastMediaId:Ljava/lang/String;
+    :cond_6
+    const-wide/16 v2, 0x0
+    cmp-long v2, v4, v2
+    if-lez v2, :cond_7
     sput-wide v4, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->sLastDurationMs:J
+    :cond_7
+    if-eqz p0, :cond_9
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isAiDjBridge()Z
+    move-result p0
+    if-nez p0, :cond_8
+    goto :goto_2
+    :cond_8
     const-string p0, "PatchLabAiDj"
     new-instance v2, Ljava/lang/StringBuilder;
     invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
@@ -232,22 +280,20 @@ private val SMALI_CLASS_0 = """
     invoke-static {p0}, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->emitLocalState(Ljava/lang/String;)V
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
-    goto :goto_0
+    goto :goto_3
+    :cond_9
+    :goto_2
+    return-void
     :catchall_0
     move-exception p0
-    :goto_0
-    return-void
-    :cond_2
-    :goto_1
+    :goto_3
+    nop
     return-void
 .end method
 .method public static onPlaybackStateChanged(Landroid/media/session/PlaybackState;)V
     .locals 6
-    if-eqz p0, :cond_3
-    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isAiDjBridge()Z
-    move-result v0
-    if-nez v0, :cond_0
-    goto :goto_2
+    if-nez p0, :cond_0
+    return-void
     :cond_0
     :try_start_0
     invoke-virtual {p0}, Landroid/media/session/PlaybackState;->getState()I
@@ -266,6 +312,9 @@ private val SMALI_CLASS_0 = """
     sput v0, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->sLastPlaybackState:I
     sput-wide v1, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->sLastPositionMs:J
     sput p0, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->sLastSpeed:F
+    if-eqz v3, :cond_2
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isAiDjBridge()Z
+    move-result v3
     if-eqz v3, :cond_2
     const-string v3, "PatchLabAiDj"
     new-instance v4, Ljava/lang/StringBuilder;
@@ -292,14 +341,12 @@ private val SMALI_CLASS_0 = """
     invoke-static {p0}, Lapp/patchlab/music/PatchLabMusicAiDjBridge;->emitLocalState(Ljava/lang/String;)V
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
-    :cond_2
     goto :goto_1
     :catchall_0
     move-exception p0
+    :cond_2
     :goto_1
-    return-void
-    :cond_3
-    :goto_2
+    nop
     return-void
 .end method
 .method public static requestTransientDucking(Landroid/content/Context;)Z
@@ -441,40 +488,89 @@ private val SMALI_CLASS_3 = """
     return-object v0
 .end method
 .method static constructor <clinit>()V
-    .locals 13
-    const-string v10, "allow_screenshots"
-    const-string v11, "ai_dj_bridge"
-    const-string v0, "opt_ram_cache"
-    const-string v1, "opt_startup_battery"
+    .locals 18
+    const/16 v0, 0xf
+    new-array v1, v0, [Ljava/lang/String;
+    const-string v2, "block_music_ads"
+    const/4 v3, 0x0
+    aput-object v2, v1, v3
+    const-string v2, "background_playback"
+    const/4 v4, 0x1
+    aput-object v2, v1, v4
+    const-string v2, "audio_video_switch"
+    const/4 v5, 0x2
+    aput-object v2, v1, v5
+    const-string v2, "hide_ad_ui"
+    const/4 v6, 0x3
+    aput-object v2, v1, v6
+    const-string v2, "hide_mealbar_promos"
+    const/4 v7, 0x4
+    aput-object v2, v1, v7
+    const-string v2, "opt_ram_cache"
+    const/4 v8, 0x5
+    aput-object v2, v1, v8
+    const-string v2, "opt_startup_battery"
+    const/4 v9, 0x6
+    aput-object v2, v1, v9
     const-string v2, "disable_telemetry"
-    const-string v3, "sanitize_shares"
-    const-string v4, "opt_network_quic"
-    const-string v5, "disable_quic"
-    const-string v6, "hide_ad_ui"
-    const-string v7, "hide_mealbar_promos"
-    const-string v8, "disable_drc"
-    const-string v9, "disable_audio_ducking"
-    filled-new-array/range {v0 .. v11}, [Ljava/lang/String;
-    move-result-object v0
-    sput-object v0, Lapp/patchlab/music/PatchLabMusicMenu;->KEYS:[Ljava/lang/String;
-    const/16 v0, 0xc
-    new-array v0, v0, [Z
-    fill-array-data v0, :array_0
-    sput-object v0, Lapp/patchlab/music/PatchLabMusicMenu;->DEFAULTS:[Z
-    const-string v11, "Permitir capturas de pantalla"
-    const-string v12, "Puente AI DJ (MediaSession / AudioFocus)"
+    const/4 v10, 0x7
+    aput-object v2, v1, v10
+    const-string v2, "sanitize_shares"
+    const/16 v11, 0x8
+    aput-object v2, v1, v11
+    const-string v2, "opt_network_quic"
+    const/16 v12, 0x9
+    aput-object v2, v1, v12
+    const-string v2, "disable_quic"
+    const/16 v13, 0xa
+    aput-object v2, v1, v13
+    const-string v2, "disable_drc"
+    const/16 v14, 0xb
+    aput-object v2, v1, v14
+    const-string v2, "disable_audio_ducking"
+    const/16 v15, 0xc
+    aput-object v2, v1, v15
+    const-string v2, "allow_screenshots"
+    const/16 v16, 0xd
+    aput-object v2, v1, v16
+    const-string v2, "ai_dj_bridge"
+    const/16 v17, 0xe
+    aput-object v2, v1, v17
+    sput-object v1, Lapp/patchlab/music/PatchLabMusicMenu;->KEYS:[Ljava/lang/String;
+    new-array v1, v0, [Z
+    fill-array-data v1, :array_0
+    sput-object v1, Lapp/patchlab/music/PatchLabMusicMenu;->DEFAULTS:[Z
+    new-array v0, v0, [Ljava/lang/String;
+    const-string v1, "Bloquear anuncios de audio y video"
+    aput-object v1, v0, v3
+    const-string v1, "Reproducci\u00f3n en segundo plano"
+    aput-object v1, v0, v4
+    const-string v1, "Cambio Canci\u00f3n / Video y solo audio"
+    aput-object v1, v0, v5
+    const-string v1, "Ocultar UI de anuncios en reproductor"
+    aput-object v1, v0, v6
+    const-string v1, "Ocultar banners promocionales (Mealbar)"
+    aput-object v1, v0, v7
     const-string v1, "Optimizar RAM y cach\u00e9 Glide (0.5x)"
-    const-string v2, "Optimizar inicio, CPU y bater\u00eda"
-    const-string v3, "Desactivar anal\u00edtica y telemetr\u00eda"
-    const-string v4, "Limpiar enlaces compartidos (si/utm)"
-    const-string v5, "Optimizar red (sin hints ads / NQE)"
-    const-string v6, "Desactivar protocolo QUIC (UDP)"
-    const-string v7, "Ocultar UI de anuncios en reproductor"
-    const-string v8, "Ocultar banners promocionales (Mealbar)"
-    const-string v9, "Desactivar compresi\u00f3n de audio DRC"
-    const-string v10, "Desactivar pausa/ducking por alertas"
-    filled-new-array/range {v1 .. v12}, [Ljava/lang/String;
-    move-result-object v0
+    aput-object v1, v0, v8
+    const-string v1, "Optimizar inicio, CPU y bater\u00eda"
+    aput-object v1, v0, v9
+    const-string v1, "Desactivar anal\u00edtica y telemetr\u00eda"
+    aput-object v1, v0, v10
+    const-string v1, "Limpiar enlaces compartidos (si/utm)"
+    aput-object v1, v0, v11
+    const-string v1, "Optimizar red (sin hints ads / NQE)"
+    aput-object v1, v0, v12
+    const-string v1, "Desactivar protocolo QUIC (UDP)"
+    aput-object v1, v0, v13
+    const-string v1, "Desactivar compresi\u00f3n de audio DRC"
+    aput-object v1, v0, v14
+    const-string v1, "Desactivar pausa/ducking por alertas"
+    aput-object v1, v0, v15
+    const-string v1, "Permitir capturas de pantalla"
+    aput-object v1, v0, v16
+    const-string v1, "Puente AI DJ (MediaSession / AudioFocus)"
+    aput-object v1, v0, v17
     sput-object v0, Lapp/patchlab/music/PatchLabMusicMenu;->LABELS:[Ljava/lang/String;
     return-void
     :array_0
@@ -484,9 +580,12 @@ private val SMALI_CLASS_3 = """
         0x1t
         0x1t
         0x1t
+        0x1t
+        0x1t
+        0x1t
+        0x1t
+        0x1t
         0x0t
-        0x1t
-        0x1t
         0x1t
         0x0t
         0x1t
@@ -545,16 +644,98 @@ private val SMALI_CLASS_3 = """
     :catchall_0
     move-exception p0
     :goto_1
+    nop
     return-void
 .end method
 """.trimIndent()
 
 private val SMALI_CLASS_4 = """
+.class Lapp/patchlab/music/PatchLabMusicPrefs${'$'}1;
+.super Ljava/lang/Object;
+.source "PatchLabMusicPrefs.java"
+.implements Landroid/view/ViewTreeObserver${'$'}OnGlobalLayoutListener;
+.annotation system Ldalvik/annotation/EnclosingMethod;
+    value = Lapp/patchlab/music/PatchLabMusicPrefs;->hidePremiumBottomSheet(Landroid/view/View;)V
+.end annotation
+.annotation system Ldalvik/annotation/InnerClass;
+    accessFlags = 0x0
+    name = null
+.end annotation
+.field final synthetic val${'$'}view:Landroid/view/View;
+.method constructor <init>(Landroid/view/View;)V
+    .locals 0
+    .annotation system Ldalvik/annotation/Signature;
+        value = {
+            "()V"
+        }
+    .end annotation
+    iput-object p1, p0, Lapp/patchlab/music/PatchLabMusicPrefs${'$'}1;->val${'$'}view:Landroid/view/View;
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+    return-void
+.end method
+.method public onGlobalLayout()V
+    .locals 3
+    :try_start_0
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isHideMealbarPromos()Z
+    move-result v0
+    if-nez v0, :cond_0
+    return-void
+    :cond_0
+    iget-object v0, p0, Lapp/patchlab/music/PatchLabMusicPrefs${'$'}1;->val${'$'}view:Landroid/view/View;
+    instance-of v0, v0, Landroid/view/ViewGroup;
+    if-nez v0, :cond_1
+    return-void
+    :cond_1
+    iget-object v0, p0, Lapp/patchlab/music/PatchLabMusicPrefs${'$'}1;->val${'$'}view:Landroid/view/View;
+    check-cast v0, Landroid/view/ViewGroup;
+    const/4 v1, 0x0
+    invoke-virtual {v0, v1}, Landroid/view/ViewGroup;->getChildAt(I)Landroid/view/View;
+    move-result-object v0
+    instance-of v2, v0, Landroid/view/ViewGroup;
+    if-nez v2, :cond_2
+    return-void
+    :cond_2
+    check-cast v0, Landroid/view/ViewGroup;
+    invoke-virtual {v0, v1}, Landroid/view/ViewGroup;->getChildAt(I)Landroid/view/View;
+    move-result-object v0
+    instance-of v2, v0, Landroid/widget/LinearLayout;
+    if-nez v2, :cond_3
+    return-void
+    :cond_3
+    check-cast v0, Landroid/widget/LinearLayout;
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->getChildAt(I)Landroid/view/View;
+    move-result-object v0
+    instance-of v1, v0, Landroid/widget/ImageView;
+    if-eqz v1, :cond_4
+    invoke-virtual {v0}, Landroid/view/View;->getVisibility()I
+    move-result v0
+    if-nez v0, :cond_4
+    iget-object v0, p0, Lapp/patchlab/music/PatchLabMusicPrefs${'$'}1;->val${'$'}view:Landroid/view/View;
+    const/16 v1, 0x8
+    invoke-virtual {v0, v1}, Landroid/view/View;->setVisibility(I)V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+    goto :goto_0
+    :catchall_0
+    move-exception v0
+    :cond_4
+    :goto_0
+    nop
+    return-void
+.end method
+""".trimIndent()
+
+private val SMALI_CLASS_5 = """
 .class public final Lapp/patchlab/music/PatchLabMusicPrefs;
 .super Ljava/lang/Object;
 .source "PatchLabMusicPrefs.java"
+.field private static final AD_LITHO_PATTERNS:[Ljava/lang/String;
+.field private static final FULLSCREEN_PROMO_TOKENS:[Ljava/lang/String;
 .field public static final KEY_AI_DJ_BRIDGE:Ljava/lang/String; = "ai_dj_bridge"
 .field public static final KEY_ALLOW_SCREENSHOTS:Ljava/lang/String; = "allow_screenshots"
+.field public static final KEY_AUDIO_VIDEO_SWITCH:Ljava/lang/String; = "audio_video_switch"
+.field public static final KEY_BACKGROUND_PLAYBACK:Ljava/lang/String; = "background_playback"
+.field public static final KEY_BLOCK_MUSIC_ADS:Ljava/lang/String; = "block_music_ads"
 .field public static final KEY_DISABLE_AUDIO_DUCKING:Ljava/lang/String; = "disable_audio_ducking"
 .field public static final KEY_DISABLE_DRC:Ljava/lang/String; = "disable_drc"
 .field public static final KEY_DISABLE_QUIC:Ljava/lang/String; = "disable_quic"
@@ -570,10 +751,153 @@ private val SMALI_CLASS_4 = """
 .field private static volatile sAppContext:Landroid/content/Context;
 .field private static volatile sLoggedInit:Z
 .field private static volatile sPrefs:Landroid/content/SharedPreferences;
+.method static constructor <clinit>()V
+    .locals 12
+    const/16 v0, 0x1c
+    new-array v0, v0, [Ljava/lang/String;
+    const-string v1, "alert_banner_promo.e"
+    const/4 v2, 0x0
+    aput-object v1, v0, v2
+    const-string v1, "music_paid_content_overlay.e"
+    const/4 v3, 0x1
+    aput-object v1, v0, v3
+    const-string v1, "statement_banner"
+    const/4 v4, 0x2
+    aput-object v1, v0, v4
+    const/4 v1, 0x3
+    const-string v5, "premium_upsell"
+    aput-object v5, v0, v1
+    const/4 v6, 0x4
+    const-string v7, "mealbar_promo"
+    aput-object v7, v0, v6
+    const-string v8, "ads_video_with_context"
+    const/4 v9, 0x5
+    aput-object v8, v0, v9
+    const-string v8, "ads_with_context"
+    const/4 v10, 0x6
+    aput-object v8, v0, v10
+    const/4 v8, 0x7
+    const-string v11, "carousel_ad"
+    aput-object v11, v0, v8
+    const/16 v8, 0x8
+    const-string v11, "in_feed_ad"
+    aput-object v11, v0, v8
+    const/16 v8, 0x9
+    const-string v11, "feed_ad"
+    aput-object v11, v0, v8
+    const/16 v8, 0xa
+    const-string v11, "_ad_slot"
+    aput-object v11, v0, v8
+    const/16 v8, 0xb
+    const-string v11, "ad_card"
+    aput-object v11, v0, v8
+    const/16 v8, 0xc
+    const-string v11, "ad_lockup"
+    aput-object v11, v0, v8
+    const/16 v8, 0xd
+    const-string v11, "promoted_"
+    aput-object v11, v0, v8
+    const/16 v8, 0xe
+    const-string v11, "compact_promoted_"
+    aput-object v11, v0, v8
+    const/16 v8, 0xf
+    const-string v11, "compact_ypc_offer"
+    aput-object v11, v0, v8
+    const/16 v8, 0x10
+    const-string v11, "offer_module_root"
+    aput-object v11, v0, v8
+    const/16 v8, 0x11
+    const-string v11, "paid_content_overlay"
+    aput-object v11, v0, v8
+    const/16 v8, 0x12
+    const-string v11, "banner_text_icon"
+    aput-object v11, v0, v8
+    const/16 v8, 0x13
+    const-string v11, "sponsored_badge"
+    aput-object v11, v0, v8
+    const/16 v8, 0x14
+    const-string v11, "_ad_badge"
+    aput-object v11, v0, v8
+    const/16 v8, 0x15
+    const-string v11, "sparkles_ad"
+    aput-object v11, v0, v8
+    const/16 v8, 0x16
+    const-string v11, "masthead"
+    aput-object v11, v0, v8
+    const/16 v8, 0x17
+    const-string v11, "inline_injection_entrypoint_layout"
+    aput-object v11, v0, v8
+    const/16 v8, 0x18
+    const-string v11, "active_view_display_container"
+    aput-object v11, v0, v8
+    const/16 v8, 0x19
+    const-string v11, "ad_companion"
+    aput-object v11, v0, v8
+    const/16 v8, 0x1a
+    const-string v11, "companion_ad"
+    aput-object v11, v0, v8
+    const/16 v8, 0x1b
+    const-string v11, "music_compact_banner.e"
+    aput-object v11, v0, v8
+    sput-object v0, Lapp/patchlab/music/PatchLabMusicPrefs;->AD_LITHO_PATTERNS:[Ljava/lang/String;
+    new-array v0, v10, [Ljava/lang/String;
+    const-string v8, "_interstitial"
+    aput-object v8, v0, v2
+    const-string v2, "music_premium"
+    aput-object v2, v0, v3
+    aput-object v5, v0, v4
+    const-string v2, "premium_promo"
+    aput-object v2, v0, v1
+    aput-object v7, v0, v6
+    const-string v1, "upsell_dialog"
+    aput-object v1, v0, v9
+    sput-object v0, Lapp/patchlab/music/PatchLabMusicPrefs;->FULLSCREEN_PROMO_TOKENS:[Ljava/lang/String;
+    return-void
+.end method
 .method private constructor <init>()V
     .locals 0
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
     return-void
+.end method
+.method public static allowVideoAds(Z)Z
+    .locals 1
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isBlockMusicAds()Z
+    move-result v0
+    if-eqz v0, :cond_0
+    const/4 p0, 0x0
+    :cond_0
+    return p0
+.end method
+.method private static containsAscii([BLjava/lang/String;)Z
+    .locals 7
+    invoke-virtual {p1}, Ljava/lang/String;->length()I
+    move-result v0
+    array-length v1, p0
+    sub-int/2addr v1, v0
+    const/4 v2, 0x0
+    move v3, v2
+    :goto_0
+    if-gt v3, v1, :cond_2
+    move v4, v2
+    :goto_1
+    if-ge v4, v0, :cond_0
+    add-int v5, v3, v4
+    aget-byte v5, p0, v5
+    and-int/lit16 v5, v5, 0xff
+    invoke-virtual {p1, v4}, Ljava/lang/String;->charAt(I)C
+    move-result v6
+    if-ne v5, v6, :cond_0
+    add-int/lit8 v4, v4, 0x1
+    goto :goto_1
+    :cond_0
+    if-ne v4, v0, :cond_1
+    const/4 p0, 0x1
+    return p0
+    :cond_1
+    add-int/lit8 v3, v3, 0x1
+    goto :goto_0
+    :cond_2
+    return v2
 .end method
 .method public static effectiveDrcEnabled(Z)Z
     .locals 1
@@ -611,9 +935,45 @@ private val SMALI_CLASS_4 = """
     :cond_0
     return p0
 .end method
+.method public static effectiveSwitchAlpha(F)F
+    .locals 1
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isAudioVideoSwitch()Z
+    move-result v0
+    if-eqz v0, :cond_0
+    const/high16 p0, 0x3f800000    # 1.0f
+    :cond_0
+    return p0
+.end method
+.method public static effectiveSwitchAvailable(Z)Z
+    .locals 1
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isAudioVideoSwitch()Z
+    move-result v0
+    if-eqz v0, :cond_0
+    const/4 p0, 0x1
+    :cond_0
+    return p0
+.end method
 .method public static effectiveWillPauseWhenDucked(Z)Z
     .locals 1
     invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isDisableAudioDucking()Z
+    move-result v0
+    if-eqz v0, :cond_0
+    const/4 p0, 0x0
+    :cond_0
+    return p0
+.end method
+.method public static filterAdSlotCount(I)I
+    .locals 1
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isBlockMusicAds()Z
+    move-result v0
+    if-eqz v0, :cond_0
+    const/4 p0, 0x0
+    :cond_0
+    return p0
+.end method
+.method public static filterExternalAudioRestriction(Z)Z
+    .locals 1
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isAudioVideoSwitch()Z
     move-result v0
     if-eqz v0, :cond_0
     const/4 p0, 0x0
@@ -641,9 +1001,42 @@ private val SMALI_CLASS_4 = """
     move-exception p0
     return p1
 .end method
+.method public static hideAdOverlayGroup(Landroid/view/ViewGroup;)V
+    .locals 4
+    if-eqz p0, :cond_3
+    :try_start_0
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isHideAdUi()Z
+    move-result v0
+    if-nez v0, :cond_0
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isBlockMusicAds()Z
+    move-result v0
+    if-eqz v0, :cond_2
+    :cond_0
+    invoke-virtual {p0}, Landroid/view/ViewGroup;->getChildCount()I
+    move-result v0
+    const/4 v1, 0x0
+    :goto_0
+    if-ge v1, v0, :cond_2
+    invoke-virtual {p0, v1}, Landroid/view/ViewGroup;->getChildAt(I)Landroid/view/View;
+    move-result-object v2
+    if-eqz v2, :cond_1
+    const/16 v3, 0x8
+    invoke-virtual {v2, v3}, Landroid/view/View;->setVisibility(I)V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+    :cond_1
+    add-int/lit8 v1, v1, 0x1
+    goto :goto_0
+    :catchall_0
+    move-exception p0
+    :cond_2
+    nop
+    :cond_3
+    return-void
+.end method
 .method public static hideAdView(Landroid/view/View;)V
     .locals 1
-    if-eqz p0, :cond_0
+    if-eqz p0, :cond_1
     :try_start_0
     invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isHideAdUi()Z
     move-result v0
@@ -655,16 +1048,15 @@ private val SMALI_CLASS_4 = """
     goto :goto_0
     :catchall_0
     move-exception p0
-    goto :goto_1
     :cond_0
     :goto_0
     nop
-    :goto_1
+    :cond_1
     return-void
 .end method
 .method public static hideMealbarView(Landroid/view/View;)V
     .locals 1
-    if-eqz p0, :cond_0
+    if-eqz p0, :cond_1
     :try_start_0
     invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isHideMealbarPromos()Z
     move-result v0
@@ -676,15 +1068,40 @@ private val SMALI_CLASS_4 = """
     goto :goto_0
     :catchall_0
     move-exception p0
-    goto :goto_1
     :cond_0
     :goto_0
     nop
+    :cond_1
+    return-void
+.end method
+.method public static hidePremiumBottomSheet(Landroid/view/View;)V
+    .locals 2
+    if-eqz p0, :cond_1
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isHideMealbarPromos()Z
+    move-result v0
+    if-nez v0, :cond_0
+    goto :goto_1
+    :cond_0
+    :try_start_0
+    invoke-virtual {p0}, Landroid/view/View;->getViewTreeObserver()Landroid/view/ViewTreeObserver;
+    move-result-object v0
+    new-instance v1, Lapp/patchlab/music/PatchLabMusicPrefs${'$'}1;
+    invoke-direct {v1, p0}, Lapp/patchlab/music/PatchLabMusicPrefs${'$'}1;-><init>(Landroid/view/View;)V
+    invoke-virtual {v0, v1}, Landroid/view/ViewTreeObserver;->addOnGlobalLayoutListener(Landroid/view/ViewTreeObserver${'$'}OnGlobalLayoutListener;)V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+    goto :goto_0
+    :catchall_0
+    move-exception p0
+    :goto_0
+    nop
+    return-void
+    :cond_1
     :goto_1
     return-void
 .end method
 .method public static init(Landroid/content/Context;)V
-    .locals 9
+    .locals 12
     if-nez p0, :cond_0
     return-void
     :cond_0
@@ -732,56 +1149,77 @@ private val SMALI_CLASS_4 = """
     const/4 p0, 0x1
     sput-boolean p0, Lapp/patchlab/music/PatchLabMusicPrefs;->sLoggedInit:Z
     const-string p0, "PatchLabMusic"
-    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isOptRamCache()Z
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isBlockMusicAds()Z
     move-result v0
-    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isOptStartupBattery()Z
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isBackgroundPlayback()Z
     move-result v1
-    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isDisableTelemetry()Z
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isAudioVideoSwitch()Z
     move-result v2
-    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isOptNetworkQuic()Z
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isOptRamCache()Z
     move-result v3
-    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isHideAdUi()Z
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isOptStartupBattery()Z
     move-result v4
-    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isDisableDrc()Z
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isDisableTelemetry()Z
     move-result v5
-    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isAiDjBridge()Z
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isOptNetworkQuic()Z
     move-result v6
-    new-instance v7, Ljava/lang/StringBuilder;
-    invoke-direct {v7}, Ljava/lang/StringBuilder;-><init>()V
-    const-string v8, "PatchLab Music runtime initialized (ramOpt="
-    invoke-virtual {v7, v8}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-    move-result-object v7
-    invoke-virtual {v7, v0}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isHideAdUi()Z
+    move-result v7
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isDisableDrc()Z
+    move-result v8
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isAiDjBridge()Z
+    move-result v9
+    new-instance v10, Ljava/lang/StringBuilder;
+    invoke-direct {v10}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v11, "PatchLab Music runtime initialized (blockAds="
+    invoke-virtual {v10, v11}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v10
+    invoke-virtual {v10, v0}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
     move-result-object v0
-    const-string v7, ", startupOpt="
-    invoke-virtual {v0, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v10, ", bgPlay="
+    invoke-virtual {v0, v10}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     move-result-object v0
     invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
     move-result-object v0
-    const-string v1, ", noTelemetry="
+    const-string v1, ", avSwitch="
     invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     move-result-object v0
     invoke-virtual {v0, v2}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
     move-result-object v0
-    const-string v1, ", netOpt="
+    const-string v1, ", ramOpt="
     invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     move-result-object v0
     invoke-virtual {v0, v3}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
     move-result-object v0
-    const-string v1, ", hideAdUi="
+    const-string v1, ", startupOpt="
     invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     move-result-object v0
     invoke-virtual {v0, v4}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
     move-result-object v0
-    const-string v1, ", noDrc="
+    const-string v1, ", noTelemetry="
     invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     move-result-object v0
     invoke-virtual {v0, v5}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
     move-result-object v0
-    const-string v1, ", aiDjBridge="
+    const-string v1, ", netOpt="
     invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     move-result-object v0
     invoke-virtual {v0, v6}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+    move-result-object v0
+    const-string v1, ", hideAdUi="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-virtual {v0, v7}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+    move-result-object v0
+    const-string v1, ", noDrc="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-virtual {v0, v8}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+    move-result-object v0
+    const-string v1, ", aiDjBridge="
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-virtual {v0, v9}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
     move-result-object v0
     const-string v1, ")"
     invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
@@ -791,11 +1229,12 @@ private val SMALI_CLASS_4 = """
     invoke-static {p0, v0}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
     :try_end_2
     .catchall {:try_start_2 .. :try_end_2} :catchall_1
-    :cond_5
     goto :goto_1
     :catchall_1
     move-exception p0
+    :cond_5
     :goto_1
+    nop
     return-void
 .end method
 .method public static isAiDjBridge()Z
@@ -809,6 +1248,30 @@ private val SMALI_CLASS_4 = """
 .method public static isAllowScreenshots()Z
     .locals 2
     const-string v0, "allow_screenshots"
+    const/4 v1, 0x1
+    invoke-static {v0, v1}, Lapp/patchlab/music/PatchLabMusicPrefs;->getBool(Ljava/lang/String;Z)Z
+    move-result v0
+    return v0
+.end method
+.method public static isAudioVideoSwitch()Z
+    .locals 2
+    const-string v0, "audio_video_switch"
+    const/4 v1, 0x1
+    invoke-static {v0, v1}, Lapp/patchlab/music/PatchLabMusicPrefs;->getBool(Ljava/lang/String;Z)Z
+    move-result v0
+    return v0
+.end method
+.method public static isBackgroundPlayback()Z
+    .locals 2
+    const-string v0, "background_playback"
+    const/4 v1, 0x1
+    invoke-static {v0, v1}, Lapp/patchlab/music/PatchLabMusicPrefs;->getBool(Ljava/lang/String;Z)Z
+    move-result v0
+    return v0
+.end method
+.method public static isBlockMusicAds()Z
+    .locals 2
+    const-string v0, "block_music_ads"
     const/4 v1, 0x1
     invoke-static {v0, v1}, Lapp/patchlab/music/PatchLabMusicPrefs;->getBool(Ljava/lang/String;Z)Z
     move-result v0
@@ -845,6 +1308,49 @@ private val SMALI_CLASS_4 = """
     invoke-static {v0, v1}, Lapp/patchlab/music/PatchLabMusicPrefs;->getBool(Ljava/lang/String;Z)Z
     move-result v0
     return v0
+.end method
+.method public static isFullscreenPromoDialog([B)Z
+    .locals 5
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isBlockMusicAds()Z
+    move-result v0
+    const/4 v1, 0x0
+    if-nez v0, :cond_0
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isHideMealbarPromos()Z
+    move-result v0
+    if-nez v0, :cond_0
+    return v1
+    :cond_0
+    if-eqz p0, :cond_4
+    array-length v0, p0
+    const/4 v2, 0x6
+    if-ge v0, v2, :cond_1
+    goto :goto_1
+    :cond_1
+    :try_start_0
+    sget-object v0, Lapp/patchlab/music/PatchLabMusicPrefs;->FULLSCREEN_PROMO_TOKENS:[Ljava/lang/String;
+    array-length v2, v0
+    move v3, v1
+    :goto_0
+    if-ge v3, v2, :cond_3
+    aget-object v4, v0, v3
+    invoke-static {p0, v4}, Lapp/patchlab/music/PatchLabMusicPrefs;->containsAscii([BLjava/lang/String;)Z
+    move-result v4
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+    if-eqz v4, :cond_2
+    const/4 p0, 0x1
+    return p0
+    :cond_2
+    add-int/lit8 v3, v3, 0x1
+    goto :goto_0
+    :catchall_0
+    move-exception p0
+    :cond_3
+    nop
+    return v1
+    :cond_4
+    :goto_1
+    return v1
 .end method
 .method public static isHideAdUi()Z
     .locals 2
@@ -894,13 +1400,86 @@ private val SMALI_CLASS_4 = """
     move-result v0
     return v0
 .end method
+.method public static isSponsoredOrPromoLitho(Ljava/lang/String;Ljava/lang/StringBuilder;Ljava/lang/String;)Z
+    .locals 6
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isBlockMusicAds()Z
+    move-result v0
+    const/4 v1, 0x0
+    if-nez v0, :cond_0
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isHideMealbarPromos()Z
+    move-result v0
+    if-nez v0, :cond_0
+    return v1
+    :cond_0
+    :try_start_0
+    sget-object v0, Lapp/patchlab/music/PatchLabMusicPrefs;->AD_LITHO_PATTERNS:[Ljava/lang/String;
+    const/4 v2, 0x7
+    const/4 v3, 0x1
+    if-eqz p0, :cond_2
+    invoke-virtual {p0}, Ljava/lang/String;->length()I
+    move-result v4
+    if-lt v4, v2, :cond_2
+    move v4, v1
+    :goto_0
+    array-length v5, v0
+    if-ge v4, v5, :cond_2
+    aget-object v5, v0, v4
+    invoke-virtual {p0, v5}, Ljava/lang/String;->indexOf(Ljava/lang/String;)I
+    move-result v5
+    if-ltz v5, :cond_1
+    return v3
+    :cond_1
+    add-int/lit8 v4, v4, 0x1
+    goto :goto_0
+    :cond_2
+    if-eqz p1, :cond_4
+    invoke-virtual {p1}, Ljava/lang/StringBuilder;->length()I
+    move-result p0
+    if-lt p0, v2, :cond_4
+    move p0, v1
+    :goto_1
+    array-length v4, v0
+    if-ge p0, v4, :cond_4
+    aget-object v4, v0, p0
+    invoke-virtual {p1, v4}, Ljava/lang/StringBuilder;->indexOf(Ljava/lang/String;)I
+    move-result v4
+    if-ltz v4, :cond_3
+    return v3
+    :cond_3
+    add-int/lit8 p0, p0, 0x1
+    goto :goto_1
+    :cond_4
+    if-eqz p2, :cond_6
+    invoke-virtual {p2}, Ljava/lang/String;->length()I
+    move-result p0
+    if-lt p0, v2, :cond_6
+    move p0, v1
+    :goto_2
+    array-length p1, v0
+    if-ge p0, p1, :cond_6
+    aget-object p1, v0, p0
+    invoke-virtual {p2, p1}, Ljava/lang/String;->indexOf(Ljava/lang/String;)I
+    move-result p1
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+    if-ltz p1, :cond_5
+    return v3
+    :cond_5
+    add-int/lit8 p0, p0, 0x1
+    goto :goto_2
+    :catchall_0
+    move-exception p0
+    :cond_6
+    nop
+    return v1
+.end method
 .method public static sanitizeCharSequence(Ljava/lang/CharSequence;)Ljava/lang/CharSequence;
     .locals 2
     if-nez p0, :cond_0
     const/4 p0, 0x0
     return-object p0
     :cond_0
-    invoke-interface {p0}, Ljava/lang/CharSequence;->toString()Ljava/lang/String;
+    invoke-virtual {p0}, Ljava/lang/Object;->toString()Ljava/lang/String;
     move-result-object v0
     invoke-static {v0}, Lapp/patchlab/music/PatchLabMusicPrefs;->sanitizeShareText(Ljava/lang/String;)Ljava/lang/String;
     move-result-object v1
@@ -935,27 +1514,25 @@ private val SMALI_CLASS_4 = """
     return-object p0
     :cond_1
     :try_start_0
-    new-instance v1, Ljava/lang/StringBuilder;
     invoke-virtual {p0}, Ljava/lang/String;->length()I
-    move-result v3
-    invoke-direct {v1, v3}, Ljava/lang/StringBuilder;-><init>(I)V
-    invoke-virtual {p0}, Ljava/lang/String;->length()I
-    move-result v3
+    move-result v1
+    new-instance v3, Ljava/lang/StringBuilder;
+    invoke-direct {v3, v1}, Ljava/lang/StringBuilder;-><init>(I)V
     const/4 v4, 0x0
     move v5, v4
     :goto_0
-    if-ge v5, v3, :cond_c
+    if-ge v5, v1, :cond_c
     const/16 v6, 0x3f
     invoke-virtual {p0, v6, v5}, Ljava/lang/String;->indexOf(II)I
     move-result v7
     if-gez v7, :cond_2
-    invoke-virtual {v1, p0, v5, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/CharSequence;II)Ljava/lang/StringBuilder;
+    invoke-virtual {v3, p0, v5, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/CharSequence;II)Ljava/lang/StringBuilder;
     goto/16 :goto_8
     :cond_2
     add-int/lit8 v8, v7, 0x1
     move v9, v8
     :goto_1
-    if-ge v9, v3, :cond_3
+    if-ge v9, v1, :cond_3
     invoke-virtual {p0, v9}, Ljava/lang/String;->charAt(I)C
     move-result v10
     invoke-static {v10}, Ljava/lang/Character;->isWhitespace(C)Z
@@ -981,10 +1558,11 @@ private val SMALI_CLASS_4 = """
     invoke-virtual {v10, v2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
     move-result v10
     if-nez v10, :cond_5
-    invoke-virtual {v1, p0, v5, v9}, Ljava/lang/StringBuilder;->append(Ljava/lang/CharSequence;II)Ljava/lang/StringBuilder;
+    invoke-virtual {v3, p0, v5, v9}, Ljava/lang/StringBuilder;->append(Ljava/lang/CharSequence;II)Ljava/lang/StringBuilder;
+    nop
     goto :goto_7
     :cond_5
-    invoke-virtual {v1, p0, v5, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/CharSequence;II)Ljava/lang/StringBuilder;
+    invoke-virtual {v3, p0, v5, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/CharSequence;II)Ljava/lang/StringBuilder;
     invoke-virtual {p0, v8, v9}, Ljava/lang/String;->substring(II)Ljava/lang/String;
     move-result-object v5
     const-string v7, "&"
@@ -1036,7 +1614,7 @@ private val SMALI_CLASS_4 = """
     :cond_9
     const/16 v8, 0x26
     :goto_5
-    invoke-virtual {v1, v8}, Ljava/lang/StringBuilder;->append(C)Ljava/lang/StringBuilder;
+    invoke-virtual {v3, v8}, Ljava/lang/StringBuilder;->append(C)Ljava/lang/StringBuilder;
     move-result-object v8
     invoke-virtual {v8, v11}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     move v8, v4
@@ -1045,13 +1623,14 @@ private val SMALI_CLASS_4 = """
     add-int/lit8 v10, v10, 0x1
     goto :goto_3
     :cond_b
-    :goto_7
     nop
+    nop
+    :goto_7
     move v5, v9
     goto/16 :goto_0
     :cond_c
     :goto_8
-    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    invoke-virtual {v3}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
     move-result-object p0
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
@@ -1094,8 +1673,9 @@ private val SMALI_CLASS_4 = """
     goto :goto_0
     :catchall_0
     move-exception p0
-    :cond_0
     :goto_0
+    nop
+    :cond_0
     return-void
 .end method
 .method public static unwrapRedirectUri(Landroid/net/Uri;)Landroid/net/Uri;
@@ -1104,7 +1684,7 @@ private val SMALI_CLASS_4 = """
     invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isSanitizeShares()Z
     move-result v0
     if-nez v0, :cond_0
-    goto :goto_1
+    goto :goto_0
     :cond_0
     :try_start_0
     invoke-virtual {p0}, Landroid/net/Uri;->getHost()Ljava/lang/String;
@@ -1154,17 +1734,16 @@ private val SMALI_CLASS_4 = """
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
     return-object p0
-    :cond_3
-    goto :goto_0
     :catchall_0
     move-exception v0
-    :goto_0
+    :cond_3
+    nop
     return-object p0
     :cond_4
-    :goto_1
+    :goto_0
     return-object p0
 .end method
 """.trimIndent()
 
 internal fun patchLabMusicSettingsDex(): InputStream =
-    assembleSmaliClassesToDex(SMALI_CLASS_0, SMALI_CLASS_1, SMALI_CLASS_2, SMALI_CLASS_3, SMALI_CLASS_4)
+    assembleSmaliClassesToDex(SMALI_CLASS_0, SMALI_CLASS_1, SMALI_CLASS_2, SMALI_CLASS_3, SMALI_CLASS_4, SMALI_CLASS_5)
