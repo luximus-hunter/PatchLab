@@ -102,6 +102,17 @@ internal object AiDjSecondaryAudioTrackSetVolumeFingerprint : Fingerprint(
     ),
 )
 
+internal object AiDjMediaPlayerSetVolumeFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("F", "F"),
+    filters = listOf(
+        methodCall(
+            definingClass = "Landroid/media/MediaPlayer;",
+            name = "setVolume",
+        ),
+    ),
+)
+
 internal object AiDjAvToggleOnFinishInflateFingerprint : Fingerprint(
     definingClass = AV_TOGGLE_VIEW_DESCRIPTOR,
     name = "onFinishInflate",
@@ -198,7 +209,7 @@ val aiDjSignaturePatch = patch(
             }
         }
 
-        // 3. Independent music AudioTrack registration + smooth ducking gain hook (no global volume changes).
+        // 3a. Streaming AudioTrack registration + smooth ducking gain hook (DefaultAudioSink / Ltov).
         var playHookCount = 0
         listOf(
             AiDjPrimaryAudioTrackSetVolumeFingerprint,
@@ -222,7 +233,6 @@ val aiDjSignaturePatch = patch(
                 )
             }
 
-            // Also hook AudioTrack.play() on the exact same audio sink class (DefaultAudioSink / secondary sink).
             val sinkClass = mutableClassDefBy(fp.classDef.type)
             sinkClass.methods.forEach { m ->
                 val playIdxs = m.instructions.mapIndexedNotNull { i, insn ->
@@ -242,6 +252,46 @@ val aiDjSignaturePatch = patch(
         }
         if (playHookCount == 0) {
             throw PatchException("Failed to hook any YouTube Music AudioTrack.play() call")
+        }
+
+        // 3b. Local MediaPlayer registration + smooth ducking gain hook (Lyqu).
+        AiDjMediaPlayerSetVolumeFingerprint.let { fp ->
+            fp.method.apply {
+                val idx = indexOfFirstInstructionOrThrow {
+                    val ref = getReference<MethodReference>()
+                    ref != null && ref.definingClass == "Landroid/media/MediaPlayer;" && ref.name == "setVolume"
+                }
+                val call = instructions[idx] as? FiveRegisterInstruction
+                    ?: throw PatchException("Unexpected MediaPlayer.setVolume call format")
+                val mpReg = call.registerC
+                val leftReg = call.registerD
+                val rightReg = call.registerE
+                addInstructions(
+                    idx,
+                    """
+                        invoke-static { v$mpReg, v$leftReg }, $DJ_CORE_DESCRIPTOR->onMediaPlayerSetVolume(Landroid/media/MediaPlayer;F)F
+                        move-result v$leftReg
+                        invoke-static { v$mpReg, v$rightReg }, $DJ_CORE_DESCRIPTOR->onMediaPlayerSetVolume(Landroid/media/MediaPlayer;F)F
+                        move-result v$rightReg
+                    """.trimIndent(),
+                )
+            }
+
+            val mpClass = mutableClassDefBy(fp.classDef.type)
+            mpClass.methods.forEach { m ->
+                val startIdxs = m.instructions.mapIndexedNotNull { i, insn ->
+                    val ref = insn.getReference<MethodReference>()
+                    if (ref != null && ref.definingClass == "Landroid/media/MediaPlayer;" && ref.name == "start") i else null
+                }
+                startIdxs.sortedDescending().forEach { idx ->
+                    val call = m.instructions[idx] as? FiveRegisterInstruction ?: return@forEach
+                    val mpReg = call.registerC
+                    m.addInstructions(
+                        idx,
+                        "invoke-static/range { v$mpReg .. v$mpReg }, $DJ_CORE_DESCRIPTOR->onMediaPlayerStart(Landroid/media/MediaPlayer;)V",
+                    )
+                }
+            }
         }
 
         // 4. Native player quick-toggle button & discrete status dot next to AudioVideoSwitcherToggleView.

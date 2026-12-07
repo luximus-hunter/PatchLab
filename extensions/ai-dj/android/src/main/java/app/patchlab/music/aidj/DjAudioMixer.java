@@ -1,6 +1,7 @@
 package app.patchlab.music.aidj;
 
 import android.media.AudioTrack;
+import android.media.MediaPlayer;
 
 import java.lang.ref.WeakReference;
 import java.util.Iterator;
@@ -9,24 +10,38 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Independent software audio mixer and smooth cosine ducker for YouTube Music.
- * Controls ONLY the app's own music AudioTrack gain (never modifies global Android system volume,
- * never pauses music, and never captures/re-encodes protected media streams).
+ * Covers BOTH streaming Media3/ExoPlayer AudioTracks (DefaultAudioSink / Ltov) AND local
+ * MediaPlayer playback (Lyqu) without modifying Android's global system volume, pausing music,
+ * or capturing/re-encoding protected media streams.
  * Guarantees automatic volume restoration to 1.0f on finish, cancel, error, or disable.
  */
 public final class DjAudioMixer {
     private static final int RAMP_STEP_MS = 20;
 
-    private static final class TrackedMusic {
+    private static final class TrackedAudio {
         final WeakReference<AudioTrack> ref;
         volatile float baseVolume = 1.0f;
 
-        TrackedMusic(AudioTrack track, float baseVolume) {
+        TrackedAudio(AudioTrack track, float baseVolume) {
             this.ref = new WeakReference<>(track);
             this.baseVolume = clamp(baseVolume, 0.0f, 1.0f);
         }
     }
 
-    private final CopyOnWriteArrayList<TrackedMusic> musicTracks = new CopyOnWriteArrayList<>();
+    private static final class TrackedMediaPlayer {
+        final WeakReference<MediaPlayer> ref;
+        volatile float baseLeft = 1.0f;
+        volatile float baseRight = 1.0f;
+
+        TrackedMediaPlayer(MediaPlayer mp, float left, float right) {
+            this.ref = new WeakReference<>(mp);
+            this.baseLeft = clamp(left, 0.0f, 1.0f);
+            this.baseRight = clamp(right, 0.0f, 1.0f);
+        }
+    }
+
+    private final CopyOnWriteArrayList<TrackedAudio> musicTracks = new CopyOnWriteArrayList<>();
+    private final CopyOnWriteArrayList<TrackedMediaPlayer> mediaPlayers = new CopyOnWriteArrayList<>();
     private final Object rampLock = new Object();
     private volatile float currentMultiplier = 1.0f;
     private volatile long duckStartedMs = 0L;
@@ -36,25 +51,43 @@ public final class DjAudioMixer {
     }
 
     public int getActiveTrackCount() {
-        pruneDeadTracks();
-        return musicTracks.size();
+        pruneDeadRefs();
+        return musicTracks.size() + mediaPlayers.size();
     }
 
     public void registerMusicTrack(AudioTrack track) {
         if (track == null || DjAudioEngine.isOwnAudioTrack(track)) return;
-        pruneDeadTracks();
-        for (TrackedMusic tm : musicTracks) {
+        pruneDeadRefs();
+        for (TrackedAudio tm : musicTracks) {
             if (tm.ref.get() == track) {
                 if (currentMultiplier < 0.999f) {
-                    applyGainSafely(track, tm.baseVolume * currentMultiplier);
+                    applyTrackGainSafely(track, tm.baseVolume * currentMultiplier);
                 }
                 return;
             }
         }
-        TrackedMusic added = new TrackedMusic(track, 1.0f);
+        TrackedAudio added = new TrackedAudio(track, 1.0f);
         musicTracks.add(added);
         if (currentMultiplier < 0.999f) {
-            applyGainSafely(track, added.baseVolume * currentMultiplier);
+            applyTrackGainSafely(track, added.baseVolume * currentMultiplier);
+        }
+    }
+
+    public void registerMediaPlayer(MediaPlayer mp) {
+        if (mp == null) return;
+        pruneDeadRefs();
+        for (TrackedMediaPlayer tm : mediaPlayers) {
+            if (tm.ref.get() == mp) {
+                if (currentMultiplier < 0.999f) {
+                    applyPlayerGainSafely(mp, tm.baseLeft * currentMultiplier, tm.baseRight * currentMultiplier);
+                }
+                return;
+            }
+        }
+        TrackedMediaPlayer added = new TrackedMediaPlayer(mp, 1.0f, 1.0f);
+        mediaPlayers.add(added);
+        if (currentMultiplier < 0.999f) {
+            applyPlayerGainSafely(mp, currentMultiplier, currentMultiplier);
         }
     }
 
@@ -62,7 +95,7 @@ public final class DjAudioMixer {
         if (track == null || DjAudioEngine.isOwnAudioTrack(track)) return requestedVolume;
         float base = clamp(requestedVolume, 0.0f, 1.0f);
         boolean found = false;
-        for (TrackedMusic tm : musicTracks) {
+        for (TrackedAudio tm : musicTracks) {
             if (tm.ref.get() == track) {
                 tm.baseVolume = base;
                 found = true;
@@ -70,14 +103,37 @@ public final class DjAudioMixer {
             }
         }
         if (!found) {
-            pruneDeadTracks();
-            musicTracks.add(new TrackedMusic(track, base));
+            pruneDeadRefs();
+            musicTracks.add(new TrackedAudio(track, base));
         }
+        checkWatchdog();
+        return clamp(base * currentMultiplier, 0.0f, 1.0f);
+    }
+
+    public float onMediaPlayerSetVolume(MediaPlayer mp, float requestedVolume) {
+        if (mp == null) return requestedVolume;
+        float base = clamp(requestedVolume, 0.0f, 1.0f);
+        boolean found = false;
+        for (TrackedMediaPlayer tm : mediaPlayers) {
+            if (tm.ref.get() == mp) {
+                tm.baseLeft = base;
+                tm.baseRight = base;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            pruneDeadRefs();
+            mediaPlayers.add(new TrackedMediaPlayer(mp, base, base));
+        }
+        checkWatchdog();
+        return clamp(base * currentMultiplier, 0.0f, 1.0f);
+    }
+
+    private void checkWatchdog() {
         if (currentMultiplier < 0.999f && duckStartedMs > 0 && (System.currentTimeMillis() - duckStartedMs) > 40_000L) {
             restoreImmediately();
-            return base;
         }
-        return clamp(base * currentMultiplier, 0.0f, 1.0f);
     }
 
     public void duckForSpeech(float targetLevel, int fadeInMs, BooleanSupplier isCancelled) {
@@ -134,16 +190,22 @@ public final class DjAudioMixer {
     }
 
     private void applyMultiplierToAll(float mult) {
-        pruneDeadTracks();
-        for (TrackedMusic tm : musicTracks) {
+        pruneDeadRefs();
+        for (TrackedAudio tm : musicTracks) {
             AudioTrack track = tm.ref.get();
             if (track != null) {
-                applyGainSafely(track, tm.baseVolume * mult);
+                applyTrackGainSafely(track, tm.baseVolume * mult);
+            }
+        }
+        for (TrackedMediaPlayer tm : mediaPlayers) {
+            MediaPlayer mp = tm.ref.get();
+            if (mp != null) {
+                applyPlayerGainSafely(mp, tm.baseLeft * mult, tm.baseRight * mult);
             }
         }
     }
 
-    private static void applyGainSafely(AudioTrack track, float gain) {
+    private static void applyTrackGainSafely(AudioTrack track, float gain) {
         try {
             if (track.getState() == AudioTrack.STATE_INITIALIZED) {
                 track.setVolume(clamp(gain, 0.0f, 1.0f));
@@ -151,20 +213,30 @@ public final class DjAudioMixer {
         } catch (Throwable ignored) {}
     }
 
-    private void pruneDeadTracks() {
-        for (Iterator<TrackedMusic> it = musicTracks.iterator(); it.hasNext(); ) {
-            TrackedMusic tm = it.next();
+    private static void applyPlayerGainSafely(MediaPlayer mp, float left, float right) {
+        try {
+            mp.setVolume(clamp(left, 0.0f, 1.0f), clamp(right, 0.0f, 1.0f));
+        } catch (Throwable ignored) {}
+    }
+
+    private void pruneDeadRefs() {
+        for (Iterator<TrackedAudio> it = musicTracks.iterator(); it.hasNext(); ) {
+            TrackedAudio tm = it.next();
             AudioTrack t = tm.ref.get();
             if (t == null) {
                 musicTracks.remove(tm);
             } else {
                 try {
-                    if (t.getState() == AudioTrack.STATE_UNINITIALIZED) {
-                        musicTracks.remove(tm);
-                    }
+                    if (t.getState() == AudioTrack.STATE_UNINITIALIZED) musicTracks.remove(tm);
                 } catch (Throwable ignored) {
                     musicTracks.remove(tm);
                 }
+            }
+        }
+        for (Iterator<TrackedMediaPlayer> it = mediaPlayers.iterator(); it.hasNext(); ) {
+            TrackedMediaPlayer tm = it.next();
+            if (tm.ref.get() == null) {
+                mediaPlayers.remove(tm);
             }
         }
     }

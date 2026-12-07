@@ -7,6 +7,7 @@ import android.content.IntentFilter;
 import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.media.MediaMetadata;
+import android.media.MediaPlayer;
 import android.media.session.PlaybackState;
 import android.util.Log;
 
@@ -143,6 +144,20 @@ public final class DjCore {
     public static float onMusicTrackSetVolume(AudioTrack track, float volume) {
         try {
             return get().audioMixer.onMusicTrackSetVolume(track, volume);
+        } catch (Throwable ignored) {
+            return volume;
+        }
+    }
+
+    public static void onMediaPlayerStart(MediaPlayer mp) {
+        try {
+            get().audioMixer.registerMediaPlayer(mp);
+        } catch (Throwable ignored) {}
+    }
+
+    public static float onMediaPlayerSetVolume(MediaPlayer mp, float volume) {
+        try {
+            return get().audioMixer.onMediaPlayerSetVolume(mp, volume);
         } catch (Throwable ignored) {
             return volume;
         }
