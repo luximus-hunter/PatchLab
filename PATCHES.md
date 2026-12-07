@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.18.0** (`main`) · **96 patches** across **5 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.19.0** (`main`) · **106 patches** across **6 apps** · back to [README](README.md)
 
 ---
 
@@ -142,5 +142,24 @@
 | **SponsorBlock** | Automatically skips sponsored segments, self-promotions, and optional intro/outro sections using SponsorBlock, configurable in PatchLab settings. |
 | **Spoof video streams** | Spoofs player streaming requests via ANDROID_VR / IOS / VISIONOS clients and disables SABR/Onesie enforcement so non-root playback works reliably without Play Integrity tokens. |
 | **Stability and startup fixes** | Fixes ContentProvider null-map startup crashes, prevents Litho layout-loop crashes (2026 Recap and animated Shorts), skips the launch splash animation, bypasses forced app updates, and fixes empty Elements video quality sheets. |
+
+---
+
+## YouTube Music (com.google.android.apps.youtube.music)
+
+**Supported versions:** `9.47.53`
+
+| Patch | Details |
+|---|---|
+| **Allow screenshots and screen recording** | Routes SurfaceView.setSecure(true) through PatchLab Music settings so screenshots and screen recordings work on non-DRM surfaces. Hardware Widevine L1 restrictions remain enforced by Android. |
+| **Change package name** | Installs patched YouTube Music side-by-side under a distinct package name, updating manifest permissions, content provider authorities, hardcoded FileProvider authorities, and the Primes lifecycle allowlist so activities close without crashes.<br><sub>Options: Package name</sub> |
+| **Disable DRC audio compression** | Overrides isDrcEnabled in PlaybackAgnosticUserPreferences to disable Dynamic Range Compression (DRC) and preserve original audio dynamic range. Toggleable in PatchLab Music settings. |
+| **Disable analytics and telemetry** | Prevents YouTube Music from enabling Firebase Analytics collection and SIM country reporting, disables LogSamplerImpl coordinated sampling, strips Advertising ID permissions from AndroidManifest.xml, and removes tracking query parameters (si, pp, feature, utm_*) from shared links. |
+| **Disable audio ducking pause** | Prevents transient notification audio focus events from pausing YouTube Music playback by overriding the willPauseWhenDucked flag on both Media3 and AudioAttributesCompat AudioFocusRequest builders. |
+| **Hide ads and promotional UI** | Client-side hiding of ad player UI overlays (AdDisclosureBannerView, AdProgressTextView, AdCountdownTextView) and promotional MusicMealbar upsell banners without altering DRM, authentication, or subscription verification. |
+| **Optimize memory and image cache** | Scales YouTube Music's Glide memory cache and bitmap pool screen budgets (0.5x default) and halves the hardcoded 30 MB / 5 MB Glide bitmap pool ceiling to reduce RAM (PSS/RSS) footprint without affecting audio quality. |
+| **Optimize network and QUIC** | Removes ad and telemetry domains (googleadservices.com, doubleclick.net, csi.gstatic.com) from Cronet QUIC preconnect hints, disables background NetworkQualityEstimator RTT polling, and adds a PatchLab toggle to disable QUIC on congested or UDP-throttled networks. |
+| **Optimize startup, CPU, and battery** | Skips launching the high-priority Primes native-crash sidecar thread at startup and disables non-essential AppMeasurement, Phenotype background broadcast, and Primes Lifeboat background components in AndroidManifest.xml to reduce wakeups, scheduled jobs, and CPU overhead. |
+| **PatchLab Music settings** | Adds an in-app PatchLab Music settings menu inside YouTube Music Settings to control RAM/cache optimization, startup/battery tuning, privacy, network/QUIC, ad UI hiding, and audio patches. |
 
 ---

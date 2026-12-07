@@ -1,3 +1,10 @@
+## [0.19.0](https://github.com/stivencop-lab/PatchLab/compare/v0.18.0...v0.19.0) (2026-12-07)
+
+### ✨ New Features
+
+* **music:** add 9 modular performance, privacy, network, ads, audio & coexistence patches ([8a3f77c](https://github.com/stivencop-lab/PatchLab/commit/8a3f77c8da9146ccfc995eea7bd8d3db917ca1c4))
+* **music:** add YouTube Music 9.47.53 compatibility, settings patch & DEX extension ([86040cb](https://github.com/stivencop-lab/PatchLab/commit/86040cb30a0401929d6fc9285b4360b26c14d05c))
+
 ## [0.18.0](https://github.com/stivencop-lab/PatchLab/compare/v0.17.0...v0.18.0) (2026-12-07)
 
 ### ✨ New Features
