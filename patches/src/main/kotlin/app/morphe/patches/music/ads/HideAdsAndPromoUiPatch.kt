@@ -6,9 +6,12 @@ import app.morphe.patches.music.settings.PATCHLAB_MUSIC_PREFS_DESCRIPTOR
 import app.morphe.patches.music.settings.patchLabMusicSettingsPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.addInstructions
+import app.morphe.util.getReference
+import app.morphe.util.indexOfFirstInstructionOrThrow
 import app.morphe.util.indexOfFirstInstructionReversedOrThrow
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 internal object AdDisclosureBannerCtorFingerprint : Fingerprint(
     definingClass = "Lcom/google/android/libraries/youtube/ads/player/ui/AdDisclosureBannerView;",
@@ -51,15 +54,20 @@ val hideMusicAdsAndPromoUiPatch = patch(
     dependsOn(patchLabMusicSettingsPatch)
 
     execute {
+        // Hook immediately after super.<init>(Context, AttributeSet) so p0 (`this`) is guaranteed
+        // initialized and not yet clobbered by R8 register reuse (e.g. AdCountdownTextView).
         listOf(
             AdDisclosureBannerCtorFingerprint,
             AdProgressTextViewCtorFingerprint,
             AdCountdownTextViewCtorFingerprint,
         ).forEach { fp ->
             fp.methodOrNull?.apply {
-                val retIdx = indexOfFirstInstructionReversedOrThrow { opcode == Opcode.RETURN_VOID }
+                val superCtorIdx = indexOfFirstInstructionOrThrow {
+                    (opcode == Opcode.INVOKE_DIRECT || opcode == Opcode.INVOKE_DIRECT_RANGE) &&
+                        getReference<MethodReference>()?.name == "<init>"
+                }
                 addInstructions(
-                    retIdx,
+                    superCtorIdx + 1,
                     "invoke-static/range { p0 .. p0 }, $PATCHLAB_MUSIC_PREFS_DESCRIPTOR->hideAdView(Landroid/view/View;)V",
                 )
             }

@@ -1,16 +1,13 @@
 package app.morphe.patches.music.performance
 
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.resourceXml
 import app.morphe.patches.music.settings.PATCHLAB_MUSIC_PREFS_DESCRIPTOR
 import app.morphe.patches.music.settings.patchLabMusicSettingsPatch
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.addInstructionsWithLabels
 import app.morphe.util.requireLocalRegisters
-import org.w3c.dom.Element
-
-private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
 
 private val TELEMETRY_BACKGROUND_COMPONENTS = setOf(
     "com.google.android.gms.measurement.AppMeasurementReceiver",
@@ -54,15 +51,11 @@ val optimizeStartupAndBatteryPatch = patch(
             )
         }
 
-        document("AndroidManifest.xml").use { xml ->
-            val appEl = xml.getElementsByTagName("application").item(0) as? Element ?: return@use
+        resourceXml("AndroidManifest.xml").use { manifest ->
             for (tag in listOf("service", "receiver")) {
-                val nodes = appEl.getElementsByTagName(tag)
-                for (i in 0 until nodes.length) {
-                    val elem = nodes.item(i) as? Element ?: continue
-                    val name = elem.getAttribute("android:name")
-                    if (name in TELEMETRY_BACKGROUND_COMPONENTS) {
-                        elem.setAttributeNS(ANDROID_NS, "android:enabled", "false")
+                manifest.elements(tag).forEach { elem ->
+                    if (elem.attribute("android:name") in TELEMETRY_BACKGROUND_COMPONENTS) {
+                        elem.setAttribute("android:enabled", "false")
                     }
                 }
             }

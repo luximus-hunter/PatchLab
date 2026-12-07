@@ -47,7 +47,7 @@ val optimizeNetworkAndQuicPatch = patch(
     name = "Optimize network and QUIC",
     description = "Removes ad and telemetry domains (googleadservices.com, doubleclick.net, csi.gstatic.com) " +
         "from Cronet QUIC preconnect hints, disables background NetworkQualityEstimator RTT polling, " +
-        "and adds a PatchLab toggle to disable QUIC on congested or UDP-throttled networks.",
+        "and adds a PatchLab toggle to disable QUIC on congested or UDP-throttled networks without affecting HTTP/2.",
     default = true,
 ) {
     category("Network")
@@ -100,6 +100,17 @@ val optimizeNetworkAndQuicPatch = patch(
             val insn = method.instructions[idx] as? FiveRegisterInstruction
                 ?: throw PatchException("Unexpected Cronet builder call at $idx in ${method.definingClass}->${method.name}")
             val boolReg = insn.registerD
+            // Preserve `const/4 v5, 0x1` after enableQuic so subsequent enableHttp2(v5) keeps HTTP/2 enabled.
+            if (helperName == "effectiveEnableQuic") {
+                val afterCallIdx = if (idx + 1 < method.instructions.size &&
+                    method.instructions[idx + 1].opcode == Opcode.MOVE_RESULT_OBJECT
+                ) {
+                    idx + 2
+                } else {
+                    idx + 1
+                }
+                method.addInstructions(afterCallIdx, "const/4 v$boolReg, 0x1")
+            }
             method.addInstructions(
                 idx,
                 """

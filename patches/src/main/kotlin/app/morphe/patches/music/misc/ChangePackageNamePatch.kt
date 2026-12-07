@@ -9,6 +9,7 @@ import app.morphe.patcher.patch.classDefByStrings
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceXml
+import app.morphe.patcher.patch.resourceXmlOrNull
 import app.morphe.patcher.patch.stringOption
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.indexOfFirstStringInstructionOrThrow
@@ -21,6 +22,7 @@ import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringRefere
 
 private const val ORIGINAL_PACKAGE_NAME = AppCompatibilities.YOUTUBE_MUSIC_PACKAGE
 private const val DEFAULT_PACKAGE_NAME = "app.patchlab.android.apps.youtube.music"
+private const val YOUTUBE_FALLBACK_FILEPROVIDER = "com.google.android.youtube.fileprovider"
 private val PACKAGE_NAME_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$")
 private val HARDCODED_AUTHORITY_SUFFIXES = listOf(".fileprovider")
 
@@ -34,8 +36,8 @@ internal object MusicPrimesPackageAllowlistFingerprint : Fingerprint(
 val changeMusicPackageNamePatch = patch(
     name = "Change package name",
     description = "Installs patched YouTube Music side-by-side under a distinct package name, updating " +
-        "manifest permissions, content provider authorities, hardcoded FileProvider authorities, and " +
-        "the Primes lifecycle allowlist so activities close without crashes.",
+        "manifest permissions, content provider authorities, hardcoded FileProvider authorities/fallbacks, " +
+        "and the Primes lifecycle allowlist. Signing in requires the \"GmsCore support\" patch and MicroG-RE.",
     default = true,
 ) {
     category("Misc")
@@ -84,12 +86,24 @@ val changeMusicPackageNamePatch = patch(
             manifest.root.setAttribute("package", newPackageName)
         }
 
+        resourceXmlOrNull("res/xml/searchable.xml")?.use { searchable ->
+            searchable.elements("searchable").forEach { elem ->
+                val authority = elem.attribute("android:searchSuggestAuthority") ?: return@forEach
+                if (authority.startsWith("$ORIGINAL_PACKAGE_NAME.")) {
+                    elem.setAttribute("android:searchSuggestAuthority", rename(authority))
+                }
+            }
+        }
+
         MusicPrimesPackageAllowlistFingerprint.method.apply {
             val index = indexOfFirstStringInstructionOrThrow(ORIGINAL_PACKAGE_NAME)
             val register = getInstruction<OneRegisterInstruction>(index).registerA
             replaceInstruction(index, "const-string v$register, \"$newPackageName\"")
         }
 
+        // Update hardcoded `<pkg>.fileprovider` strings AND the fallback `com.google.android.youtube.fileprovider`
+        // inside package-switch FileProvider resolvers (e.g. Laeja;.u / Lnnl;.g) where getPackageName() hash-switch
+        // falls through when renamed.
         HARDCODED_AUTHORITY_SUFFIXES.forEach { suffix ->
             val original = ORIGINAL_PACKAGE_NAME + suffix
             val replacement = ImmutableStringReference(newPackageName + suffix)
@@ -101,7 +115,7 @@ val changeMusicPackageNamePatch = patch(
                             return@forEachIndexed
                         }
                         val string = ((instruction as ReferenceInstruction).reference as StringReference).string
-                        if (string != original) return@forEachIndexed
+                        if (string != original && string != YOUTUBE_FALLBACK_FILEPROVIDER) return@forEachIndexed
                         method.replaceInstruction(
                             index,
                             BuilderInstruction21c(
