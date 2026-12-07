@@ -1,5 +1,6 @@
 package app.morphe.util.smalicheck
 
+import app.morphe.patches.music.playback.patchLabMusicAvSwitchDex
 import app.morphe.patches.music.settings.patchLabMusicSettingsDex
 import app.morphe.patches.obsidian.core.obsidianExtensionDex
 import app.morphe.patches.youtube.ads.adsBlockHelperDex
@@ -30,6 +31,7 @@ internal fun main(@Suppress("UNUSED_PARAMETER") args: Array<String>) {
         "spoof video streams" to ::spoofVideoStreamsDex,
         "Obsidian Advanced" to ::obsidianExtensionDex,
         "YouTube Music" to ::patchLabMusicSettingsDex,
+        "YouTube Music AV switch" to ::patchLabMusicAvSwitchDex,
     )
     extensions.forEach { (name, assemble) ->
         val size = assemble().use { it.readBytes().size }
