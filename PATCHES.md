@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.20.0** (`main`) · **109 patches** across **6 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.21.0** (`main`) · **111 patches** across **6 apps** · back to [README](README.md)
 
 ---
 
@@ -157,12 +157,14 @@
 | **Disable DRC audio compression** | Overrides isDrcEnabled in PlaybackAgnosticUserPreferences to disable Dynamic Range Compression (DRC) and preserve original audio dynamic range. Toggleable in PatchLab Music settings. |
 | **Disable analytics and telemetry** | Prevents YouTube Music from enabling Firebase Analytics collection and SIM country reporting, disables LogSamplerImpl coordinated sampling, strips Advertising ID permissions from AndroidManifest.xml, and removes tracking query parameters (si, pp, feature, utm_*) from shared links. |
 | **Disable audio ducking pause** | Prevents transient notification audio focus events from pausing YouTube Music playback by overriding the willPauseWhenDucked flag on both Media3 and AudioAttributesCompat AudioFocusRequest builders. |
+| **Enable audio/video switch and exclusive audio** | Enables switching between Song (audio) and Music Video without Premium paywalls (including on free accounts where YouTube omits linked video counterparts), unlocks exclusive audio-only playback, and prevents audio-only restriction aborts. |
 | **GmsCore support** | Lets YouTube Music use MicroG-RE (GmsCore, package `app.revanced.android.gms`) instead of Google Play services so non-root installs work and can sign in with a Google account. Required for standard/Shizuku installs; MicroG-RE must be installed (https://github.com/MorpheApp/MicroG-RE/releases/latest). |
-| **Hide ads and promotional UI** | Client-side hiding of ad player UI overlays (AdDisclosureBannerView, AdProgressTextView, AdCountdownTextView) and promotional MusicMealbar upsell banners without altering DRM, authentication, or subscription verification. |
+| **Hide ads and promotional UI** | Blocks in-stream audio and video ads, ad triggers and break slots, ad overlays, fullscreen promotional interstitials, MusicMealbar upsells, and sponsored Litho components with runtime toggles in PatchLab Music Settings. |
 | **Optimize memory and image cache** | Scales YouTube Music's Glide memory cache and bitmap pool screen budgets (0.5x default) and halves the hardcoded 30 MB / 5 MB Glide bitmap pool ceiling to reduce RAM (PSS/RSS) footprint without affecting audio quality. |
 | **Optimize network and QUIC** | Removes ad and telemetry domains (googleadservices.com, doubleclick.net, csi.gstatic.com) from Cronet QUIC preconnect hints, disables background NetworkQualityEstimator RTT polling, and adds a PatchLab toggle to disable QUIC on congested or UDP-throttled networks without affecting HTTP/2. |
 | **Optimize startup, CPU, and battery** | Skips launching the high-priority Primes native-crash sidecar thread at startup and disables non-essential AppMeasurement, Phenotype background broadcast, and Primes Lifeboat background components in AndroidManifest.xml to reduce wakeups, scheduled jobs, and CPU overhead. |
 | **PatchLab Music settings** | Adds an in-app PatchLab Music settings menu inside YouTube Music Settings to control RAM/cache optimization, startup/battery tuning, privacy, network/QUIC, ad UI hiding, audio, and AI DJ bridge. |
+| **Remove background playback restrictions** | Enables background audio playback when switching apps or turning off the screen, including for restricted and kids tracks, toggleable from PatchLab Music Settings. |
 | **Stability and startup fixes** | Fixes ContentProvider null-map ConcurrentMap.putAll crashes on startup (critical with MicroG-RE) and prevents Litho layout state-update loop crashes. |
 
 ---

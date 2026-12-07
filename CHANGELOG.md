@@ -1,3 +1,11 @@
+## [0.21.0](https://github.com/stivencop-lab/PatchLab/compare/v0.20.0...v0.21.0) (2026-12-07)
+
+### ✨ New Features
+
+* **music:** add full multi-layer ad blocking, background playback, and Song/Video switcher ([fa24440](https://github.com/stivencop-lab/PatchLab/commit/fa24440f2a142987d1b3246a5b4c0ec8c086c416))
+* **music:** add PatchLabMusicAvSwitch compiled DEX extension helper ([ce5bbcb](https://github.com/stivencop-lab/PatchLab/commit/ce5bbcb291411dc9ac9cc9edde8dd4511dfa366c))
+* **music:** update settings extension (15 toggles) and v0.21 reports ([4946d5c](https://github.com/stivencop-lab/PatchLab/commit/4946d5c598bc323c6829d92fdd85cc8b1dc41fd9))
+
 ## [0.20.0](https://github.com/stivencop-lab/PatchLab/compare/v0.19.0...v0.20.0) (2026-12-07)
 
 ### ✨ New Features

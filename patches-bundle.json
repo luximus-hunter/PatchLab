@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-07T18:36:58",
-  "description": "## [0.20.0](https://github.com/stivencop-lab/PatchLab/compare/v0.19.0...v0.20.0) (2026-12-07)\n\n### ✨ New Features\n\n* **music:** add GmsCore/MicroG-RE support, stability fixes & AI DJ MediaSession bridge ([f9bc997](https://github.com/stivencop-lab/PatchLab/commit/f9bc997b2f9b216d9da148b130bb25faa431d0fa))\n* **music:** upgrade PatchLabMusic DEX extension with AI DJ bridge & full try/catch guards ([f120669](https://github.com/stivencop-lab/PatchLab/commit/f12066938a0730cfb1ecce25e4f5ec6ce15f3671))\n\n### 🐛 Bug Fixes\n\n* **music:** fix AdCountdown/Cronet register clobbers, FileProvider fallback, onCreate init & binary resourceXml manifest edits ([53afca4](https://github.com/stivencop-lab/PatchLab/commit/53afca4d2a1b77b5b31c52ef08ff9ca1a3483f1d))",
-  "download_url": "https://github.com/stivencop-lab/PatchLab/releases/download/v0.20.0/patches-0.20.0.mpp",
+  "created_at": "2026-12-07T19:56:04",
+  "description": "## [0.21.0](https://github.com/stivencop-lab/PatchLab/compare/v0.20.0...v0.21.0) (2026-12-07)\n\n### ✨ New Features\n\n* **music:** add full multi-layer ad blocking, background playback, and Song/Video switcher ([fa24440](https://github.com/stivencop-lab/PatchLab/commit/fa24440f2a142987d1b3246a5b4c0ec8c086c416))\n* **music:** add PatchLabMusicAvSwitch compiled DEX extension helper ([ce5bbcb](https://github.com/stivencop-lab/PatchLab/commit/ce5bbcb291411dc9ac9cc9edde8dd4511dfa366c))\n* **music:** update settings extension (15 toggles) and v0.21 reports ([4946d5c](https://github.com/stivencop-lab/PatchLab/commit/4946d5c598bc323c6829d92fdd85cc8b1dc41fd9))",
+  "download_url": "https://github.com/stivencop-lab/PatchLab/releases/download/v0.21.0/patches-0.21.0.mpp",
   "signature_download_url": "",
-  "version": "0.20.0"
+  "version": "0.21.0"
 }
