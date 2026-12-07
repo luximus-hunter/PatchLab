@@ -1,6 +1,6 @@
 # PatchLab YouTube Music — Informe de Entrega (`v0.20` GmsCore + Estabilidad + Puente AI DJ)
 
-- **Rama / Estado:** `fix/youtube-music-gmscore-stability` — **Candidata verificada con MicroG-RE 7.5.0 en Limrun Android 15 (SDK 35)**
+- **Rama / Estado:** `main` (`v0.20.0`) — **Candidata verificada con MicroG-RE 7.5.0 en Limrun Android 15 (SDK 35)**
 - **Correcciones críticas frente a `v0.19.0` (que se cerraba en dispositivos reales sin root):**
   1. **Implementado `GmsCore support` (MicroG-RE):** Redirección completa de `com.google.android.gms` / `gsf` / `c2dm` hacia `app.revanced.android.gms`, spoof de paquete y certificado SHA-1 (`afb0fed5eeaebdd86f56a97742f4b6b33ef59875`), bypass de `GooglePlayUtility`/`ServiceCheck`/`AccountHasCapabilities`, verificación activa de MicroG-RE al abrir `MusicActivity.onCreate` y headers GNP.
   2. **Implementado `Stability and startup fixes`:** Protección contra `NullPointerException` en `ConcurrentMap.putAll` al cargar flags de `ContentProvider` (`Llsn;->e`, crítico con MicroG-RE) y protección contra bucles de layout Litho (`ComponentTree`).
@@ -16,7 +16,7 @@
 |---|---|---:|---|
 | **APKM Original (intacto)** | `YT music 9.47.53.apkm` | `42,111,191 B` | `364a683bf2bb245be646df7794c9375aea0eba3dbaa84952deb378f655e3da6d` |
 | **Bundle Morphe `.mpp` (`v0.20`)** | `07_Builds/patches-0.20.0-ytm.mpp` | `1,390,576 B` | `a882d295c4787c9e5ea2b89f81b6eaf4edb34227fc46f8d94d6d062f612572f5` |
-| **APK Parcheado con MicroG-RE (`v0.20`)** | `07_Builds/ytm_9.47.53_patchlab_v20_gmscore.apk` | Ver Drive | `852496f0b705422722330c92796dfaefa64ef2d79686b1a05ea8722ddb3d963d` |
+| **APK Parcheado con MicroG-RE (`v0.20`)** | `07_Builds/ytm_9.47.53_patchlab_v20_gmscore.apk` | `68,987,094 B` | `852496f0b705422722330c92796dfaefa64ef2d79686b1a05ea8722ddb3d963d` |
 
 ## Verificación Real en Vivo (Limrun Android 15 + MicroG-RE 7.5.0)
 - **Instancia:** `android_assa_01m98vzkyqenh937dj1sth7ag9` (eliminada al concluir; `0` activas).
