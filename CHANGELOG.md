@@ -1,3 +1,14 @@
+## [0.20.0](https://github.com/stivencop-lab/PatchLab/compare/v0.19.0...v0.20.0) (2026-12-07)
+
+### ✨ New Features
+
+* **music:** add GmsCore/MicroG-RE support, stability fixes & AI DJ MediaSession bridge ([f9bc997](https://github.com/stivencop-lab/PatchLab/commit/f9bc997b2f9b216d9da148b130bb25faa431d0fa))
+* **music:** upgrade PatchLabMusic DEX extension with AI DJ bridge & full try/catch guards ([f120669](https://github.com/stivencop-lab/PatchLab/commit/f12066938a0730cfb1ecce25e4f5ec6ce15f3671))
+
+### 🐛 Bug Fixes
+
+* **music:** fix AdCountdown/Cronet register clobbers, FileProvider fallback, onCreate init & binary resourceXml manifest edits ([53afca4](https://github.com/stivencop-lab/PatchLab/commit/53afca4d2a1b77b5b31c52ef08ff9ca1a3483f1d))
+
 ## [0.19.0](https://github.com/stivencop-lab/PatchLab/compare/v0.18.0...v0.19.0) (2026-12-07)
 
 ### ✨ New Features
