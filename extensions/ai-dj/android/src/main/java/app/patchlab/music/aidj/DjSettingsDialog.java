@@ -2,9 +2,12 @@ package app.patchlab.music.aidj;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.res.Configuration;
+import android.graphics.Color;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.AdapterView;
@@ -22,10 +25,12 @@ import android.widget.Toast;
 
 /**
  * Native Android settings UI for PatchLab AI DJ — Signature Experience.
+ * Theme-aware dark/light styling matching YouTube Music.
  * Covers General, Audio/Ducking, Gemini BYOK (Keystore), Style Instructions V4.1 editor,
  * Cache management, and live local Diagnostics.
  */
 public final class DjSettingsDialog {
+    private static final String TAG = "PatchLabAiDjUI";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private DjSettingsDialog() {}
@@ -34,8 +39,13 @@ public final class DjSettingsDialog {
         if (ctx == null) return;
         try {
             DjCore.init(ctx);
+            boolean dark = isDarkTheme(ctx);
+            int primaryColor = dark ? Color.WHITE : 0xFF181818;
+            int subColor = dark ? 0xFFB8B8C2 : 0xFF555555;
+            int bgColor = dark ? 0xFF18181D : 0xFFFFFFFF;
 
             ScrollView scroll = new ScrollView(ctx);
+            scroll.setBackgroundColor(bgColor);
             LinearLayout root = new LinearLayout(ctx);
             root.setOrientation(LinearLayout.VERTICAL);
             int p = dp(ctx, 16);
@@ -46,6 +56,7 @@ public final class DjSettingsDialog {
 
             Switch enableSwitch = new Switch(ctx);
             enableSwitch.setText("Activar AI DJ (Signature Experience)");
+            enableSwitch.setTextColor(primaryColor);
             enableSwitch.setChecked(DjSettings.isEnabled());
             enableSwitch.setOnCheckedChangeListener((btn, checked) -> {
                 if (checked && !DjSecurity.hasApiKey()) {
@@ -58,11 +69,12 @@ public final class DjSettingsDialog {
 
             CheckBox btnToggle = new CheckBox(ctx);
             btnToggle.setText("Mostrar botón discreto AI DJ en el reproductor");
+            btnToggle.setTextColor(primaryColor);
             btnToggle.setChecked(DjSettings.isShowPlayerButton());
             btnToggle.setOnCheckedChangeListener((b, c) -> DjSettings.setShowPlayerButton(c));
             root.addView(btnToggle);
 
-            addLabel(ctx, root, "Frecuencia de intervenciones:");
+            addLabel(ctx, root, "Frecuencia de intervenciones:", primaryColor);
             DjSettings.Frequency[] freqs = DjSettings.Frequency.values();
             String[] freqLabels = new String[freqs.length];
             int freqSel = 0;
@@ -76,7 +88,7 @@ public final class DjSettingsDialog {
             freqSpinner.setOnItemSelectedListener(new SimpleSelectListener(pos -> DjSettings.setFrequency(freqs[pos])));
             root.addView(freqSpinner);
 
-            addLabel(ctx, root, "Duración de comentarios:");
+            addLabel(ctx, root, "Duración de comentarios:", primaryColor);
             DjSettings.CommentLength[] lens = DjSettings.CommentLength.values();
             String[] lenLabels = new String[lens.length];
             int lenSel = 0;
@@ -90,7 +102,7 @@ public final class DjSettingsDialog {
             lenSpinner.setOnItemSelectedListener(new SimpleSelectListener(pos -> DjSettings.setCommentLength(lens[pos])));
             root.addView(lenSpinner);
 
-            addLabel(ctx, root, "Idioma de locución:");
+            addLabel(ctx, root, "Idioma de locución:", primaryColor);
             DjSettings.Language[] langs = DjSettings.Language.values();
             String[] langLabels = new String[langs.length];
             int langSel = 0;
@@ -104,7 +116,7 @@ public final class DjSettingsDialog {
             langSpinner.setOnItemSelectedListener(new SimpleSelectListener(pos -> DjSettings.setLanguage(langs[pos])));
             root.addView(langSpinner);
 
-            addLabel(ctx, root, "Generador de guión:");
+            addLabel(ctx, root, "Generador de guión:", primaryColor);
             DjSettings.ScriptMode[] modes = DjSettings.ScriptMode.values();
             String[] modeLabels = new String[modes.length];
             int modeSel = 0;
@@ -118,16 +130,16 @@ public final class DjSettingsDialog {
             modeSpinner.setOnItemSelectedListener(new SimpleSelectListener(pos -> DjSettings.setScriptMode(modes[pos])));
             root.addView(modeSpinner);
 
-            TextView styleStatus = addSubText(ctx, root, "Personalidad: " + DjPersonalityEngine.getProfileSummary());
+            TextView styleStatus = addSubText(ctx, root, "Personalidad: " + DjPersonalityEngine.getProfileSummary(), subColor);
             Button editV41Btn = new Button(ctx);
             editV41Btn.setText("Configurar Style Instructions V4.1 Signature DJ");
-            editV41Btn.setOnClickListener(v -> showStyleV41Editor(ctx, () ->
+            editV41Btn.setOnClickListener(v -> showStyleV41Editor(ctx, dark, primaryColor, () ->
                     styleStatus.setText("Personalidad: " + DjPersonalityEngine.getProfileSummary())));
             root.addView(editV41Btn);
 
             addSectionHeader(ctx, root, "AUDIO Y MEZCLA (DUCKING)");
 
-            TextView voiceVolLabel = addLabel(ctx, root, "Volumen de voz Charon: " + DjSettings.getDjVoicePercent() + "%");
+            TextView voiceVolLabel = addLabel(ctx, root, "Volumen de voz Charon: " + DjSettings.getDjVoicePercent() + "%", primaryColor);
             SeekBar voiceSeek = new SeekBar(ctx);
             voiceSeek.setMax(80);
             voiceSeek.setProgress(DjSettings.getDjVoicePercent() - 20);
@@ -138,7 +150,7 @@ public final class DjSettingsDialog {
             }));
             root.addView(voiceSeek);
 
-            TextView duckLabel = addLabel(ctx, root, "Volumen de música durante intervención: " + DjSettings.getMusicDuckPercent() + "%");
+            TextView duckLabel = addLabel(ctx, root, "Volumen de música durante intervención: " + DjSettings.getMusicDuckPercent() + "%", primaryColor);
             SeekBar duckSeek = new SeekBar(ctx);
             duckSeek.setMax(60);
             duckSeek.setProgress(DjSettings.getMusicDuckPercent() - 10);
@@ -149,7 +161,7 @@ public final class DjSettingsDialog {
             }));
             root.addView(duckSeek);
 
-            TextView fadeInLabel = addLabel(ctx, root, "Velocidad de reducción (fade-in): " + DjSettings.getDuckFadeInMs() + " ms");
+            TextView fadeInLabel = addLabel(ctx, root, "Velocidad de reducción (fade-in): " + DjSettings.getDuckFadeInMs() + " ms", primaryColor);
             SeekBar fadeInSeek = new SeekBar(ctx);
             fadeInSeek.setMax(18);
             fadeInSeek.setProgress(Math.max(0, Math.min(18, (DjSettings.getDuckFadeInMs() - 200) / 100)));
@@ -160,7 +172,7 @@ public final class DjSettingsDialog {
             }));
             root.addView(fadeInSeek);
 
-            TextView fadeOutLabel = addLabel(ctx, root, "Velocidad de restauración (fade-out): " + DjSettings.getDuckFadeOutMs() + " ms");
+            TextView fadeOutLabel = addLabel(ctx, root, "Velocidad de restauración (fade-out): " + DjSettings.getDuckFadeOutMs() + " ms", primaryColor);
             SeekBar fadeOutSeek = new SeekBar(ctx);
             fadeOutSeek.setMax(23);
             fadeOutSeek.setProgress(Math.max(0, Math.min(23, (DjSettings.getDuckFadeOutMs() - 200) / 100)));
@@ -184,17 +196,20 @@ public final class DjSettingsDialog {
 
             addSectionHeader(ctx, root, "GEMINI TTS — BYOK (CLAVE PROPIA)");
             addSubText(ctx, root, "Modelo: " + DjSettings.getTtsModel() + " · Voz: " + DjPersonalityEngine.getActiveVoice()
-                    + "\nCifrado local con Android Keystore (AES-256-GCM). Solo se envían metadatos de canción/guión a Gemini; nunca tu cuenta Google ni audio musical. Costo aprox. Google AI Studio: ~$0.81/hora de locución hablada.");
+                    + "\nCifrado local con Android Keystore (AES-256-GCM). Solo se envían metadatos de canción/guión a Gemini; nunca tu cuenta Google ni audio musical. Costo aprox. Google AI Studio: ~$0.81/hora de locución hablada.", subColor);
 
-            TextView keyStateTv = addLabel(ctx, root, "API Key actual: " + DjSecurity.getMaskedApiKey());
+            TextView keyStateTv = addLabel(ctx, root, "API Key actual: " + DjSecurity.getMaskedApiKey(), primaryColor);
             EditText keyInput = new EditText(ctx);
             keyInput.setHint("Pega tu API Key de Gemini (AIza...)");
+            keyInput.setTextColor(primaryColor);
+            keyInput.setHintTextColor(subColor);
             keyInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
             keyInput.setSingleLine(true);
             root.addView(keyInput);
 
             CheckBox showKeyCb = new CheckBox(ctx);
             showKeyCb.setText("Mostrar API Key");
+            showKeyCb.setTextColor(primaryColor);
             showKeyCb.setOnCheckedChangeListener((b, show) -> {
                 keyInput.setInputType(show
                         ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
@@ -229,7 +244,7 @@ public final class DjSettingsDialog {
             keyRow.addView(delKeyBtn);
             root.addView(keyRow);
 
-            TextView connStatusTv = addSubText(ctx, root, "Estado conexión: sin probar");
+            TextView connStatusTv = addSubText(ctx, root, "Estado conexión: sin probar", subColor);
             LinearLayout testRow = new LinearLayout(ctx);
             testRow.setOrientation(LinearLayout.HORIZONTAL);
             Button validateBtn = new Button(ctx);
@@ -252,7 +267,7 @@ public final class DjSettingsDialog {
 
             addSectionHeader(ctx, root, "ALMACENAMIENTO Y CACHÉ");
             DjCacheManager cache = DjCore.get().getCacheManager();
-            TextView cacheTv = addSubText(ctx, root, formatCacheInfo(cache));
+            TextView cacheTv = addSubText(ctx, root, formatCacheInfo(cache), subColor);
             Button clearCacheBtn = new Button(ctx);
             clearCacheBtn.setText("Limpiar caché de locuciones");
             clearCacheBtn.setOnClickListener(v -> {
@@ -264,24 +279,30 @@ public final class DjSettingsDialog {
 
             addSectionHeader(ctx, root, "DIAGNÓSTICO LOCAL");
             TextView diagTv = addSubText(ctx, root,
-                    DjDiagnostics.buildSummary(DjCore.get().getStateMachine(), DjCore.get().getAudioMixer(), cache));
+                    DjDiagnostics.buildSummary(DjCore.get().getStateMachine(), DjCore.get().getAudioMixer(), cache), subColor);
             diagTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
 
-            new AlertDialog.Builder(ctx)
+            int themeRes = dark ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
+            new AlertDialog.Builder(ctx, themeRes)
                     .setTitle("AI DJ — Signature Experience")
                     .setView(scroll)
                     .setPositiveButton("Cerrar", (d, w) -> DjUiController.refreshIndicator())
                     .show();
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            Log.e(TAG, "Failed to show AI DJ settings dialog: " + t.getClass().getSimpleName());
+        }
     }
 
-    private static void showStyleV41Editor(Context ctx, Runnable onSaved) {
+    private static void showStyleV41Editor(Context ctx, boolean dark, int textColor, Runnable onSaved) {
         EditText ed = new EditText(ctx);
         ed.setMinLines(6);
         ed.setMaxLines(14);
+        ed.setTextColor(textColor);
+        ed.setHintTextColor(0xFF999999);
         ed.setHint("Pega aquí tus instrucciones originales de Style Instructions V4.1 Signature DJ.\nSe envían separadas del guión vía speech_metadata.style (nunca se leen en voz alta).");
         ed.setText(DjSettings.getStyleInstructionsV41());
-        new AlertDialog.Builder(ctx)
+        int themeRes = dark ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
+        new AlertDialog.Builder(ctx, themeRes)
                 .setTitle("Style Instructions V4.1 Signature DJ")
                 .setView(ed)
                 .setPositiveButton("Guardar V4.1", (d, w) -> {
@@ -308,23 +329,29 @@ public final class DjSettingsDialog {
         parent.addView(tv);
     }
 
-    private static TextView addLabel(Context ctx, LinearLayout parent, String text) {
+    private static TextView addLabel(Context ctx, LinearLayout parent, String text, int color) {
         TextView tv = new TextView(ctx);
         tv.setText(text);
+        tv.setTextColor(color);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         tv.setPadding(0, dp(ctx, 6), 0, dp(ctx, 2));
         parent.addView(tv);
         return tv;
     }
 
-    private static TextView addSubText(Context ctx, LinearLayout parent, String text) {
+    private static TextView addSubText(Context ctx, LinearLayout parent, String text, int color) {
         TextView tv = new TextView(ctx);
         tv.setText(text);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        tv.setTextColor(0xFFAAAAAA);
+        tv.setTextColor(color);
         tv.setPadding(0, dp(ctx, 3), 0, dp(ctx, 6));
         parent.addView(tv);
         return tv;
+    }
+
+    private static boolean isDarkTheme(Context ctx) {
+        int mode = ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        return mode != Configuration.UI_MODE_NIGHT_NO;
     }
 
     private static int dp(Context ctx, int v) {
