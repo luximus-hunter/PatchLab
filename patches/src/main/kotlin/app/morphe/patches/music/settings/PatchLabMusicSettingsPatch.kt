@@ -2,11 +2,11 @@ package app.morphe.patches.music.settings
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.StringComparisonType
-import app.morphe.patcher.string
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.string
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.addInstructions
 import app.morphe.util.addInstructionsWithLabels
@@ -28,18 +28,18 @@ private const val SETTINGS_HEADERS_XML = "res/xml/settings_headers.xml"
 private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
 private const val APP_NS = "http://schemas.android.com/apk/res-auto"
 
-internal object MusicActivityAttachBaseContextFingerprint : Fingerprint(
+internal object MusicActivityOnCreateInitFingerprint : Fingerprint(
     definingClass = MUSIC_ACTIVITY_DESCRIPTOR,
-    name = "attachBaseContext",
+    name = "onCreate",
     returnType = "V",
-    parameters = listOf("Landroid/content/Context;"),
+    parameters = listOf("Landroid/os/Bundle;"),
 )
 
-internal object MusicSettingsAttachBaseContextFingerprint : Fingerprint(
+internal object MusicSettingsOnCreateInitFingerprint : Fingerprint(
     definingClass = SETTINGS_ACTIVITY_DESCRIPTOR,
-    name = "attachBaseContext",
+    name = "onCreate",
     returnType = "V",
-    parameters = listOf("Landroid/content/Context;"),
+    parameters = listOf("Landroid/os/Bundle;"),
 )
 
 internal object PreferenceDependencyKeyFieldFingerprint : Fingerprint(
@@ -60,7 +60,7 @@ internal object PreferenceTreeClickFingerprint : Fingerprint(
 val patchLabMusicSettingsPatch = patch(
     name = "PatchLab Music settings",
     description = "Adds an in-app PatchLab Music settings menu inside YouTube Music Settings to control " +
-        "RAM/cache optimization, startup/battery tuning, privacy, network/QUIC, ad UI hiding, and audio patches.",
+        "RAM/cache optimization, startup/battery tuning, privacy, network/QUIC, ad UI hiding, audio, and AI DJ bridge.",
     default = true,
 ) {
     category("Misc")
@@ -68,18 +68,19 @@ val patchLabMusicSettingsPatch = patch(
     extendWith(::patchLabMusicSettingsDex)
 
     execute {
-        // 1. Initialize PatchLabMusicPrefs early in MusicActivity and SettingsCompatActivity.
+        // 1. Initialize PatchLabMusicPrefs safely in onCreate after super.onCreate(Bundle).
         listOf(
-            MusicActivityAttachBaseContextFingerprint,
-            MusicSettingsAttachBaseContextFingerprint,
+            MusicActivityOnCreateInitFingerprint,
+            MusicSettingsOnCreateInitFingerprint,
         ).forEach { fp ->
             fp.method.apply {
                 val superIdx = indexOfFirstInstructionOrThrow {
-                    opcode == Opcode.INVOKE_SUPER && getReference<MethodReference>()?.name == "attachBaseContext"
+                    (opcode == Opcode.INVOKE_SUPER || opcode == Opcode.INVOKE_SUPER_RANGE) &&
+                        getReference<MethodReference>()?.name == "onCreate"
                 }
                 addInstructions(
                     superIdx + 1,
-                    "invoke-static/range { p1 .. p1 }, $PATCHLAB_MUSIC_PREFS_DESCRIPTOR->init(Landroid/content/Context;)V",
+                    "invoke-static/range { p0 .. p0 }, $PATCHLAB_MUSIC_PREFS_DESCRIPTOR->init(Landroid/content/Context;)V",
                 )
             }
         }
@@ -130,7 +131,7 @@ val patchLabMusicSettingsPatch = patch(
             val pref = xml.createElement("Preference")
             pref.setAttributeNS(ANDROID_NS, "android:persistent", "false")
             pref.setAttributeNS(ANDROID_NS, "android:title", "PatchLab Music")
-            pref.setAttributeNS(ANDROID_NS, "android:summary", "RAM, batería, red, privacidad, audio y UI")
+            pref.setAttributeNS(ANDROID_NS, "android:summary", "RAM, batería, red, privacidad, audio y AI DJ")
             pref.setAttributeNS(ANDROID_NS, "android:key", "patchlab_music_settings")
             pref.setAttributeNS(APP_NS, "app:allowDividerAbove", "false")
             pref.setAttributeNS(APP_NS, "app:allowDividerBelow", "true")

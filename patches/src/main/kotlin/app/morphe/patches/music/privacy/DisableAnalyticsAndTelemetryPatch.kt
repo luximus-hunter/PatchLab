@@ -4,8 +4,8 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.resourceXml
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.music.settings.PATCHLAB_MUSIC_PREFS_DESCRIPTOR
 import app.morphe.patches.music.settings.patchLabMusicSettingsPatch
@@ -20,7 +20,6 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
-import org.w3c.dom.Element
 
 private const val FIREBASE_ANALYTICS_DESCRIPTOR = "Lcom/google/firebase/analytics/FirebaseAnalytics;"
 private val AD_TELEMETRY_PERMISSIONS = setOf(
@@ -176,40 +175,35 @@ val disableMusicAnalyticsAndTelemetryPatch = patch(
         MusicShareSubjectIntentFingerprint.method.sanitizeExtraTextPutExtra()
         MusicShareUriHelperFingerprint.methodOrNull?.sanitizeExtraTextPutExtra()
 
-        // 4. Strip Advertising ID / AdServices permissions from AndroidManifest.xml.
-        document("AndroidManifest.xml").use { xml ->
-            val manifest = xml.documentElement
-            val permissions = manifest.getElementsByTagName("uses-permission")
-            val toRemove = mutableListOf<Element>()
-            for (i in 0 until permissions.length) {
-                val elem = permissions.item(i) as? Element ?: continue
-                if (elem.getAttribute("android:name") in AD_TELEMETRY_PERMISSIONS) {
-                    toRemove += elem
+        // 4. Strip Advertising ID permissions & deactivate Firebase Analytics collection via binary resourceXml.
+        resourceXml("AndroidManifest.xml").use { manifest ->
+            manifest.elements("uses-permission").toList().forEach { elem ->
+                if (elem.attribute("android:name") in AD_TELEMETRY_PERMISSIONS) {
+                    elem.remove()
                 }
             }
-            toRemove.forEach { manifest.removeChild(it) }
 
-            val appEl = manifest.getElementsByTagName("application").item(0) as? Element
-            if (appEl != null) {
-                val androidNs = "http://schemas.android.com/apk/res/android"
+            val application = manifest.elements("application").firstOrNull()
+            if (application != null) {
                 val metaFlags = mapOf(
                     "firebase_analytics_collection_deactivated" to "true",
                     "google_analytics_adid_collection_enabled" to "false",
                     "google_analytics_ssaid_collection_enabled" to "false",
                     "google_analytics_default_allow_ad_personalization_signals" to "false",
                 )
-                val existing = mutableMapOf<String, Element>()
-                val metas = appEl.getElementsByTagName("meta-data")
-                for (i in 0 until metas.length) {
-                    val m = metas.item(i) as? Element ?: continue
-                    existing[m.getAttribute("android:name")] = m
-                }
+                val existing = application.children("meta-data")
+                    .mapNotNull { m -> m.attribute("android:name")?.let { it to m } }
+                    .toMap()
                 for ((k, v) in metaFlags) {
-                    val node = existing[k] ?: xml.createElement("meta-data").also {
-                        it.setAttributeNS(androidNs, "android:name", k)
-                        appEl.appendChild(it)
+                    val node = existing[k]
+                    if (node != null) {
+                        node.setAttribute("android:value", v)
+                    } else {
+                        application.appendChild("meta-data") {
+                            setAttribute("android:name", k)
+                            setAttribute("android:value", v)
+                        }
                     }
-                    node.setAttributeNS(androidNs, "android:value", v)
                 }
             }
         }
