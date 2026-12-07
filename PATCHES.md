@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.21.0** (`main`) · **111 patches** across **6 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.22.0** (`main`) · **112 patches** across **6 apps** · back to [README](README.md)
 
 ---
 
@@ -151,6 +151,7 @@
 
 | Patch | Details |
 |---|---|
+| **AI DJ - Signature Experience** | Integrates PatchLab AI DJ (Gemini 3.8 Flash TTS, Charon voice, Style Instructions V4.1 slot, BYOK encrypted in Android Keystore, asynchronous prefetch, LRU cache, smooth cosine music ducking without pausing playback, native player quick button, and full Settings panel). Independent and optional; disabled at runtime until configured by the user. |
 | **AI DJ MediaSession bridge** | Adds a passive, toggleable MediaSession metadata, playback-state, and AudioFocus ducking bridge in PatchLab Music settings to prepare YouTube Music for Stage 2 AI DJ integration. Disabled by default in settings; makes zero network calls. |
 | **Allow screenshots and screen recording** | Routes SurfaceView.setSecure(true) through PatchLab Music settings so screenshots and screen recordings work on non-DRM surfaces. Hardware Widevine L1 restrictions remain enforced by Android. |
 | **Change package name** | Installs patched YouTube Music side-by-side under a distinct package name, updating manifest permissions, content provider authorities, hardcoded FileProvider authorities/fallbacks, and the Primes lifecycle allowlist. Signing in requires the "GmsCore support" patch and MicroG-RE.<br><sub>Options: Package name</sub> |

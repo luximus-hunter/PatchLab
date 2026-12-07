@@ -1,3 +1,16 @@
+## [0.22.0](https://github.com/stivencop-lab/PatchLab/compare/v0.21.0...v0.22.0) (2026-12-07)
+
+### ✨ New Features
+
+* **ai-dj:** add audio engine, smooth cosine ducking mixer, prefetch, diagnostics, core, and native UI ([bb4e7a8](https://github.com/stivencop-lab/PatchLab/commit/bb4e7a8ad79e72e7b4b56aa126f39ffacf51a6f7))
+* **ai-dj:** add core state machine, Keystore BYOK security, context, script, cache, and Gemini 3.8 TTS client ([9b7e8b6](https://github.com/stivencop-lab/PatchLab/commit/9b7e8b6c0c8eeefd7eab05f2b2d302345e21701a))
+* **ai-dj:** hook MediaPlayer (local) + AudioTrack (streaming) for universal ducking and polish dark dialog UI ([aa52baf](https://github.com/stivencop-lab/PatchLab/commit/aa52bafb16a607e7e9dea43fb09573bc308d62af))
+* **ai-dj:** wire AI DJ - Signature Experience Morphe patch, CI builds, and V4.1 style slot ([51a9089](https://github.com/stivencop-lab/PatchLab/commit/51a9089ae6d6aed201f0f9b6ddaf505f77b51f63))
+
+### 🐛 Bug Fixes
+
+* **ai-dj:** apply crisp YouTube Music dark/light theme contrast in AI DJ Settings dialog ([6eb0e5c](https://github.com/stivencop-lab/PatchLab/commit/6eb0e5c092f6a3d63c792fa5da4d06715cf4d790))
+
 ## [0.21.0](https://github.com/stivencop-lab/PatchLab/compare/v0.20.0...v0.21.0) (2026-12-07)
 
 ### ✨ New Features
