@@ -5,6 +5,7 @@ import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
@@ -22,6 +23,8 @@ import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import org.w3c.dom.Element
 
+private const val APPLICATION_DESCRIPTOR =
+    "Lcom/google/android/apps/youtube/music/application/YouTubeMusicTikTokRoot_Application;"
 private const val MUSIC_ACTIVITY_DESCRIPTOR =
     "Lcom/google/android/apps/youtube/music/activities/MusicActivity;"
 private const val SETTINGS_ACTIVITY_DESCRIPTOR =
@@ -148,7 +151,41 @@ val aiDjSignaturePatch = patch(
     extendWith(::aiDjExtensionDex)
 
     execute {
-        // 1. Lazy initialization in MusicActivity and SettingsCompatActivity onCreate.
+        // 1a. Early process-level initialization in Application.onCreate() so background &
+        // lockscreen MediaSession events work even before MusicActivity is opened.
+        var appType: String? = APPLICATION_DESCRIPTOR
+        var hookedApplicationOnCreate = false
+        var depth = 0
+        while (appType != null && appType != "Landroid/app/Application;" && depth < 12) {
+            val def = classDefByOrNull(appType) ?: break
+            val hasOnCreate = def.methods.any {
+                it.name == "onCreate" && it.parameters.isEmpty() && it.returnType == "V"
+            }
+            if (hasOnCreate) {
+                val mutableApp = mutableClassDefBy(appType)
+                val onCreate = mutableApp.methods.first {
+                    it.name == "onCreate" && it.parameters.isEmpty() && it.returnType == "V"
+                }
+                val superIdx = onCreate.instructions.indexOfFirst { insn ->
+                    (insn.opcode == Opcode.INVOKE_SUPER || insn.opcode == Opcode.INVOKE_SUPER_RANGE) &&
+                        insn.getReference<MethodReference>()?.name == "onCreate"
+                }
+                val insertAt = if (superIdx >= 0) superIdx + 1 else 0
+                onCreate.addInstructions(
+                    insertAt,
+                    "invoke-static/range { p0 .. p0 }, $DJ_CORE_DESCRIPTOR->init(Landroid/content/Context;)V",
+                )
+                hookedApplicationOnCreate = true
+                break
+            }
+            appType = def.superclass
+            depth++
+        }
+        if (!hookedApplicationOnCreate) {
+            throw PatchException("Could not locate Application.onCreate() in YouTubeMusicTikTokRoot_Application hierarchy")
+        }
+
+        // 1b. Activity initialization & floating DJ capsule attachment.
         listOf(
             AiDjMusicActivityOnCreateFingerprint,
             AiDjSettingsActivityOnCreateFingerprint,
@@ -165,15 +202,19 @@ val aiDjSignaturePatch = patch(
             }
         }
 
-        // 2. MediaSession metadata, playback state, and upcoming queue hooks.
+        // 2. MediaSession capture + metadata, playback state, and upcoming queue hooks.
         AiDjMediaSessionMetadataFingerprint.let { match ->
             val idx = match.instructionMatches.first().index
             val call = match.method.instructions[idx] as? FiveRegisterInstruction
                 ?: throw PatchException("Unexpected MediaSession.setMetadata call format")
-            val reg = call.registerD
+            val sessionReg = call.registerC
+            val metaReg = call.registerD
             match.method.addInstructions(
                 idx + 1,
-                "invoke-static/range { v$reg .. v$reg }, $DJ_CORE_DESCRIPTOR->onMetadataChanged(Landroid/media/MediaMetadata;)V",
+                """
+                    invoke-static/range { v$sessionReg .. v$sessionReg }, $DJ_CORE_DESCRIPTOR->onMediaSessionBound(Landroid/media/session/MediaSession;)V
+                    invoke-static/range { v$metaReg .. v$metaReg }, $DJ_CORE_DESCRIPTOR->onMetadataChanged(Landroid/media/MediaMetadata;)V
+                """.trimIndent(),
             )
         }
 
@@ -181,10 +222,14 @@ val aiDjSignaturePatch = patch(
             val idx = match.instructionMatches.first().index
             val call = match.method.instructions[idx] as? FiveRegisterInstruction
                 ?: throw PatchException("Unexpected MediaSession.setPlaybackState call format")
-            val reg = call.registerD
+            val sessionReg = call.registerC
+            val stateReg = call.registerD
             match.method.addInstructions(
                 idx + 1,
-                "invoke-static/range { v$reg .. v$reg }, $DJ_CORE_DESCRIPTOR->onPlaybackStateChanged(Landroid/media/session/PlaybackState;)V",
+                """
+                    invoke-static/range { v$sessionReg .. v$sessionReg }, $DJ_CORE_DESCRIPTOR->onMediaSessionBound(Landroid/media/session/MediaSession;)V
+                    invoke-static/range { v$stateReg .. v$stateReg }, $DJ_CORE_DESCRIPTOR->onPlaybackStateChanged(Landroid/media/session/PlaybackState;)V
+                """.trimIndent(),
             )
         }
 
@@ -201,10 +246,14 @@ val aiDjSignaturePatch = patch(
             callIndices.sortedDescending().forEach { idx ->
                 val call = instructions[idx] as? FiveRegisterInstruction
                     ?: throw PatchException("Unexpected MediaSession.setQueue call format")
+                val sessionReg = call.registerC
                 val listReg = call.registerD
                 addInstructions(
                     idx + 1,
-                    "invoke-static/range { v$listReg .. v$listReg }, $DJ_CORE_DESCRIPTOR->onQueueChanged(Ljava/util/List;)V",
+                    """
+                        invoke-static/range { v$sessionReg .. v$sessionReg }, $DJ_CORE_DESCRIPTOR->onMediaSessionBound(Landroid/media/session/MediaSession;)V
+                        invoke-static/range { v$listReg .. v$listReg }, $DJ_CORE_DESCRIPTOR->onQueueChanged(Ljava/util/List;)V
+                    """.trimIndent(),
                 )
             }
         }
