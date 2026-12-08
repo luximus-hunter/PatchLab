@@ -64,14 +64,14 @@ public final class DjSettings {
     }
 
     public enum MusicMode {
-        SMART_MIX("Smart Mix (50% conocido · 30% nuevo · 20% olvidado)"),
-        DISCOVERY("Discovery (Descubrimientos compatibles)"),
-        MY_FAVORITES("My Favorites (Favoritos sin repetir seguido)"),
-        THROWBACK("Throwback (Joyas que hace tiempo no escuchas)"),
-        MOOD_SESSION("Mood Session (Por ambiente)"),
-        SURPRISE_ME("Surprise Me (Exploración controlada)"),
-        FLOW_MIX("Flow Mix (Progresión gradual de energía)"),
-        CUSTOM_AI_SESSION("Custom AI Session (Prompt en lenguaje natural)");
+        SMART_MIX("Mezcla para ti"),
+        DISCOVERY("Descubrir música"),
+        MY_FAVORITES("Mis favoritas"),
+        THROWBACK("Volver a escuchar"),
+        MOOD_SESSION("Por ambiente"),
+        SURPRISE_ME("Sorpréndeme"),
+        FLOW_MIX("Canciones similares"),
+        CUSTOM_AI_SESSION("Mezcla personalizada");
 
         public final String labelEs;
         MusicMode(String labelEs) { this.labelEs = labelEs; }
@@ -124,8 +124,9 @@ public final class DjSettings {
     }
 
     public enum VoiceProvider {
-        GOOGLE_GEMINI("Google Gemini TTS (Predeterminado)"),
-        OPENAI_COMPATIBLE_TTS("OpenAI-Compatible TTS (/v1/audio/speech)");
+        GOOGLE_GEMINI("Gemini con respaldo Deepgram"),
+        ANDROID_LOCAL("Voz de Android · sin conexión"),
+        OPENAI_COMPATIBLE_TTS("Endpoint de voz · OpenAI Audio Speech");
 
         public final String labelEs;
         VoiceProvider(String labelEs) { this.labelEs = labelEs; }
@@ -255,8 +256,13 @@ public final class DjSettings {
     // AI Brain Multi-provider
     public static LlmProviderConfig getBrainPrimaryConfig() {
         String raw = getStr("brain_primary_cfg", "");
-        if (raw.isEmpty()) return LlmProviderConfig.fromPreset(LlmProviderConfig.Preset.GEMINI);
-        return LlmProviderConfig.fromJson(raw);
+        LlmProviderConfig saved = LlmProviderConfig.fromJson(raw);
+        if (saved.isCustomBrainProtocol()) return saved;
+        LlmProviderConfig custom = LlmProviderConfig.fromPreset(LlmProviderConfig.Preset.CUSTOM);
+        custom.baseUrl = "";
+        custom.endpointPath = "";
+        custom.modelId = "";
+        return custom;
     }
 
     public static void setBrainPrimaryConfig(LlmProviderConfig cfg) {
@@ -286,14 +292,32 @@ public final class DjSettings {
     public static boolean isShareBrainKeyForVoice() { return getBool("share_brain_key_voice", true); }
     public static void setShareBrainKeyForVoice(boolean v) { putBool("share_brain_key_voice", v); }
 
-    public static String getVoiceEndpoint() { return getStr("voice_endpoint", GeminiTtsClient.INTERACTIONS_URL); }
+    public static String getVoiceEndpoint() {
+        String url = getStr("voice_endpoint", "");
+        return DjSecurity.sameEndpointOrigin(url, GeminiTtsClient.INTERACTIONS_URL) ? "" : url;
+    }
     public static void setVoiceEndpoint(String u) { putStr("voice_endpoint", u == null ? "" : u.trim()); }
+
+    public static boolean isLocalVoiceFallbackEnabled() { return getBool("local_voice_fallback", true); }
+    public static void setLocalVoiceFallbackEnabled(boolean enabled) { putBool("local_voice_fallback", enabled); }
 
     public static String getTtsModel() { return getStr("tts_model", DEFAULT_TTS_MODEL); }
     public static void setTtsModel(String m) { putStr("tts_model", (m == null || m.trim().isEmpty()) ? DEFAULT_TTS_MODEL : m.trim()); }
 
     public static String getVoiceName() { return getStr("voice_name", DEFAULT_VOICE); }
     public static void setVoiceName(String v) { putStr("voice_name", (v == null || v.trim().isEmpty()) ? DEFAULT_VOICE : v.trim()); }
+
+    public static String getGeminiTtsModel() {
+        return getStr("gemini_tts_model", getVoiceEndpoint().isEmpty() ? getTtsModel() : DEFAULT_TTS_MODEL);
+    }
+
+    public static void setGeminiTtsModel(String model) { putStr("gemini_tts_model", model); }
+
+    public static String getGeminiVoiceName() {
+        return getStr("gemini_voice_name", getVoiceEndpoint().isEmpty() ? getVoiceName() : DEFAULT_VOICE);
+    }
+
+    public static void setGeminiVoiceName(String voice) { putStr("gemini_voice_name", voice); }
 
     public static String getStyleProfile() { return getStr("style_profile", DEFAULT_STYLE_PROFILE); }
 
@@ -308,9 +332,11 @@ public final class DjSettings {
 
     public static void restoreDefaultVoiceConfig() {
         setVoiceProvider(VoiceProvider.GOOGLE_GEMINI);
-        setVoiceEndpoint(GeminiTtsClient.INTERACTIONS_URL);
+        setVoiceEndpoint("");
         setTtsModel(DEFAULT_TTS_MODEL);
         setVoiceName(DEFAULT_VOICE);
+        setGeminiTtsModel(DEFAULT_TTS_MODEL);
+        setGeminiVoiceName(DEFAULT_VOICE);
         setStyleInstructionsV41(DEFAULT_STYLE_INSTRUCTIONS_V4_1);
         setMusicDuckPercent(25);
         setDuckFadeInMs(700);
@@ -374,13 +400,20 @@ public final class DjSettings {
             root.put("session_mood", getSessionMood().name());
             root.put("discovery_pct", getDiscoveryPercent());
             root.put("diversity_pct", getDiversityPercent());
-            root.put("brain_primary", getBrainPrimaryConfig().toJson());
+            JSONObject brain = getBrainPrimaryConfig().toJson();
+            brain.remove("extraHeadersJson");
+            root.put("brain_primary", brain);
             root.put("brain_fallback_enabled", isBrainFallbackEnabled());
-            root.put("brain_fallback", getBrainFallbackConfig().toJson());
+            JSONObject fallback = getBrainFallbackConfig().toJson();
+            fallback.remove("extraHeadersJson");
+            root.put("brain_fallback", fallback);
             root.put("voice_provider", getVoiceProvider().name());
+            root.put("local_voice_fallback", isLocalVoiceFallbackEnabled());
             root.put("voice_endpoint", getVoiceEndpoint());
             root.put("tts_model", getTtsModel());
             root.put("voice_name", getVoiceName());
+            root.put("gemini_tts_model", getGeminiTtsModel());
+            root.put("gemini_voice_name", getGeminiVoiceName());
             root.put("style_instructions_v4_1", getStyleInstructionsV41());
             root.put("music_duck_pct", getMusicDuckPercent());
             root.put("duck_fade_in_ms", getDuckFadeInMs());
@@ -400,6 +433,18 @@ public final class DjSettings {
         try {
             JSONObject r = new JSONObject(json);
             if (!"patchlab_ai_dj_config_v2".equals(r.optString("schema"))) return false;
+            JSONObject bp = r.optJSONObject("brain_primary");
+            LlmProviderConfig importedBrain = bp != null ? LlmProviderConfig.fromJson(bp.toString()) : null;
+            LlmProviderConfig existingBrain = getBrainPrimaryConfig();
+            String importedVoiceEndpoint = r.optString("voice_endpoint", "");
+            if (importedBrain != null && DjSecurity.hasSecret(DjSecurity.SLOT_BRAIN_PRIMARY_KEY)
+                    && ((importedBrain.protocol == LlmProviderConfig.Protocol.ANTHROPIC_MESSAGES)
+                            != (existingBrain.protocol == LlmProviderConfig.Protocol.ANTHROPIC_MESSAGES)
+                    || !DjSecurity.sameEndpointOrigin(importedBrain.resolvedEndpointUrl(), existingBrain.resolvedEndpointUrl()))) {
+                return false;
+            }
+            if (!importedVoiceEndpoint.isEmpty() && DjSecurity.hasSecret(DjSecurity.SLOT_CUSTOM_VOICE_KEY)
+                    && !DjSecurity.sameEndpointOrigin(importedVoiceEndpoint, getVoiceEndpoint())) return false;
             setListenerName(r.optString("listener_name", ""));
             setFrequency(Frequency.fromName(r.optString("frequency")));
             setCustomIntervalMinutes(r.optInt("custom_interval_min", 12));
@@ -412,15 +457,19 @@ public final class DjSettings {
             setSessionMood(Mood.fromName(r.optString("session_mood")));
             setDiscoveryPercent(r.optInt("discovery_pct", 30));
             setDiversityPercent(r.optInt("diversity_pct", 60));
-            JSONObject bp = r.optJSONObject("brain_primary");
-            if (bp != null) setBrainPrimaryConfig(LlmProviderConfig.fromJson(bp.toString()));
+            if (importedBrain != null) setBrainPrimaryConfig(importedBrain);
             setBrainFallbackEnabled(r.optBoolean("brain_fallback_enabled", false));
             JSONObject bf = r.optJSONObject("brain_fallback");
             if (bf != null) setBrainFallbackConfig(LlmProviderConfig.fromJson(bf.toString()));
             setVoiceProvider(VoiceProvider.fromName(r.optString("voice_provider")));
-            if (!r.optString("voice_endpoint", "").isEmpty()) setVoiceEndpoint(r.optString("voice_endpoint"));
+            if (r.has("voice_endpoint")) setVoiceEndpoint(importedVoiceEndpoint);
+            setLocalVoiceFallbackEnabled(r.optBoolean("local_voice_fallback", true));
             setTtsModel(r.optString("tts_model", DEFAULT_TTS_MODEL));
             setVoiceName(r.optString("voice_name", DEFAULT_VOICE));
+            setGeminiTtsModel(r.optString("gemini_tts_model",
+                    getVoiceEndpoint().isEmpty() ? getTtsModel() : DEFAULT_TTS_MODEL));
+            setGeminiVoiceName(r.optString("gemini_voice_name",
+                    getVoiceEndpoint().isEmpty() ? getVoiceName() : DEFAULT_VOICE));
             if (!r.optString("style_instructions_v4_1", "").isEmpty()) setStyleInstructionsV41(r.optString("style_instructions_v4_1"));
             setMusicDuckPercent(r.optInt("music_duck_pct", 25));
             setDuckFadeInMs(r.optInt("duck_fade_in_ms", 700));

@@ -9,6 +9,7 @@ import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.resourceXml
 import app.morphe.patcher.string
 import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.addInstructions
@@ -140,7 +141,7 @@ internal object AiDjPreferenceTreeClickFingerprint : Fingerprint(
 @Suppress("unused")
 val aiDjSignaturePatch = patch(
     name = "AI DJ - Signature Experience",
-    description = "Integrates PatchLab AI DJ (Gemini 3.8 Flash TTS, Charon voice, Style Instructions V4.1 slot, " +
+    description = "Integrates PatchLab AI DJ (Gemini TTS with Deepgram fallback, on-device voice, configurable AI and TTS providers, " +
         "BYOK encrypted in Android Keystore, asynchronous prefetch, LRU cache, smooth cosine music ducking " +
         "without pausing playback, native player quick button, and full Settings panel). " +
         "Independent and optional; disabled at runtime until configured by the user.",
@@ -396,6 +397,20 @@ val aiDjSignaturePatch = patch(
             """.trimIndent(),
         )
 
+        resourceXml("AndroidManifest.xml").use { manifest ->
+            val queries = manifest.elements("queries").firstOrNull()
+                ?: manifest.root.appendChild("queries")
+            val serviceAction = "android.intent.action.TTS_SERVICE"
+            val alreadyDeclared = queries.children("intent").any { intent ->
+                intent.children("action").any { it.attribute("android:name") == serviceAction }
+            }
+            if (!alreadyDeclared) {
+                queries.appendChild("intent") {
+                    appendChild("action") { setAttribute("android:name", serviceAction) }
+                }
+            }
+        }
+
         document(SETTINGS_HEADERS_XML).use { xml ->
             val root = xml.documentElement
             val children = (0 until root.childNodes.length).map { root.childNodes.item(it) }.filterIsInstance<Element>()
@@ -411,7 +426,7 @@ val aiDjSignaturePatch = patch(
                 val pref = xml.createElement("Preference")
                 pref.setAttributeNS(ANDROID_NS, "android:persistent", "false")
                 pref.setAttributeNS(ANDROID_NS, "android:title", "PatchLab AI DJ")
-                pref.setAttributeNS(ANDROID_NS, "android:summary", "AI DJ · Cerebro multiproveedor · Voz Charon V4.1")
+                pref.setAttributeNS(ANDROID_NS, "android:summary", "AI DJ · Mezclas, cerebro y voz")
                 pref.setAttributeNS(ANDROID_NS, "android:key", "patchlab_ai_dj_settings")
                 pref.setAttributeNS(APP_NS, "app:allowDividerAbove", "false")
                 pref.setAttributeNS(APP_NS, "app:allowDividerBelow", "true")

@@ -43,7 +43,7 @@ public final class LlmProviderConfig {
         OLLAMA("Ollama (Local sin API Key)", Protocol.OPENAI_COMPATIBLE, "http://127.0.0.1:11434", "/v1/chat/completions", "llama3.2", false, false, true),
         LM_STUDIO("LM Studio (Local sin API Key)", Protocol.OPENAI_COMPATIBLE, "http://127.0.0.1:1234", "/v1/chat/completions", "local-model", false, false, true),
         VLLM("vLLM / llama.cpp (Local/LAN)", Protocol.OPENAI_COMPATIBLE, "http://127.0.0.1:8000", "/v1/chat/completions", "default", false, false, true),
-        CUSTOM("Custom Endpoint (VPS / Colab)", Protocol.OPENAI_COMPATIBLE, "https://your-endpoint.example.com", "/v1/chat/completions", "custom-model", true, false, false);
+        CUSTOM("Endpoint personalizado", Protocol.OPENAI_COMPATIBLE, "https://your-endpoint.example.com", "/v1/chat/completions", "custom-model", true, false, false);
 
         public final String label;
         public final Protocol protocol;
@@ -98,6 +98,11 @@ public final class LlmProviderConfig {
         c.supportsStructuredJson = p.supportsStructuredJson;
         c.allowLocalHttp = p.allowLocalHttp;
         return c;
+    }
+
+    boolean isCustomBrainProtocol() {
+        return protocol == Protocol.OPENAI_COMPATIBLE || protocol == Protocol.OPENAI_CHAT
+                || protocol == Protocol.ANTHROPIC_MESSAGES;
     }
 
     public String resolvedEndpointUrl() {

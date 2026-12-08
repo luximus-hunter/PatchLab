@@ -62,7 +62,8 @@ public final class MusicRecommendationEngine {
 
         // 2. Fetch real related radio candidates from current videoId
         if (MusicCandidateRetrieval.isValidVideoId(currentVideoId)
-                && mode != DjSettings.MusicMode.CUSTOM_AI_SESSION) {
+                && mode != DjSettings.MusicMode.CUSTOM_AI_SESSION
+                && mode != DjSettings.MusicMode.MOOD_SESSION) {
             raw.addAll(retrieval.fetchRelatedRadio(currentVideoId, 10, profile));
         }
 
@@ -157,10 +158,30 @@ public final class MusicRecommendationEngine {
             DjSettings.MusicMode mode,
             int count
     ) {
+        return orderMix(verifiedPool, mode, count, Collections.emptyList());
+    }
+
+    List<MusicCandidateRetrieval.CandidateTrack> orderMix(
+            List<MusicCandidateRetrieval.CandidateTrack> verifiedPool,
+            DjSettings.MusicMode mode, int count, List<String> preferredIds
+    ) {
         List<MusicCandidateRetrieval.CandidateTrack> scored = new ArrayList<>(verifiedPool);
         int discPct = DjSettings.getDiscoveryPercent();
         Collections.sort(scored, (a, b) -> Double.compare(scoreCandidate(b, mode, discPct), scoreCandidate(a, mode, discPct)));
-        return scored.subList(0, Math.min(count, scored.size()));
+        List<MusicCandidateRetrieval.CandidateTrack> ordered = validateSelectedCandidates(preferredIds, verifiedPool);
+        ordered.addAll(scored);
+        Set<String> ids = new HashSet<>();
+        Set<String> recordings = new HashSet<>();
+        List<MusicCandidateRetrieval.CandidateTrack> selected = new ArrayList<>();
+        for (MusicCandidateRetrieval.CandidateTrack track : ordered) {
+            if (selected.size() >= count) break;
+            String recording = (track.title.trim() + "|" + track.artist.trim()).toLowerCase(Locale.ROOT);
+            if (!ids.contains(track.videoId) && recordings.add(recording)) {
+                ids.add(track.videoId);
+                selected.add(track);
+            }
+        }
+        return selected;
     }
 
     private double scoreCandidate(MusicCandidateRetrieval.CandidateTrack c, DjSettings.MusicMode mode, int discoveryPct) {
@@ -173,6 +194,11 @@ public final class MusicRecommendationEngine {
                 return aff * 1.5 + ("history_favorite".equals(c.source) ? 2.5 : 0.0);
             case THROWBACK:
                 return ("history_throwback".equals(c.source) ? 4.0 : 0.0) + aff;
+            case MOOD_SESSION:
+            case CUSTOM_AI_SESSION:
+                return "ytm_search".equals(c.source) ? 3.0 : 0.0;
+            case FLOW_MIX:
+                return ("ytm_radio".equals(c.source) ? 2.0 : 0.0) + aff * 0.3;
             case SMART_MIX:
             default:
                 double discBonus = c.isDiscovery ? (discoveryPct / 35.0) : 0.8;
@@ -196,7 +222,8 @@ public final class MusicRecommendationEngine {
         if (mode == DjSettings.MusicMode.MOOD_SESSION) {
             String moodTerm = mood == DjSettings.Mood.CUSTOM && !DjSettings.getCustomMoodLabel().isEmpty()
                     ? DjSettings.getCustomMoodLabel() : moodQueryTerm(mood);
-            q.add(moodTerm + (anchor.isEmpty() ? " music mix" : " " + anchor));
+            q.add(moodTerm);
+            if (!anchor.isEmpty()) q.add(moodTerm + " " + anchor);
             return q;
         }
         if (feedbackHint != null && !feedbackHint.isEmpty()) {

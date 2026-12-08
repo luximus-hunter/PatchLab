@@ -33,7 +33,7 @@ import java.util.List;
  * Unified, clean, intuitive PatchLab Hub for YouTube Music + AI DJ Intelligence 2.0.
  * Merges PatchLab Music & AI DJ into ONE simple 4-tab dark-theme menu with progressive
  * disclosure so everyday users see only clear controls while power users can expand
- * advanced Brain, Voice V4.1, and JSON backup options on demand.
+ * endpoint, voice, and JSON backup options.
  */
 public final class DjSettingsDialog {
 
@@ -158,8 +158,8 @@ public final class DjSettingsDialog {
     // ==================== TAB 1: AI DJ (SIMPLE & DIRECTO) ====================
     private static void renderAiDjTab(Context ctx, LinearLayout root, DjCore core, Handler main, float dp) {
         LlmProviderConfig brain = DjSettings.getBrainPrimaryConfig();
-        boolean hasBrainKey = !brain.requiresApiKey || (DjSecurity.resolveBrainApiKey(brain, false) != null);
-        boolean hasVoiceKey = DjSecurity.resolveVoiceApiKey() != null;
+        boolean hasBrain = !brain.modelId.isEmpty()
+                && (!brain.requiresApiKey || DjSecurity.resolveBrainApiKey(brain, false) != null);
         DjContextEngine.ContextSnapshot snap = core.getContextEngine().snapshot();
         String playing = (snap != null && snap.current != null && snap.current.isValid())
                 ? (snap.current.title + " · " + snap.current.artist)
@@ -167,8 +167,8 @@ public final class DjSettingsDialog {
 
         final TextView statusCard = makeCardText(ctx,
                 (DjSettings.isEnabled() ? "● AI DJ ACTIVO" : "○ AI DJ DESACTIVADO")
-                        + "\nCerebro: " + (hasBrainKey ? "✓ " : "⚠ Falta clave · ") + brain.name
-                        + "\nVoz: " + (hasVoiceKey ? "✓ " : "⚠ Falta clave · ") + DjSettings.getVoiceName() + " (V4.1)"
+                        + "\nCerebro: " + (hasBrain ? brain.name : "Selección local de canciones")
+                        + "\nVoz: " + DjSettings.getVoiceProvider().labelEs
                         + "\nSonando: " + playing,
                 dp);
         root.addView(statusCard);
@@ -177,8 +177,8 @@ public final class DjSettingsDialog {
         enableSw.setOnCheckedChangeListener((b, checked) -> {
             core.setEnabled(checked);
             statusCard.setText((checked ? "● AI DJ ACTIVO" : "○ AI DJ DESACTIVADO")
-                    + "\nCerebro: " + (hasBrainKey ? "✓ " : "⚠ Falta clave · ") + brain.name
-                    + "\nVoz: " + (hasVoiceKey ? "✓ " : "⚠ Falta clave · ") + DjSettings.getVoiceName() + " (V4.1)"
+                    + "\nCerebro: " + (hasBrain ? brain.name : "Selección local de canciones")
+                    + "\nVoz: " + DjSettings.getVoiceProvider().labelEs
                     + "\nSonando: " + playing);
             toast(ctx, checked ? "AI DJ activado" : "AI DJ desactivado");
         });
@@ -189,7 +189,7 @@ public final class DjSettingsDialog {
         actionRow.setOrientation(LinearLayout.HORIZONTAL);
         Button speakNowBtn = makeBtn(ctx, "Hablar ahora", ACCENT, dp);
         speakNowBtn.setOnClickListener(v -> {
-            statusCard.setText("Generando intervención con AI DJ y voz " + DjSettings.getVoiceName() + "…");
+            statusCard.setText("Generando una intervención del DJ…");
             core.triggerDjNowAsync((ok, msg) -> main.post(() -> {
                 statusCard.setText(msg);
                 toast(ctx, msg);
@@ -277,51 +277,38 @@ public final class DjSettingsDialog {
     // ==================== TAB 2: CEREBRO Y VOZ (LIMPIO Y CLARO) ====================
     private static void renderBrainVoiceTab(Context ctx, LinearLayout root, DjCore core, Handler main, float dp) {
         // --- CARD 1: CEREBRO (MOTOR A) ---
-        root.addView(makeSectionTitle(ctx, "Cerebro (IA que piensa y escribe)", dp));
+        root.addView(makeSectionTitle(ctx, "Cerebro del DJ", dp));
         final LlmProviderConfig cfg = DjSettings.getBrainPrimaryConfig();
 
-        root.addView(makeLabel(ctx, "Proveedor", dp));
-        LlmProviderConfig.Preset[] presets = LlmProviderConfig.Preset.values();
-        String[] presetLabels = new String[presets.length + 1];
-        presetLabels[0] = "Actual: " + cfg.name;
-        for (int i = 0; i < presets.length; i++) presetLabels[i + 1] = presets[i].label;
-        Spinner presetSp = makeSpinner(ctx, presetLabels, 0, dp);
-        root.addView(presetSp);
+        root.addView(makeLabel(ctx, "Protocolo del endpoint personalizado", dp));
+        LlmProviderConfig.Protocol[] protos = {
+                LlmProviderConfig.Protocol.OPENAI_COMPATIBLE, LlmProviderConfig.Protocol.ANTHROPIC_MESSAGES
+        };
+        Spinner protoSp = makeSpinner(ctx, new String[]{"OpenAI Chat Completions", "Claude Messages"},
+                cfg.protocol == protos[1] ? 1 : 0, dp);
+        root.addView(protoSp);
 
         root.addView(makeLabel(ctx, "Modelo", dp));
-        final EditText modelEt = makeInput(ctx, "Ej: google/gemma-4-26b-a4b-it:free o gemini-2.5-flash", dp);
+        final EditText modelEt = makeInput(ctx, "ID exacto del modelo en tu servidor", dp);
         modelEt.setText(cfg.modelId);
         root.addView(modelEt);
 
-        root.addView(makeLabel(ctx, "API Key del Cerebro (" + DjSecurity.getMaskedSecret(DjSecurity.SLOT_BRAIN_PRIMARY_KEY) + ")", dp));
-        final EditText brainKeyEt = makePasswordInput(ctx, "Pega tu API Key (OpenRouter, Gemini, OpenAI, Claude…)", dp);
+        root.addView(makeLabel(ctx, "URL completa de la API", dp));
+        final EditText endpointEt = makeInput(ctx, "https://tu-servidor/v1/chat/completions", dp);
+        endpointEt.setText(cfg.baseUrl.isEmpty() && cfg.endpointPath.isEmpty() ? "" : cfg.resolvedEndpointUrl());
+        protoSp.setOnItemSelectedListener(onSelect(pos -> endpointEt.setHint(pos == 0
+                ? "https://tu-servidor/v1/chat/completions" : "https://tu-servidor/v1/messages")));
+        root.addView(endpointEt);
+
+        root.addView(makeLabel(ctx, "Clave API del cerebro", dp));
+        final EditText brainKeyEt = makePasswordInput(ctx, DjSecurity.hasSecret(DjSecurity.SLOT_BRAIN_PRIMARY_KEY)
+                ? "Clave guardada · escribe para cambiarla" : "Pega la clave de tu proveedor", dp);
         root.addView(brainKeyEt);
 
         // Hidden advanced Brain fields (clean progressive disclosure!)
         final LinearLayout advBrainBox = new LinearLayout(ctx);
         advBrainBox.setOrientation(LinearLayout.VERTICAL);
         advBrainBox.setVisibility(View.GONE);
-
-        LlmProviderConfig.Protocol[] protos = LlmProviderConfig.Protocol.values();
-        String[] protoLabels = new String[protos.length];
-        int pSel = 0;
-        for (int i = 0; i < protos.length; i++) {
-            protoLabels[i] = protos[i].label;
-            if (protos[i] == cfg.protocol) pSel = i;
-        }
-        advBrainBox.addView(makeLabel(ctx, "Protocolo API", dp));
-        final Spinner protoSp = makeSpinner(ctx, protoLabels, pSel, dp);
-        advBrainBox.addView(protoSp);
-
-        advBrainBox.addView(makeLabel(ctx, "Base URL", dp));
-        final EditText baseUrlEt = makeInput(ctx, "https://openrouter.ai/api", dp);
-        baseUrlEt.setText(cfg.baseUrl);
-        advBrainBox.addView(baseUrlEt);
-
-        advBrainBox.addView(makeLabel(ctx, "Endpoint path (opcional)", dp));
-        final EditText pathEt = makeInput(ctx, "/v1/chat/completions", dp);
-        pathEt.setText(cfg.endpointPath);
-        advBrainBox.addView(pathEt);
 
         final Switch jsonSw = makeSwitch(ctx, "Enviar response_format JSON estricto", cfg.supportsStructuredJson, dp);
         final Switch reqKeySw = makeSwitch(ctx, "Requiere API Key", cfg.requiresApiKey, dp);
@@ -330,52 +317,58 @@ public final class DjSettingsDialog {
         advBrainBox.addView(reqKeySw);
         advBrainBox.addView(localHttpSw);
 
-        final String[] activeName = new String[] { cfg.name };
-        presetSp.setOnItemSelectedListener(onSelect(pos -> {
-            if (pos <= 0) return;
-            LlmProviderConfig p = LlmProviderConfig.fromPreset(presets[pos - 1]);
-            activeName[0] = p.name;
-            modelEt.setText(p.modelId);
-            baseUrlEt.setText(p.baseUrl);
-            pathEt.setText(p.endpointPath);
-            jsonSw.setChecked(p.supportsStructuredJson);
-            reqKeySw.setChecked(p.requiresApiKey);
-            localHttpSw.setChecked(p.allowLocalHttp);
-            for (int i = 0; i < protos.length; i++) {
-                if (protos[i] == p.protocol) protoSp.setSelection(i);
-            }
-        }));
-
-        final Runnable saveBrain = () -> {
-            LlmProviderConfig u = DjSettings.getBrainPrimaryConfig();
-            u.name = activeName[0];
+        final TextView brainResTv = makeCardText(ctx,
+                "Pega la URL completa, el ID del modelo y la clave de tu servidor.", dp);
+        final java.util.function.BooleanSupplier saveBrain = () -> {
+            LlmProviderConfig previous = DjSettings.getBrainPrimaryConfig();
+            LlmProviderConfig u = LlmProviderConfig.fromJson(previous.toJson().toString());
             u.protocol = protos[protoSp.getSelectedItemPosition()];
-            u.baseUrl = baseUrlEt.getText().toString().trim();
-            u.endpointPath = pathEt.getText().toString().trim();
+            u.name = u.protocol == protos[1] ? "Claude Messages" : "OpenAI Chat Completions";
+            String endpoint = endpointEt.getText().toString().trim();
+            u.endpointPath = endpoint;
+            u.baseUrl = endpoint.replaceFirst("(?i)/v1/(?:chat/completions|messages)$", "");
             u.modelId = modelEt.getText().toString().trim();
             u.supportsStructuredJson = jsonSw.isChecked();
             u.requiresApiKey = reqKeySw.isChecked();
             u.allowLocalHttp = localHttpSw.isChecked();
-            DjSettings.setBrainPrimaryConfig(u);
-            String k = brainKeyEt.getText().toString().trim();
-            if (!k.isEmpty()) {
-                DjSecurity.saveSecret(DjSecurity.SLOT_BRAIN_PRIMARY_KEY, k);
-                brainKeyEt.setText("");
+            String error = DjSecurity.validateEndpointUrl(endpoint, u.allowLocalHttp || DjSettings.isAllowLocalHttp());
+            if (error != null || u.modelId.isEmpty()) {
+                brainResTv.setText(error != null ? error : "Escribe la URL completa y el modelo.");
+                return false;
             }
+            boolean destinationChanged = (previous.protocol == protos[1]) != (u.protocol == protos[1])
+                    || !DjSecurity.sameEndpointOrigin(previous.resolvedEndpointUrl(), u.resolvedEndpointUrl());
+            String key = brainKeyEt.getText().toString().trim();
+            if (u.requiresApiKey && key.isEmpty()
+                    && (destinationChanged || !DjSecurity.hasSecret(DjSecurity.SLOT_BRAIN_PRIMARY_KEY))) {
+                brainResTv.setText("Escribe la clave del nuevo proveedor para guardar este cambio.");
+                return false;
+            }
+            if (!key.isEmpty() && !DjSecurity.saveSecret(DjSecurity.SLOT_BRAIN_PRIMARY_KEY, key)) {
+                brainResTv.setText("No se pudo guardar la clave del cerebro en Android.");
+                return false;
+            }
+            if (destinationChanged) {
+                if (key.isEmpty()) DjSecurity.deleteSecret(DjSecurity.SLOT_BRAIN_PRIMARY_KEY);
+                u.extraHeadersJson = "{}";
+            }
+            DjSettings.setBrainPrimaryConfig(u);
+            DjSettings.setBrainFallbackEnabled(false);
+            brainKeyEt.setText("");
+            return true;
         };
 
-        final TextView brainResTv = makeCardText(ctx, "Guarda tu proveedor y toca 'Probar Cerebro'. Si OpenRouter :free se satura (429), se enruta automáticamente.", dp);
         LinearLayout brainBtnRow = new LinearLayout(ctx);
         brainBtnRow.setOrientation(LinearLayout.HORIZONTAL);
         Button saveBrainBtn = makeBtn(ctx, "Guardar Cerebro", ACCENT, dp);
         saveBrainBtn.setOnClickListener(v -> {
-            saveBrain.run();
+            if (!saveBrain.getAsBoolean()) return;
             brainResTv.setText("✓ Cerebro guardado: " + DjSettings.getBrainPrimaryConfig().modelId);
             toast(ctx, "Cerebro guardado");
         });
         Button testBrainBtn = makeBtn(ctx, "Probar Cerebro", ACCENT_BLUE, dp);
         testBrainBtn.setOnClickListener(v -> {
-            saveBrain.run();
+            if (!saveBrain.getAsBoolean()) return;
             brainResTv.setText("Probando " + DjSettings.getBrainPrimaryConfig().modelId + "…");
             core.testBrainReasoningAsync(DjSettings.getBrainPrimaryConfig(), false,
                     (ok, msg) -> main.post(() -> brainResTv.setText((ok ? "✓ " : "⚠ ") + msg)));
@@ -386,14 +379,11 @@ public final class DjSettingsDialog {
         root.addView(brainResTv);
 
         // Fallback & model list inside collapsible advanced box
-        Switch fbSw = makeSwitch(ctx, "Fallback automático a proveedor secundario", DjSettings.isBrainFallbackEnabled(), dp);
-        fbSw.setOnCheckedChangeListener((b, c) -> DjSettings.setBrainFallbackEnabled(c));
-        advBrainBox.addView(fbSw);
         LinearLayout advTestRow = new LinearLayout(ctx);
         advTestRow.setOrientation(LinearLayout.HORIZONTAL);
         Button listModBtn = makeBtn(ctx, "Listar modelos", BTN_DARK, dp);
         listModBtn.setOnClickListener(v -> {
-            saveBrain.run();
+            if (!saveBrain.getAsBoolean()) return;
             brainResTv.setText("Listando modelos…");
             core.listBrainModelsAsync(DjSettings.getBrainPrimaryConfig(), false,
                     (ok, msg) -> main.post(() -> brainResTv.setText(msg)));
@@ -410,94 +400,189 @@ public final class DjSettingsDialog {
         root.addView(makeCollapsibleToggle(ctx, "▸ Opciones avanzadas del Cerebro", "▾ Ocultar opciones del Cerebro", advBrainBox, dp));
         root.addView(advBrainBox);
 
-        // --- CARD 2: VOZ (MOTOR B — GEMINI 3.8 FLASH TTS + CHARON + V4.1) ---
-        root.addView(makeSectionTitle(ctx, "Voz (Gemini 3.8 Flash TTS · Charon)", dp));
+        root.addView(makeSectionTitle(ctx, "Voz del DJ", dp));
+        DjSettings.VoiceProvider[] providers = DjSettings.VoiceProvider.values();
+        String[] voiceLabels = new String[providers.length];
+        for (int i = 0; i < providers.length; i++) voiceLabels[i] = providers[i].labelEs;
+        Spinner voiceSp = makeSpinner(ctx, voiceLabels, DjSettings.getVoiceProvider().ordinal(), dp);
+        root.addView(voiceSp);
 
-        root.addView(makeLabel(ctx, "API Key de Voz Gemini (" + DjSecurity.getMaskedSecret(DjSecurity.SLOT_VOICE_KEY) + ")", dp));
-        final EditText voiceKeyEt = makePasswordInput(ctx, "Pega tu clave Gemini (AIza… o AQ.…)", dp);
-        root.addView(voiceKeyEt);
+        TextView localHelp = makeCardText(ctx,
+                "Usa una voz instalada en Android. Descarga el idioma en los ajustes de texto a voz del dispositivo.", dp);
+        root.addView(localHelp);
+        LinearLayout geminiForm = new LinearLayout(ctx);
+        geminiForm.setOrientation(LinearLayout.VERTICAL);
+        root.addView(geminiForm);
+        geminiForm.addView(makeLabel(ctx, "Clave API de Gemini", dp));
+        EditText geminiKey = makePasswordInput(ctx, "Clave de la voz principal", dp);
+        geminiForm.addView(geminiKey);
 
-        root.addView(makeSeekRow(ctx, "Volumen de música mientras habla (Ducking)", 10, 70,
-                DjSettings.getMusicDuckPercent(), "%", DjSettings::setMusicDuckPercent, dp));
+        geminiForm.addView(makeLabel(ctx, "Clave API de Deepgram", dp));
+        EditText deepgramKey = makePasswordInput(ctx, "Clave de la voz de respaldo", dp);
+        geminiForm.addView(deepgramKey);
+        geminiForm.addView(makeCardText(ctx, "Deepgram usa Aura 2 cuando Gemini agota la cuota o falla temporalmente.", dp));
 
-        // Advanced Voice / V4.1 collapsible box
+        LinearLayout geminiModels = new LinearLayout(ctx);
+        geminiModels.setOrientation(LinearLayout.VERTICAL);
+        geminiModels.setVisibility(View.GONE);
+        geminiForm.addView(makeCollapsibleToggle(ctx, "▸ Modelo y voz de Gemini", "▾ Ocultar modelo y voz", geminiModels, dp));
+        geminiForm.addView(geminiModels);
+        EditText geminiModel = makeInput(ctx, "Modelo TTS", dp);
+        geminiModel.setText(DjSettings.getGeminiTtsModel());
+        geminiModels.addView(geminiModel);
+        EditText geminiVoice = makeInput(ctx, "Nombre de voz", dp);
+        geminiVoice.setText(DjSettings.getGeminiVoiceName());
+        geminiModels.addView(geminiVoice);
+
+        LinearLayout remoteForm = new LinearLayout(ctx);
+        remoteForm.setOrientation(LinearLayout.VERTICAL);
+        root.addView(remoteForm);
+
+        remoteForm.addView(makeLabel(ctx, "URL de síntesis", dp));
+        EditText voiceEndpointEt = makeInput(ctx, "https://tu-servidor/v1/audio/speech", dp);
+        voiceEndpointEt.setText(DjSettings.getVoiceEndpoint());
+        remoteForm.addView(voiceEndpointEt);
+        remoteForm.addView(makeLabel(ctx, "Modelo y voz de la API", dp));
+        EditText ttsModelEt = makeInput(ctx, "Modelo de voz", dp);
+        if (!DjSettings.getVoiceEndpoint().isEmpty()) ttsModelEt.setText(DjSettings.getTtsModel());
+        remoteForm.addView(ttsModelEt);
+        EditText voiceNameEt = makeInput(ctx, "Nombre de la voz", dp);
+        if (!DjSettings.getVoiceEndpoint().isEmpty()) voiceNameEt.setText(DjSettings.getVoiceName());
+        remoteForm.addView(voiceNameEt);
+
+        EditText voiceKeyEt = makePasswordInput(ctx, "Clave API de voz", dp);
+        remoteForm.addView(voiceKeyEt);
+        remoteForm.addView(makeCardText(ctx, "Ejemplo: un servidor Kokoro con una voz en español y salida WAV.", dp));
+        Switch localFallback = makeSwitch(ctx, "Usar voz de Android si la API agota la cuota",
+                DjSettings.isLocalVoiceFallbackEnabled(), dp);
+        localFallback.setOnCheckedChangeListener((b, c) -> DjSettings.setLocalVoiceFallbackEnabled(c));
+        remoteForm.addView(localFallback);
+        Switch voiceLocalHttp = makeSwitch(ctx, "Permitir HTTP para servidores de la red local",
+                DjSettings.isAllowLocalHttp(), dp);
+        remoteForm.addView(voiceLocalHttp);
+        Button deleteVoiceKey = makeBtn(ctx, "Borrar clave de voz", BTN_DARK, dp);
+        remoteForm.addView(deleteVoiceKey);
+
         final LinearLayout advVoiceBox = new LinearLayout(ctx);
         advVoiceBox.setOrientation(LinearLayout.VERTICAL);
         advVoiceBox.setVisibility(View.GONE);
+        advVoiceBox.addView(makeSeekRow(ctx, "Música mientras habla el DJ", 10, 70,
+                DjSettings.getMusicDuckPercent(), "%", DjSettings::setMusicDuckPercent, dp));
+        advVoiceBox.addView(makeSeekRow(ctx, "Volumen de voz", 20, 100,
+                DjSettings.getDjVoicePercent(), "%", DjSettings::setDjVoicePercent, dp));
 
-        Switch shareKeySw = makeSwitch(ctx, "Reutilizar clave Gemini del Cerebro (si está vacía)", DjSettings.isShareBrainKeyForVoice(), dp);
-        shareKeySw.setOnCheckedChangeListener((b, c) -> DjSettings.setShareBrainKeyForVoice(c));
-        advVoiceBox.addView(shareKeySw);
-
-        advVoiceBox.addView(makeLabel(ctx, "Modelo TTS", dp));
-        final EditText ttsModelEt = makeInput(ctx, DjSettings.DEFAULT_TTS_MODEL, dp);
-        ttsModelEt.setText(DjSettings.getTtsModel());
-        advVoiceBox.addView(ttsModelEt);
-
-        advVoiceBox.addView(makeLabel(ctx, "Voz", dp));
-        final EditText voiceNameEt = makeInput(ctx, DjSettings.DEFAULT_VOICE, dp);
-        voiceNameEt.setText(DjSettings.getVoiceName());
-        advVoiceBox.addView(voiceNameEt);
-
-        advVoiceBox.addView(makeLabel(ctx, "Style Instructions V4.1 Signature DJ (precargadas)", dp));
-        final EditText styleEt = makeMultilineInput(ctx, "Style Instructions V4.1", 4, dp);
-        styleEt.setText(DjSettings.getStyleInstructionsV41());
-        advVoiceBox.addView(styleEt);
-
-        advVoiceBox.addView(makeSeekRow(ctx, "Fade-in ducking", 150, 2500, DjSettings.getDuckFadeInMs(), " ms", DjSettings::setDuckFadeInMs, dp));
-        advVoiceBox.addView(makeSeekRow(ctx, "Fade-out restauración", 150, 3000, DjSettings.getDuckFadeOutMs(), " ms", DjSettings::setDuckFadeOutMs, dp));
-        advVoiceBox.addView(makeSeekRow(ctx, "Volumen de voz del DJ", 20, 100, DjSettings.getDjVoicePercent(), "%", DjSettings::setDjVoicePercent, dp));
-
-        Button restoreV41Btn = makeBtn(ctx, "Restaurar Gemini 3.8 Flash TTS / Charon / V4.1", BTN_DARK, dp);
-        restoreV41Btn.setOnClickListener(v -> {
-            DjSettings.restoreDefaultVoiceConfig();
-            ttsModelEt.setText(DjSettings.getTtsModel());
-            voiceNameEt.setText(DjSettings.getVoiceName());
-            styleEt.setText(DjSettings.getStyleInstructionsV41());
-            toast(ctx, "Voz Charon + V4.1 restaurada");
+        Runnable updateVoiceFields = () -> {
+            DjSettings.VoiceProvider selected = providers[voiceSp.getSelectedItemPosition()];
+            remoteForm.setVisibility(selected == DjSettings.VoiceProvider.OPENAI_COMPATIBLE_TTS ? View.VISIBLE : View.GONE);
+            geminiForm.setVisibility(selected == DjSettings.VoiceProvider.GOOGLE_GEMINI ? View.VISIBLE : View.GONE);
+            localHelp.setVisibility(selected == DjSettings.VoiceProvider.ANDROID_LOCAL ? View.VISIBLE : View.GONE);
+            geminiKey.setHint(DjSecurity.hasSecret(DjSecurity.SLOT_VOICE_KEY)
+                    ? "Clave guardada · escribe para cambiarla" : "Clave de la voz principal");
+            deepgramKey.setHint(DjSecurity.hasSecret(DjSecurity.SLOT_DEEPGRAM_VOICE_KEY)
+                    ? "Clave guardada · escribe para cambiarla" : "Clave de la voz de respaldo");
+            voiceKeyEt.setHint(DjSecurity.hasSecret(DjSecurity.SLOT_CUSTOM_VOICE_KEY)
+                    ? "Clave guardada · escribe para cambiarla" : "Clave API (si tu servidor la requiere)");
+        };
+        voiceSp.setOnItemSelectedListener(onSelect(pos -> updateVoiceFields.run()));
+        updateVoiceFields.run();
+        deleteVoiceKey.setOnClickListener(v -> {
+            DjSecurity.deleteSecret(DjSecurity.SLOT_CUSTOM_VOICE_KEY);
+            voiceKeyEt.setText("");
+            updateVoiceFields.run();
+            toast(ctx, "Clave de voz eliminada");
         });
-        advVoiceBox.addView(restoreV41Btn);
 
-        final Runnable saveVoice = () -> {
-            DjSettings.setTtsModel(ttsModelEt.getText().toString().trim());
-            DjSettings.setVoiceName(voiceNameEt.getText().toString().trim());
-            DjSettings.setStyleInstructionsV41(styleEt.getText().toString().trim());
-            String k = voiceKeyEt.getText().toString().trim();
-            if (!k.isEmpty()) {
-                DjSecurity.saveSecret(DjSecurity.SLOT_VOICE_KEY, k);
+        TextView voiceResTv = makeCardText(ctx, "", dp);
+        java.util.function.BooleanSupplier saveVoice = () -> {
+            DjSettings.VoiceProvider selected = providers[voiceSp.getSelectedItemPosition()];
+            if (selected == DjSettings.VoiceProvider.GOOGLE_GEMINI) {
+                String model = geminiModel.getText().toString().trim();
+                String voice = geminiVoice.getText().toString().trim();
+                if (model.isEmpty() || voice.isEmpty()) {
+                    voiceResTv.setText("Escribe el modelo y la voz de Gemini.");
+                    return false;
+                }
+                if (!saveVoiceKey(geminiKey, DjSecurity.SLOT_VOICE_KEY)
+                        || !saveVoiceKey(deepgramKey, DjSecurity.SLOT_DEEPGRAM_VOICE_KEY)) {
+                    voiceResTv.setText("No se pudo guardar la clave de voz en Android.");
+                    return false;
+                }
+                DjSettings.setGeminiTtsModel(model);
+                DjSettings.setGeminiVoiceName(voice);
+                updateVoiceFields.run();
+            } else if (selected == DjSettings.VoiceProvider.OPENAI_COMPATIBLE_TTS) {
+                String endpoint = voiceEndpointEt.getText().toString().trim();
+                String model = ttsModelEt.getText().toString().trim();
+                String voice = voiceNameEt.getText().toString().trim();
+                String error = DjSecurity.validateEndpointUrl(endpoint, voiceLocalHttp.isChecked());
+                if (error != null || model.isEmpty() || voice.isEmpty()) {
+                    voiceResTv.setText(error != null ? error : "Escribe el modelo y la voz de la API.");
+                    return false;
+                }
+                String slot = DjSecurity.SLOT_CUSTOM_VOICE_KEY;
+                String key = voiceKeyEt.getText().toString().trim();
+                String previous = DjSettings.getVoiceEndpoint();
+                boolean sameDestination = DjSecurity.sameEndpointOrigin(previous, endpoint);
+                if (key.isEmpty() && !sameDestination && DjSecurity.hasSecret(slot)) {
+                    voiceResTv.setText("Escribe la clave del nuevo servidor o borra la clave anterior si no se requiere.");
+                    return false;
+                }
+                if (!key.isEmpty() && !DjSecurity.saveSecret(slot, key)) {
+                    voiceResTv.setText("No se pudo guardar la clave de voz en Android.");
+                    return false;
+                }
+                DjSettings.setAllowLocalHttp(voiceLocalHttp.isChecked());
+                DjSettings.setVoiceEndpoint(endpoint);
+                DjSettings.setTtsModel(model);
+                DjSettings.setVoiceName(voice);
                 voiceKeyEt.setText("");
+                updateVoiceFields.run();
             }
+            DjSettings.setVoiceProvider(selected);
+            return true;
         };
 
-        final TextView voiceResTv = makeCardText(ctx, DjPersonalityEngine.getProfileSummary(), dp);
         LinearLayout voiceBtnRow = new LinearLayout(ctx);
         voiceBtnRow.setOrientation(LinearLayout.HORIZONTAL);
-        Button saveVoiceBtn = makeBtn(ctx, "Guardar Voz", ACCENT, dp);
+        Button saveVoiceBtn = makeBtn(ctx, "Guardar voz", ACCENT, dp);
         saveVoiceBtn.setOnClickListener(v -> {
-            saveVoice.run();
-            voiceResTv.setText("✓ Voz guardada: " + DjPersonalityEngine.getProfileSummary());
-            toast(ctx, "Motor de Voz guardado");
+            if (saveVoice.getAsBoolean()) voiceResTv.setText("Voz guardada: " + DjSettings.getVoiceProvider().labelEs);
         });
-        Button testCharonBtn = makeBtn(ctx, "Probar Voz", ACCENT_BLUE, dp);
-        testCharonBtn.setOnClickListener(v -> {
-            saveVoice.run();
-            voiceResTv.setText("Sintetizando voz " + DjSettings.getVoiceName() + "…");
-            core.testVoiceCharonAsync((ok, msg) -> main.post(() -> voiceResTv.setText((ok ? "✓ " : "⚠ ") + msg)));
+        Button testVoiceBtn = makeBtn(ctx, "Probar voz", ACCENT_BLUE, dp);
+        testVoiceBtn.setOnClickListener(v -> {
+            if (!saveVoice.getAsBoolean()) return;
+            testVoiceBtn.setEnabled(false);
+            voiceResTv.setText("Generando una muestra…");
+            core.testVoiceAsync(false, (ok, msg) -> main.post(() -> {
+                testVoiceBtn.setEnabled(true);
+                voiceResTv.setText(msg);
+            }));
         });
+        Button testDeepgramBtn = makeBtn(ctx, "Probar Deepgram", BTN_DARK, dp);
+        testDeepgramBtn.setOnClickListener(v -> {
+            if (!saveVoice.getAsBoolean()) return;
+            testDeepgramBtn.setEnabled(false);
+            voiceResTv.setText("Generando muestra con Deepgram…");
+            core.testVoiceAsync(true, (ok, msg) -> main.post(() -> {
+                testDeepgramBtn.setEnabled(true);
+                voiceResTv.setText(msg);
+            }));
+        });
+        geminiForm.addView(testDeepgramBtn);
         addWeighted(voiceBtnRow, saveVoiceBtn, dp);
-        addWeighted(voiceBtnRow, testCharonBtn, dp);
+        addWeighted(voiceBtnRow, testVoiceBtn, dp);
         root.addView(voiceBtnRow);
-
-        Button testDuckBtn = makeBtn(ctx, "Probar mezcla y ducking sobre música", BTN_DARK, dp);
-        testDuckBtn.setOnClickListener(v -> {
-            voiceResTv.setText("Probando ducking en vivo…");
-            core.testOfflineDuckingMixAsync((ok, msg) -> main.post(() -> voiceResTv.setText(msg)));
-        });
-        root.addView(testDuckBtn);
         root.addView(voiceResTv);
-
-        root.addView(makeCollapsibleToggle(ctx, "▸ Estilo V4.1 y opciones avanzadas de voz", "▾ Ocultar opciones de voz", advVoiceBox, dp));
+        root.addView(makeCollapsibleToggle(ctx, "▸ Volúmenes de la mezcla", "▾ Ocultar volúmenes", advVoiceBox, dp));
         root.addView(advVoiceBox);
+    }
+
+    private static boolean saveVoiceKey(EditText input, String slot) {
+        String key = input.getText().toString().trim();
+        if (key.isEmpty()) return true;
+        if (!DjSecurity.saveSecret(slot, key)) return false;
+        input.setText("");
+        return true;
     }
 
     // ==================== TAB 3: MÚSICA (CURADURÍA Y SESIÓN AI) ====================
@@ -513,7 +598,13 @@ public final class DjSettingsDialog {
             if (modes[i] == DjSettings.getMusicMode()) mSel = i;
         }
         Spinner modeSp = makeSpinner(ctx, modeLabels, mSel, dp);
-        modeSp.setOnItemSelectedListener(onSelect(pos -> DjSettings.setMusicMode(modes[pos])));
+        modeSp.setOnItemSelectedListener(onSelect(pos -> {
+            if (DjSettings.getMusicMode() == modes[pos]) return;
+            DjSettings.setMusicMode(modes[pos]);
+            if (modes[pos] != DjSettings.MusicMode.CUSTOM_AI_SESSION && core.getOrchestrator() != null) {
+                core.getOrchestrator().requestReplanAsync("mix_mode_changed");
+            }
+        }));
         root.addView(modeSp);
 
         root.addView(makeLabel(ctx, "Ambiente / Mood", dp));
@@ -525,7 +616,13 @@ public final class DjSettingsDialog {
             if (moods[i] == DjSettings.getSessionMood()) mdSel = i;
         }
         Spinner moodSp = makeSpinner(ctx, moodLabels, mdSel, dp);
-        moodSp.setOnItemSelectedListener(onSelect(pos -> DjSettings.setSessionMood(moods[pos])));
+        moodSp.setOnItemSelectedListener(onSelect(pos -> {
+            if (DjSettings.getSessionMood() == moods[pos]) return;
+            DjSettings.setSessionMood(moods[pos]);
+            if (DjSettings.getMusicMode() == DjSettings.MusicMode.MOOD_SESSION && core.getOrchestrator() != null) {
+                core.getOrchestrator().requestReplanAsync("mood_changed");
+            }
+        }));
         root.addView(moodSp);
 
         root.addView(makeSeekRow(ctx, "Música nueva (Discovery)", 0, 100,

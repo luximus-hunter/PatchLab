@@ -34,22 +34,29 @@ public final class GeminiTtsClient {
         public final long latencyMs;
         public final int httpCode;
         public final String errorMessage;
+        public final String fallbackProvider;
 
-        private TtsResult(boolean ok, byte[] audioBytes, String mimeType, long latencyMs, int httpCode, String errorMessage) {
+        private TtsResult(boolean ok, byte[] audioBytes, String mimeType, long latencyMs, int httpCode,
+                          String errorMessage, String fallbackProvider) {
             this.ok = ok;
             this.audioBytes = audioBytes;
             this.mimeType = mimeType;
             this.latencyMs = latencyMs;
             this.httpCode = httpCode;
             this.errorMessage = errorMessage;
+            this.fallbackProvider = fallbackProvider;
         }
 
         public static TtsResult success(byte[] bytes, String mimeType, long latencyMs) {
-            return new TtsResult(true, bytes, mimeType, latencyMs, 200, "");
+            return new TtsResult(true, bytes, mimeType, latencyMs, 200, "", "");
+        }
+
+        TtsResult asFallback(String provider) {
+            return new TtsResult(ok, audioBytes, mimeType, latencyMs, httpCode, errorMessage, provider);
         }
 
         public static TtsResult fail(int httpCode, String msg, long latencyMs) {
-            return new TtsResult(false, null, "", latencyMs, httpCode, DjSecurity.redactText(msg));
+            return new TtsResult(false, null, "", latencyMs, httpCode, DjSecurity.redactText(msg), "");
         }
     }
 
@@ -77,9 +84,10 @@ public final class GeminiTtsClient {
         long start = System.currentTimeMillis();
         HttpURLConnection conn = null;
         try {
-            String model = DjSettings.getTtsModel();
+            String model = DjSettings.getGeminiTtsModel();
             URL url = new URL(MODELS_BASE_URL + model);
             conn = (HttpURLConnection) url.openConnection();
+            conn.setInstanceFollowRedirects(false);
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
             conn.setReadTimeout(10_000);
@@ -181,7 +189,7 @@ public final class GeminiTtsClient {
                 return TtsResult.fail(0, "Cancelado", 0);
             }
             JSONObject payload = buildInteractionsPayload(
-                    DjSettings.getTtsModel(),
+                    DjSettings.getGeminiTtsModel(),
                     spokenText,
                     styleInstructions,
                     voiceName
@@ -189,6 +197,7 @@ public final class GeminiTtsClient {
 
             URL url = new URL(INTERACTIONS_URL);
             conn = (HttpURLConnection) url.openConnection();
+            conn.setInstanceFollowRedirects(false);
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
             conn.setReadTimeout(READ_TIMEOUT_MS);
