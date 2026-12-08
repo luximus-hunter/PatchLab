@@ -316,8 +316,8 @@ public final class PatchLabPrefs {
     public static boolean isRydShowLikes() { return isEnabled("ryd_show_likes", true); }
     public static boolean isRydShowDislikes() { return isEnabled("ryd_show_dislikes", true); }
     public static boolean isRydFullNumbers() { return isEnabled("ryd_full_numbers", true); }
-    public static boolean isRydShowPercent() { return isEnabled("ryd_show_percent", true); }
-    public static boolean isRydShowRatioBar() { return isEnabled("ryd_show_ratio_bar", true); }
+    public static boolean isRydShowPercent() { return isEnabled("ryd_show_percent", false); }
+    public static boolean isRydShowRatioBar() { return isEnabled("ryd_show_ratio_bar", false); }
     public static int getRydCacheTtlMin() { return Math.max(1, Math.min(1440, getInt("ryd_cache_ttl_min", 10))); }
 
     // Advanced Player
@@ -346,10 +346,6 @@ public final class PatchLabPrefs {
     public static String getThemeMode() { return getString("theme_mode", "dark"); }
     public static boolean isAmoledTheme() { return "amoled".equals(getThemeMode()) || isEnabled("theme_amoled", false); }
     public static int getAccentColor() { return getInt("theme_accent_color", 0xFFA8C7FA); }
-
-    // AI Video Assistant (strictly OFF until user configures & enables!)
-    public static boolean isAiAssistantEnabled() { return isEnabled("ai_assistant_enabled", false); }
-    public static boolean isAiConsentGranted() { return isEnabled("ai_external_consent", false); }
 
     // ---- Backup Export / Import (strictly excludes credentials & API keys by default!) ----
 
@@ -483,7 +479,6 @@ public final class PatchLabPrefs {
         m.put("Shorts", "Shorts");
         m.put("Valoraciones y Return YouTube Dislike", "Ratings & Return YouTube Dislike");
         m.put("SponsorBlock", "SponsorBlock");
-        m.put("Asistente de video", "AI Video Assistant");
         m.put("Privacidad", "Privacy");
         m.put("Copias de seguridad", "Backups & profiles");
         m.put("Configuración avanzada", "Advanced settings");

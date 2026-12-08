@@ -5,7 +5,6 @@ import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.util.Log;
 
-import app.patchlab.youtube.ai.AiSecurity;
 import app.patchlab.youtube.diag.PatchLabDiagnostics;
 import app.patchlab.youtube.perf.PerformanceEngine;
 import app.patchlab.youtube.player.AdvancedPlayerController;
@@ -25,7 +24,6 @@ public final class PatchLabBootstrap {
             PatchLabPrefs.init(activity);
             PatchLabDiagnostics.install(activity);
             PerformanceEngine.init(activity);
-            AiSecurity.init(activity);
             RydEngine.attachActivity(activity);
             AdvancedPlayerController.attachActivity(activity);
             applyAmoledWindowIfEnabled(activity);
