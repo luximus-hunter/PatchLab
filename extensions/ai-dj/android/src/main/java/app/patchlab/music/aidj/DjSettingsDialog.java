@@ -184,8 +184,8 @@ public final class DjSettingsDialog {
                 toast(ctx, msg);
             }));
         });
-        Button fbBtn = makeBtn(ctx, "Feedback y Sesión AI", ACCENT_BLUE, dp);
-        fbBtn.setOnClickListener(v -> DjFeedbackDialog.show(ctx));
+        Button fbBtn = makeBtn(ctx, "Abrir Mezclador DJ", 0xFF00897B, dp);
+        fbBtn.setOnClickListener(v -> DjConsoleSheet.show(ctx));
         addWeighted(actionRow, speakNowBtn, dp);
         addWeighted(actionRow, fbBtn, dp);
         root.addView(actionRow);
