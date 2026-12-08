@@ -1,3 +1,9 @@
+## [0.26.2](https://github.com/stivencop-lab/PatchLab/compare/v0.26.1...v0.26.2) (2026-12-08)
+
+### 🐛 Bug Fixes
+
+* **music:** ambient host AI DJ, Deepgram Aura-2 voices & AV switch position preservation ([#40](https://github.com/stivencop-lab/PatchLab/issues/40)) ([2b6dc8e](https://github.com/stivencop-lab/PatchLab/commit/2b6dc8ef247c8ce35dc585a68d9cbd889ac6b233))
+
 ## [0.26.1](https://github.com/stivencop-lab/PatchLab/compare/v0.26.0...v0.26.1) (2026-12-08)
 
 ### 🐛 Bug Fixes
