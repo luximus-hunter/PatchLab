@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.28.0** (`main`) · **122 patches** across **6 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.28.1** (`main`) · **121 patches** across **6 apps** · back to [README](README.md)
 
 ---
 
@@ -138,7 +138,6 @@
 | **Hide promos and popups** | Hides bottom promo banners (`Mealbar`), first-run tutorial coach marks (`ClingTutorialView`, `ClingView`), and HATS survey prompts. |
 | **Memory optimization** | Scales YouTube's Glide image memory cache and bitmap pool budgets according to the active PatchLab performance profile (Balanced default) and handles Android onTrimMemory events to lower RAM usage. |
 | **Network optimization** | Adds configurable QUIC control on YouTube's CronetEngine, strips ad/telemetry QUIC preconnect hints, and monitors connectivity transitions via PatchLab Performance Engine. |
-| **PatchLab AI Video Assistant** | Adds an opt-in AI Video Assistant inside YouTube supporting Gemini, OpenAI, OpenRouter, OpenAI-compatible and custom servers with Android Keystore AES-256-GCM API key storage, summaries, Q&amp;A, smart chapters with timestamp seek, study notes, bilingual subtitles, quizzes, and Markdown export. Remains disabled until configured by the user and never invents content without a transcript. |
 | **PatchLab Advanced Audio Engine** | Integrates native Android 5-to-10 band Equalizer, BassBoost, LoudnessEnhancer normalization with anti-clipping protection, stereo balance, audio profiles, and Bluetooth awareness directly onto YouTube's ExoPlayer AudioSessionId. Performs zero processing when disabled. |
 | **PatchLab Advanced Player** | Adds Wi-Fi/Mobile quality memory, custom playback speeds, brightness/volume gestures, configurable seek steps, A-B segment loop, touch lock, timestamped bookmarks, resume position, configurable miniplayer, sleep timer, skip silence toggle, and advanced technical stats HUD. |
 | **PatchLab Smart Feed** | Filters YouTube home and browse feeds by blocked keywords, local channel blocks, watched videos, repeated items, mixes/community/live categories, advanced Shorts shelves, and custom feed profiles without affecting navigation or playback controls. |
@@ -147,7 +146,7 @@
 | **Player enhancements** | Adds PatchLab settings toggles to hide creator endscreen cards, hide channel watermarks, and disable autoplay countdowns. |
 | **Premium header logo** | Replaces the top YouTube header wordmark with the YouTube Premium logo (toggleable in PatchLab settings). |
 | **Remove ads** | Blocks video ads, Shorts/feed sponsored cards, shopping panels, fullscreen ad dialogs, ad WebViews, brand/CTA overlays, and in-player app install promos while keeping all normal player and miniplayer controls intact. |
-| **Return YouTube Dislike — Advanced Counters** | Displays full or abbreviated like counts, estimated dislike counts, approval percentage, and an optional rating ratio bar powered by Return YouTube Dislike (https://returnyoutubedislikeapi.com). Updates automatically on video change with local caching, rate-limit backoff, and zero Google account telemetry. |
+| **Return YouTube Dislike — Advanced Counters** | Displays full or abbreviated like counts and estimated dislike counts directly inside YouTube's native Like/Dislike buttons, powered by Return YouTube Dislike (https://returnyoutubedislikeapi.com). Updates automatically on video change with local caching, rate-limit backoff, and zero Google account telemetry. |
 | **Smart Buffer** | Configures adaptive ExoPlayer LoadControl buffer budgets independently for Wi-Fi and Mobile Data to reduce rebuffering on unstable connections while bounding memory usage. |
 | **SponsorBlock** | Automatically skips sponsored segments, self-promotions, and optional intro/outro sections using SponsorBlock, configurable in PatchLab settings. |
 | **Spoof video streams** | Spoofs player streaming requests via ANDROID_VR / IOS / VISIONOS clients and disables SABR/Onesie enforcement so non-root playback works reliably without Play Integrity tokens. |

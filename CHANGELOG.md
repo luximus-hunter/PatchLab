@@ -1,3 +1,9 @@
+## [0.28.1](https://github.com/stivencop-lab/PatchLab/compare/v0.28.0...v0.28.1) (2026-12-08)
+
+### 🐛 Bug Fixes
+
+* **youtube:** native inline RYD counters in Like/Dislike pill (Yoga + ComponentHost + RollingNumber) and remove AI assistant hooks ([85e4007](https://github.com/stivencop-lab/PatchLab/commit/85e4007b8cc43400e613cb4642aa5c556e96e043))
+
 ## [0.28.0](https://github.com/stivencop-lab/PatchLab/compare/v0.27.0...v0.28.0) (2026-12-08)
 
 ### ✨ New Features
