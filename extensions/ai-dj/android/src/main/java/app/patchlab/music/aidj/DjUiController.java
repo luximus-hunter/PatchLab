@@ -1,10 +1,6 @@
 package app.patchlab.music.aidj;
 
 import android.app.Activity;
-import android.content.Context;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
@@ -22,127 +18,31 @@ import android.widget.TextView;
 import java.lang.ref.WeakReference;
 
 /**
- * Compact, draggable floating DJ capsule attached to MusicActivity's root FrameLayout.
- * - Charcoal surface (#151920) with turquoise active accent (#1DE9B6), min 48 dp touch target.
- * - 3-bar equalizer icon that animates subtly ONLY during real voice speech or real track transition.
+ * Compact, draggable studio DJ capsule attached to MusicActivity's root FrameLayout.
+ * - Deep obsidian dark gradient with turquoise active accent (#1DE9B6), min 48 dp touch target.
+ * - Signature DJ medallion logo (vinyl + headphones + 3-bar equalizer) that animates subtly
+ *   ONLY during real voice intervention or real track transition.
  * - Labels: "DJ" (inactive), "DJ · En vivo" (active session), "DJ · Pausado" (paused session).
  * - Tap opens DjConsoleSheet ("Mezclador DJ"); Long-press opens DjSettingsDialog ("Ajustes").
  * - Full TalkBack accessibility labels.
  */
 public final class DjUiController {
 
-    private static final String PILL_TAG = "patchlab_ai_dj_floating_pill_v2";
+    private static final String PILL_TAG = "patchlab_ai_dj_floating_pill_v3";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
-    private static final int BG_CHARCOAL = 0xEE151920;
-    private static final int BG_CHARCOAL_ACTIVE = 0xF2121820;
-    private static final int BORDER_IDLE = 0xFF3A4454;
-    private static final int ACCENT_TURQUOISE = 0xFF1DE9B6;
-    private static final int ACCENT_PAUSED = 0xFFFFB74D;
-    private static final int TEXT_LIGHT = 0xFFF2F5F8;
-    private static final int TEXT_MUTED = 0xFFB0BCCB;
+    private static final int BORDER_IDLE = 0xFF2D394A;
+    private static final int ACCENT_TURQUOISE = DjBrandViews.TURQUOISE;
+    private static final int ACCENT_PAUSED = DjBrandViews.AMBER_PAUSED;
+    private static final int TEXT_LIGHT = DjBrandViews.TEXT_LIGHT;
+    private static final int TEXT_MUTED = DjBrandViews.TEXT_SLATE;
 
     private static WeakReference<LinearLayout> pillRef = new WeakReference<>(null);
     private static WeakReference<TextView> labelRef = new WeakReference<>(null);
-    private static WeakReference<EqualizerBarsView> eqRef = new WeakReference<>(null);
+    private static WeakReference<DjBrandViews.DjSignatureLogoView> logoRef = new WeakReference<>(null);
     private static WeakReference<Activity> activityRef = new WeakReference<>(null);
 
     private DjUiController() {}
-
-    /**
-     * Minimal 3-bar equalizer icon. Animates subtly ONLY when setAnimating(true) is active
-     * (real DJ voice intervention or real track transition).
-     */
-    static final class EqualizerBarsView extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF rect = new RectF();
-        private boolean animating = false;
-        private int barColor = TEXT_LIGHT;
-        private float phase = 0f;
-
-        private final Runnable tickRunnable = new Runnable() {
-            @Override
-            public void run() {
-                if (!animating || !isAttachedToWindow()) return;
-                phase += 0.34f;
-                if (phase > 628.0f) phase = 0f;
-                invalidate();
-                postDelayed(this, 65L);
-            }
-        };
-
-        EqualizerBarsView(Context ctx) {
-            super(ctx);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(barColor);
-        }
-
-        void setBarColor(int color) {
-            if (this.barColor != color) {
-                this.barColor = color;
-                paint.setColor(color);
-                invalidate();
-            }
-        }
-
-        void setAnimating(boolean active) {
-            if (this.animating == active) return;
-            this.animating = active;
-            removeCallbacks(tickRunnable);
-            if (active && isAttachedToWindow()) {
-                post(tickRunnable);
-            } else {
-                invalidate();
-            }
-        }
-
-        @Override
-        protected void onAttachedToWindow() {
-            super.onAttachedToWindow();
-            if (animating) {
-                removeCallbacks(tickRunnable);
-                post(tickRunnable);
-            }
-        }
-
-        @Override
-        protected void onDetachedFromWindow() {
-            removeCallbacks(tickRunnable);
-            super.onDetachedFromWindow();
-        }
-
-        @Override
-        protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas);
-            int w = getWidth();
-            int h = getHeight();
-            if (w <= 0 || h <= 0) return;
-
-            float gap = Math.max(2f, w * 0.16f);
-            float barW = (w - 2f * gap) / 3f;
-            float radius = barW * 0.5f;
-
-            float[] ratios;
-            if (animating) {
-                float r0 = 0.35f + 0.55f * (0.5f + 0.5f * (float) Math.sin(phase));
-                float r1 = 0.40f + 0.58f * (0.5f + 0.5f * (float) Math.sin(phase + 1.9f));
-                float r2 = 0.32f + 0.54f * (0.5f + 0.5f * (float) Math.sin(phase + 3.7f));
-                ratios = new float[] { r0, r1, r2 };
-            } else {
-                // Clean iconic 3-bar equalizer silhouette when steady
-                ratios = new float[] { 0.52f, 0.92f, 0.66f };
-            }
-
-            paint.setColor(barColor);
-            for (int i = 0; i < 3; i++) {
-                float left = i * (barW + gap);
-                float bh = Math.max(barW, h * ratios[i]);
-                float top = h - bh;
-                rect.set(left, top, left + barW, h);
-                canvas.drawRoundRect(rect, radius, radius, paint);
-            }
-        }
-    }
 
     public static void attachFloatingPill(final Activity activity) {
         if (activity == null || activity.isFinishing()) return;
@@ -175,18 +75,19 @@ public final class DjUiController {
             pill.setGravity(Gravity.CENTER_VERTICAL);
             pill.setMinimumHeight(minTouchPx);
             pill.setMinimumWidth(minTouchPx);
-            pill.setPadding((int) (14 * dp), (int) (10 * dp), (int) (15 * dp), (int) (10 * dp));
-            pill.setElevation(18f * dp);
+            pill.setPadding((int) (10 * dp), (int) (8 * dp), (int) (14 * dp), (int) (8 * dp));
+            pill.setElevation(20f * dp);
             pill.setClickable(true);
             pill.setFocusable(true);
             pill.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
 
-            final EqualizerBarsView eq = new EqualizerBarsView(activity);
-            LinearLayout.LayoutParams eqLp = new LinearLayout.LayoutParams((int) (16 * dp), (int) (15 * dp));
-            eqLp.rightMargin = (int) (7 * dp);
-            eq.setLayoutParams(eqLp);
-            eq.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            pill.addView(eq);
+            final DjBrandViews.DjSignatureLogoView logo = new DjBrandViews.DjSignatureLogoView(activity);
+            int logoPx = (int) (26 * dp);
+            LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(logoPx, logoPx);
+            logoLp.rightMargin = (int) (7 * dp);
+            logo.setLayoutParams(logoLp);
+            logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            pill.addView(logo);
 
             final TextView label = new TextView(activity);
             label.setText("DJ");
@@ -209,19 +110,17 @@ public final class DjUiController {
                 lp.topMargin = savedY;
             } else {
                 lp.gravity = Gravity.TOP | Gravity.END;
-                lp.topMargin = (int) (106 * dp);
+                lp.topMargin = (int) (104 * dp);
                 lp.rightMargin = (int) (12 * dp);
             }
             pill.setLayoutParams(lp);
 
-            // Standard click/long-click for TalkBack accessibility services
             pill.setOnClickListener(v -> DjConsoleSheet.show(activity));
             pill.setOnLongClickListener(v -> {
                 DjSettingsDialog.show(activity);
                 return true;
             });
 
-            // Smooth drag + tap + long-press detector
             pill.setOnTouchListener(new View.OnTouchListener() {
                 private float downRawX, downRawY;
                 private int startLeft, startTop;
@@ -292,7 +191,7 @@ public final class DjUiController {
             pill.bringToFront();
             pillRef = new WeakReference<>(pill);
             labelRef = new WeakReference<>(label);
-            eqRef = new WeakReference<>(eq);
+            logoRef = new WeakReference<>(logo);
             stylePill(pill);
             DjDiagnostics.logEvent("Cápsula DJ visible sobre el reproductor");
         } catch (Throwable ignored) {}
@@ -337,55 +236,54 @@ public final class DjUiController {
         boolean speakingOrDucking = core.getStateMachine().isSpeakingOrDucking()
                 || core.getAudioMixer().isDucking();
         boolean transitioning = orch != null && orch.isTransitioningTrack();
-        boolean animateBars = speakingOrDucking || transitioning;
+        boolean animateLogo = speakingOrDucking || transitioning;
 
         float dp = pill.getResources().getDisplayMetrics().density;
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(24f * dp);
 
         String pillText;
         int strokeColor;
-        int barColor;
-        int textColor;
+        int logoAccent;
         String stateDesc;
+        int[] gradColors;
 
         if (status == DjOrchestrator.SessionStatus.PAUSED) {
-            bg.setColor(BG_CHARCOAL_ACTIVE);
+            gradColors = new int[] { 0xF2151820, 0xF50B0E14 };
             strokeColor = ACCENT_PAUSED;
-            barColor = ACCENT_PAUSED;
-            textColor = TEXT_LIGHT;
+            logoAccent = ACCENT_PAUSED;
             pillText = "DJ · Pausado";
             stateDesc = "En pausa";
         } else if (status == DjOrchestrator.SessionStatus.LIVE
                 || status == DjOrchestrator.SessionStatus.SPEAKING
                 || status == DjOrchestrator.SessionStatus.PREPARING) {
-            bg.setColor(BG_CHARCOAL_ACTIVE);
+            gradColors = speakingOrDucking
+                    ? new int[] { 0xF50F2B2A, 0xF50A1219 }
+                    : new int[] { 0xF2111822, 0xF50A0E14 };
             strokeColor = ACCENT_TURQUOISE;
-            barColor = ACCENT_TURQUOISE;
-            textColor = TEXT_LIGHT;
+            logoAccent = ACCENT_TURQUOISE;
             pillText = "DJ · En vivo";
             stateDesc = status.labelEs;
         } else {
-            bg.setColor(BG_CHARCOAL);
+            gradColors = new int[] { 0xEB121720, 0xF00A0D12 };
             strokeColor = BORDER_IDLE;
-            barColor = TEXT_MUTED;
-            textColor = TEXT_LIGHT;
+            logoAccent = TEXT_MUTED;
             pillText = "DJ";
             stateDesc = status == DjOrchestrator.SessionStatus.ERROR ? "Error" : "Inactivo";
         }
 
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, gradColors);
+        bg.setCornerRadius(25f * dp);
         bg.setStroke((int) Math.max(1.5f, 1.5f * dp), strokeColor);
         pill.setBackground(bg);
 
         TextView label = labelRef.get();
         if (label != null) {
             label.setText(pillText);
-            label.setTextColor(textColor);
+            label.setTextColor(TEXT_LIGHT);
         }
-        EqualizerBarsView eq = eqRef.get();
-        if (eq != null) {
-            eq.setBarColor(barColor);
-            eq.setAnimating(animateBars);
+        DjBrandViews.DjSignatureLogoView logo = logoRef.get();
+        if (logo != null) {
+            logo.setAccentColor(logoAccent);
+            logo.setLivePulse(animateLogo);
         }
 
         pill.setContentDescription(
