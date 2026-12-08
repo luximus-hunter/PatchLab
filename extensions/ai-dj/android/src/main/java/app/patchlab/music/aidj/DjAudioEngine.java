@@ -64,23 +64,29 @@ public final class DjAudioEngine {
                 String chunkId = new String(raw, pos, 4, java.nio.charset.StandardCharsets.US_ASCII);
                 int chunkSize = readLeInt(raw, pos + 4);
                 pos += 8;
-                if (chunkSize < 0 || pos + chunkSize > raw.length) {
-                    if ("data".equals(chunkId) && pos < raw.length) {
-                        int avail = raw.length - pos;
-                        byte[] pcm = new byte[avail];
-                        System.arraycopy(raw, pos, pcm, 0, avail);
-                        return new DecodedPcm(pcm, sampleRate, channels, bitsPerSample);
-                    }
+                long endPos = (long) pos + (long) chunkSize;
+                if ("data".equals(chunkId)) {
+                    int avail = raw.length - pos;
+                    if (avail <= 0) return null;
+                    // Streaming WAV providers (like Deepgram /v1/speak) often set data chunkSize
+                    // to 0, 0x7FFFFFFF, or 0xFFFFFFFF (-1). Always read all available PCM bytes!
+                    int copyLen = (chunkSize <= 0 || chunkSize == 0x7FFFFFFF || endPos > raw.length)
+                            ? avail
+                            : chunkSize;
+                    copyLen = copyLen & ~1;
+                    if (copyLen <= 0) return null;
+                    byte[] pcm = new byte[copyLen];
+                    System.arraycopy(raw, pos, pcm, 0, copyLen);
+                    return new DecodedPcm(pcm, sampleRate, channels, bitsPerSample);
+                }
+                if (chunkSize < 0 || endPos > raw.length) {
                     break;
                 }
                 if ("fmt ".equals(chunkId) && chunkSize >= 16) {
-                    channels = readLeShort(raw, pos + 2);
-                    sampleRate = readLeInt(raw, pos + 4);
+                    channels = Math.max(1, Math.min(2, readLeShort(raw, pos + 2)));
+                    int parsedRate = readLeInt(raw, pos + 4);
+                    if (parsedRate >= 8000 && parsedRate <= 96000) sampleRate = parsedRate;
                     bitsPerSample = readLeShort(raw, pos + 14);
-                } else if ("data".equals(chunkId)) {
-                    byte[] pcm = new byte[chunkSize];
-                    System.arraycopy(raw, pos, pcm, 0, chunkSize);
-                    return new DecodedPcm(pcm, sampleRate, channels, bitsPerSample);
                 }
                 pos += chunkSize + (chunkSize & 1);
             }
@@ -127,13 +133,13 @@ public final class DjAudioEngine {
         if (peak == 0) return pcm;
 
         double rms = Math.sqrt(sumSq / sampleCount);
-        double targetRms = 32767.0 * 0.16;
-        double gain = rms > 200.0 ? (targetRms / rms) : 1.0;
-        gain = Math.max(0.5, Math.min(2.2, gain));
-        double maxAllowedGain = (32767.0 * 0.92) / peak;
-        if (gain > maxAllowedGain) gain = maxAllowedGain;
+        double targetRms = 32767.0 * 0.21;
+        double gain = rms > 180.0 ? (targetRms / rms) : 1.0;
+        gain = Math.max(0.6, Math.min(2.6, gain));
+        double maxAllowedGain = (32767.0 * 0.94) / peak;
+        if (gain > maxAllowedGain * 1.15) gain = maxAllowedGain * 1.15;
 
-        int fadeFrames = Math.min(sampleCount / (Math.max(1, channels) * 4), Math.max(16, (sampleRate * 8) / 1000));
+        int fadeFrames = Math.min(sampleCount / (Math.max(1, channels) * 4), Math.max(16, (sampleRate * 10) / 1000));
         int ch = Math.max(1, channels);
         int totalFrames = sampleCount / ch;
 
@@ -149,8 +155,16 @@ public final class DjAudioEngine {
             for (int c = 0; c < ch; c++) {
                 int idx = f * ch + c;
                 double v = samples[idx] * totalGain;
-                if (v > 30145.0) v = 30145.0;
-                else if (v < -30145.0) v = -30145.0;
+                // Gentle broadcast soft-knee limiter above ~85% headroom for warm radio presence
+                double norm = v / 30500.0;
+                if (Math.abs(norm) > 0.85) {
+                    double sign = norm >= 0.0 ? 1.0 : -1.0;
+                    double excess = Math.abs(norm) - 0.85;
+                    norm = sign * (0.85 + 0.15 * Math.tanh(excess / 0.15));
+                    v = norm * 30500.0;
+                }
+                if (v > 30800.0) v = 30800.0;
+                else if (v < -30800.0) v = -30800.0;
                 samples[idx] = (short) Math.round(v);
             }
         }

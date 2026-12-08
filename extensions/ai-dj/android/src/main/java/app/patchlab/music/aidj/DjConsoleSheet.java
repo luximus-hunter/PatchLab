@@ -152,39 +152,44 @@ public final class DjConsoleSheet {
         body.setPadding((int) (14 * dp), (int) (12 * dp), (int) (14 * dp), (int) (22 * dp));
         scroll.addView(body);
 
+        // Ambient DJ vibe card — YouTube Music controls the music, DJ sets the vibe!
         LinearLayout mixCard = makeCard(ctx, CARD_SURFACE, BORDER_SUBTLE, dp);
-        mixCard.addView(makeText(ctx, "Tu mezcla", 17, TEXT_PRIMARY, true));
-        DjSettings.MusicMode[] quickModes = {
-                DjSettings.MusicMode.SMART_MIX, DjSettings.MusicMode.DISCOVERY,
-                DjSettings.MusicMode.MY_FAVORITES, DjSettings.MusicMode.MOOD_SESSION,
-                DjSettings.MusicMode.CUSTOM_AI_SESSION
+        mixCard.addView(makeText(ctx, "Ambiente del DJ", 17, TEXT_PRIMARY, true));
+        TextView ambientSub = makeText(ctx,
+                "YouTube Music controla tu música · el DJ anima en medio y al cambiar canción",
+                12, TEXT_SECONDARY, false);
+        ambientSub.setPadding(0, (int) (3 * dp), 0, (int) (8 * dp));
+        mixCard.addView(ambientSub);
+
+        DjSettings.Mood[] quickMoods = {
+                DjSettings.Mood.AUTO, DjSettings.Mood.PARTY,
+                DjSettings.Mood.RELAX, DjSettings.Mood.NIGHT,
+                DjSettings.Mood.WORKOUT, DjSettings.Mood.TRAVEL
         };
-        String[] quickLabels = {"Para ti", "Descubrir", "Favoritas", "Por ambiente", "Personalizada"};
-        Map<DjSettings.MusicMode, Button> quickButtons = new EnumMap<>(DjSettings.MusicMode.class);
-        Button moreModesBtn = makeOutlinedBtn(ctx, "Más modos ▾", BORDER_SUBTLE, TEXT_PRIMARY, dp, 48);
-        for (int i = 0; i < quickModes.length; i += 2) {
+        Map<DjSettings.Mood, Button> quickMoodButtons = new EnumMap<>(DjSettings.Mood.class);
+        for (int i = 0; i < quickMoods.length; i += 3) {
             LinearLayout row = new LinearLayout(ctx);
-            for (int j = i; j < Math.min(i + 2, quickModes.length); j++) {
-                Button button = makeSolidBtn(ctx, quickLabels[j], CONTROL_SURFACE, TEXT_PRIMARY, dp, 48);
-                quickButtons.put(quickModes[j], button);
+            for (int j = i; j < Math.min(i + 3, quickMoods.length); j++) {
+                Button button = makeSolidBtn(ctx, quickMoods[j].labelEs, CONTROL_SURFACE, TEXT_PRIMARY, dp, 44);
+                button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                quickMoodButtons.put(quickMoods[j], button);
                 addWeighted(row, button, dp);
             }
-            if (i == quickModes.length - 1) addWeighted(row, moreModesBtn, dp);
             mixCard.addView(row);
         }
 
-        Button moodBtn = makeOutlinedBtn(ctx, "", BORDER_SUBTLE, TEXT_PRIMARY, dp, 48);
-        mixCard.addView(moodBtn);
-
-        EditText promptInput = makeInput(ctx, "Describe tu mezcla. Ej.: indie suave en español", dp);
-        promptInput.setContentDescription("Descripción de la mezcla personalizada");
-        promptInput.setText(DjSettings.getCustomSessionPrompt());
-        mixCard.addView(promptInput);
-        Button updateMixBtn = makeSolidBtn(ctx, "Actualizar mezcla", CONTROL_SURFACE, TEXT_PRIMARY, dp, 48);
-        mixCard.addView(updateMixBtn);
+        LinearLayout ambientQuickRow = new LinearLayout(ctx);
+        ambientQuickRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button midSongToggleBtn = makeOutlinedBtn(ctx, "", BORDER_SUBTLE, TEXT_PRIMARY, dp, 46);
+        midSongToggleBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        Button freqQuickBtn = makeOutlinedBtn(ctx, "", BORDER_SUBTLE, TEXT_PRIMARY, dp, 46);
+        freqQuickBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        addWeighted(ambientQuickRow, midSongToggleBtn, dp);
+        addWeighted(ambientQuickRow, freqQuickBtn, dp);
+        mixCard.addView(ambientQuickRow);
         body.addView(mixCard);
 
-        // Playback controls stay visible while browsing the queue or settings.
+        // Persistent studio controls at the bottom
         LinearLayout transport = new LinearLayout(ctx);
         transport.setOrientation(LinearLayout.VERTICAL);
         transport.setPadding((int) (14 * dp), (int) (6 * dp), (int) (14 * dp), (int) (12 * dp));
@@ -198,19 +203,17 @@ public final class DjConsoleSheet {
         transport.addView(inlineFeedbackTv);
 
         LinearLayout playbackRow = new LinearLayout(ctx);
-        Button primaryBtn = makeGradientPrimaryBtn(ctx, "Iniciar mezcla", dp, 48);
+        Button primaryBtn = makeGradientPrimaryBtn(ctx, "Activar DJ", dp, 48);
         LinearLayout.LayoutParams primaryLp =
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f);
         primaryLp.setMargins((int) (3 * dp), (int) (3 * dp), (int) (3 * dp), (int) (3 * dp));
         playbackRow.addView(primaryBtn, primaryLp);
-        Button nextBtn = makeSolidBtn(ctx, "Siguiente", CONTROL_SURFACE, TEXT_PRIMARY, dp, 48);
-        addWeighted(playbackRow, nextBtn, dp);
+        Button speakNowBtn = makeSolidBtn(ctx, "Hablar ahora", CONTROL_SURFACE, TEXT_PRIMARY, dp, 48);
+        addWeighted(playbackRow, speakNowBtn, dp);
         transport.addView(playbackRow);
 
         LinearLayout sessionRow = new LinearLayout(ctx);
-        Button speakNowBtn = makeOutlinedBtn(ctx, "Hablar ahora", BORDER_SUBTLE, TEXT_PRIMARY, dp, 48);
-        Button endSessionBtn = makeOutlinedBtn(ctx, "Terminar mezcla", BORDER_SUBTLE, TEXT_SECONDARY, dp, 48);
-        addWeighted(sessionRow, speakNowBtn, dp);
+        Button endSessionBtn = makeOutlinedBtn(ctx, "Desactivar DJ", BORDER_SUBTLE, TEXT_SECONDARY, dp, 46);
         addWeighted(sessionRow, endSessionBtn, dp);
         transport.addView(sessionRow);
         sheet.addView(transport);
@@ -440,6 +443,8 @@ public final class DjConsoleSheet {
         queueCard.addView(trackListContainer);
         boolean[] showHistory = {false};
         Button historyBtn = makeOutlinedBtn(ctx, "Historial", BORDER_SUBTLE, TEXT_PRIMARY, dp, 48);
+        // Hide DJ queue override card in Ambient Host mode (YouTube Music owns the queue!)
+        queueCard.setVisibility(DjSettings.isAllowQueueAutomation() ? View.VISIBLE : View.GONE);
         body.addView(queueCard);
 
         Button soundToggle = makeOutlinedBtn(ctx, "Volúmenes de la mezcla ▾", BORDER_SUBTLE, TEXT_PRIMARY, dp, 48);
@@ -662,36 +667,28 @@ public final class DjConsoleSheet {
                 }
 
                 boolean starting = status == DjOrchestrator.SessionStatus.PREPARING;
-                boolean active = snap != null && snap.sessionActive;
+                boolean active = (snap != null && snap.sessionActive) || DjSettings.isEnabled();
                 boolean paused = status == DjOrchestrator.SessionStatus.PAUSED;
                 if (starting) {
-                    styleSolidBtn(primaryBtn, "Preparando…", 0xFF133330, ACCENT_TURQUOISE, dp);
+                    styleSolidBtn(primaryBtn, "Activando…", 0xFF133330, ACCENT_TURQUOISE, dp);
                 } else {
-                    String label = paused ? "Reanudar" : active ? "Pausar"
-                            : status == DjOrchestrator.SessionStatus.ERROR ? "Reintentar" : "Iniciar mezcla";
+                    String label = paused ? "Reanudar DJ" : active ? "Pausar DJ"
+                            : status == DjOrchestrator.SessionStatus.ERROR ? "Reintentar" : "Activar DJ";
                     styleGradientPrimaryBtn(primaryBtn, label, dp);
                 }
                 primaryBtn.setEnabled(!starting);
-                endSessionBtn.setVisibility(starting || active ? View.VISIBLE : View.GONE);
-                setActionEnabled(nextBtn, !starting && !isTransitioning && (active || (cur != null && cur.isValid())));
+                sessionRow.setVisibility(starting || active ? View.VISIBLE : View.GONE);
                 setActionEnabled(speakNowBtn, !starting && !paused && !isSpeaking);
 
-                DjSettings.MusicMode mode = DjSettings.getMusicMode();
-                for (Map.Entry<DjSettings.MusicMode, Button> entry : quickButtons.entrySet()) {
-                    styleMixChoice(entry.getValue(), mode == entry.getKey(), !starting, dp);
+                DjSettings.Mood curMood = DjSettings.getSessionMood();
+                for (Map.Entry<DjSettings.Mood, Button> entry : quickMoodButtons.entrySet()) {
+                    styleMixChoice(entry.getValue(), curMood == entry.getKey(), !starting, dp);
                 }
-                boolean moreSelected = !quickButtons.containsKey(mode);
-                moreModesBtn.setText(moreSelected ? mode.labelEs + " ▾" : "Más modos ▾");
-                styleMixChoice(moreModesBtn, moreSelected, !starting, dp);
-
-                boolean custom = mode == DjSettings.MusicMode.CUSTOM_AI_SESSION;
-                promptInput.setVisibility(custom ? View.VISIBLE : View.GONE);
-                updateMixBtn.setVisibility(active && custom ? View.VISIBLE : View.GONE);
-                setActionEnabled(updateMixBtn, !preparing);
-
-                moodBtn.setVisibility(mode == DjSettings.MusicMode.MOOD_SESSION ? View.VISIBLE : View.GONE);
-                moodBtn.setText(DjSettings.getSessionMood().labelEs + " ▾");
-                setActionEnabled(moodBtn, !starting);
+                boolean midOn = DjSettings.isAllowMidSongInterrupt();
+                midSongToggleBtn.setText(midOn ? "Medio tema: Sí" : "Medio tema: No");
+                styleMixChoice(midSongToggleBtn, midOn, true, dp);
+                freqQuickBtn.setText("Ritmo: " + shortFreqLabel(DjSettings.getFrequency()) + " ▾");
+                queueCard.setVisibility(DjSettings.isAllowQueueAutomation() ? View.VISIBLE : View.GONE);
 
                 // 6. Sync sliders ONLY when user is not dragging them
                 if (!draggingVoice[0]) {
@@ -733,37 +730,35 @@ public final class DjConsoleSheet {
             applyLiveUi.run();
         });
 
-        java.util.function.Consumer<DjSettings.MusicMode> chooseMix = mode -> {
-            if (DjSettings.getMusicMode() == mode) return;
-            DjSettings.setMusicMode(mode);
-            if (orch != null && mode != DjSettings.MusicMode.CUSTOM_AI_SESSION) {
-                orch.requestReplanAsync("mix_mode_changed");
-            }
+        quickMoodButtons.forEach((mood, button) -> button.setOnClickListener(v -> {
+            DjSettings.setSessionMood(mood);
+            showInlineStatus(inlineFeedbackTv, "Ambiente del DJ: " + mood.labelEs);
             applyLiveUi.run();
-        };
-        quickButtons.forEach((mode, button) -> button.setOnClickListener(v -> chooseMix.accept(mode)));
+        }));
 
-        DjSettings.MusicMode[] moreModes = {
-                DjSettings.MusicMode.THROWBACK, DjSettings.MusicMode.SURPRISE_ME, DjSettings.MusicMode.FLOW_MIX
-        };
-        String[] moreLabels = new String[moreModes.length];
-        for (int i = 0; i < moreModes.length; i++) moreLabels[i] = moreModes[i].labelEs;
-        moreModesBtn.setOnClickListener(v -> new AlertDialog.Builder(ctx)
-                .setTitle("Más mezclas")
-                .setItems(moreLabels, (picker, which) -> chooseMix.accept(moreModes[which]))
-                .setNegativeButton("Cancelar", null)
-                .show());
+        midSongToggleBtn.setOnClickListener(v -> {
+            boolean next = !DjSettings.isAllowMidSongInterrupt();
+            DjSettings.setAllowMidSongInterrupt(next);
+            showInlineStatus(inlineFeedbackTv, next
+                    ? "El DJ intervendrá también en medio de las canciones"
+                    : "El DJ hablará solo al cambiar de canción");
+            applyLiveUi.run();
+        });
 
-        DjSettings.Mood[] moods = DjSettings.Mood.values();
-        String[] moodLabels = new String[moods.length];
-        for (int i = 0; i < moods.length; i++) moodLabels[i] = moods[i].labelEs;
-        moodBtn.setOnClickListener(v -> new AlertDialog.Builder(ctx)
-                .setTitle("Ambiente de la mezcla")
-                .setSingleChoiceItems(moodLabels, DjSettings.getSessionMood().ordinal(), (picker, which) -> {
-                    picker.dismiss();
-                    if (DjSettings.getSessionMood() == moods[which]) return;
-                    DjSettings.setSessionMood(moods[which]);
-                    if (orch != null) orch.requestReplanAsync("mood_changed");
+        DjSettings.Frequency[] freqChoices = {
+                DjSettings.Frequency.EVERY_TRACK,
+                DjSettings.Frequency.VERY_FREQUENT,
+                DjSettings.Frequency.FREQUENT,
+                DjSettings.Frequency.MODERATE,
+                DjSettings.Frequency.ON_DEMAND
+        };
+        String[] freqChoiceLabels = new String[freqChoices.length];
+        for (int i = 0; i < freqChoices.length; i++) freqChoiceLabels[i] = freqChoices[i].labelEs;
+        freqQuickBtn.setOnClickListener(v -> new AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("¿Qué tan seguido habla el DJ?")
+                .setItems(freqChoiceLabels, (picker, which) -> {
+                    DjSettings.setFrequency(freqChoices[which]);
+                    showInlineStatus(inlineFeedbackTv, "Ritmo: " + freqChoices[which].labelEs);
                     applyLiveUi.run();
                 })
                 .setNegativeButton("Cancelar", null)
@@ -773,30 +768,23 @@ public final class DjConsoleSheet {
             showInlineStatus(inlineFeedbackTv, msg);
             applyLiveUi.run();
         });
-        Runnable startMix = () -> {
-            if (DjSettings.getMusicMode() == DjSettings.MusicMode.CUSTOM_AI_SESSION) {
-                core.startCustomAiSessionAsync(promptInput.getText().toString(), mixResult);
-            } else {
-                core.startDjSessionAsync(mixResult);
-            }
-        };
-        updateMixBtn.setOnClickListener(v -> core.startCustomAiSessionAsync(promptInput.getText().toString(), mixResult));
 
         // Button Handlers
         primaryBtn.setOnClickListener(v -> {
             if (orch != null && orch.isSessionPaused()) {
                 core.resumeDjSession();
-            } else if (orch != null && orch.isSessionActive()) {
+                showInlineStatus(inlineFeedbackTv, "DJ reanudado");
+            } else if ((orch != null && orch.isSessionActive()) || DjSettings.isEnabled()) {
                 core.pauseDjSession();
+                showInlineStatus(inlineFeedbackTv, "DJ en pausa · tu música sigue");
             } else {
-                showInlineStatus(inlineFeedbackTv, "Preparando mezcla…");
-                startMix.run();
+                core.startDjSessionAsync(mixResult);
             }
         });
 
         endSessionBtn.setOnClickListener(v -> {
             core.endDjSession();
-            showInlineStatus(inlineFeedbackTv, "Sesión DJ terminada");
+            showInlineStatus(inlineFeedbackTv, "DJ desactivado");
         });
 
         speakNowBtn.setOnClickListener(v -> {
@@ -805,12 +793,6 @@ public final class DjConsoleSheet {
                 showInlineStatus(inlineFeedbackTv, msg);
                 applyLiveUi.run();
             }));
-        });
-
-        nextBtn.setOnClickListener(v -> {
-            String msg = core.playNextPlannedTrack();
-            showInlineStatus(inlineFeedbackTv, msg);
-            applyLiveUi.run();
         });
 
         final DjOrchestrator.SessionListener sessionListener = snapshot -> main.post(applyLiveUi);
@@ -1197,6 +1179,19 @@ public final class DjConsoleSheet {
         lp.setMargins(m, m, m, m);
         b.setLayoutParams(lp);
         row.addView(b);
+    }
+
+    private static String shortFreqLabel(DjSettings.Frequency f) {
+        if (f == null) return "Cada 2";
+        switch (f) {
+            case EVERY_TRACK: return "Cada tema";
+            case VERY_FREQUENT: return "Cada 2";
+            case FREQUENT: return "Cada 3";
+            case MODERATE: return "Cada 4";
+            case ON_DEMAND: return "Manual";
+            case SILENT: return "Silencio";
+            default: return "Auto";
+        }
     }
 
     private static String formatTime(long ms) {

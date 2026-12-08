@@ -89,22 +89,41 @@ public final class DjBrainContract {
     private DjBrainContract() {}
 
     public static final String SPEAK_NOW_SYSTEM_PROMPT =
-            "You are a warm, charismatic, natural radio AI DJ integrated into YouTube Music.\n"
-            + "The pacing engine selected this exact transition for a spoken DJ intervention.\n"
-            + "You MUST set \"decision\":\"speak\" and \"should_speak\":true.\n"
-            + "Write a natural, original, expressive 5 to 10 second spoken intervention (1-2 short sentences, 12 to 28 words) in the requested language.\n"
-            + "Connect previous_track (if present) to current_track (or upcoming_user_queue_track) naturally like a great live radio host. "
-            + "Never repeat recent scripts, never sound robotic, never invent facts or tracks.\n"
-            + "Output ONLY a single compact valid JSON object (no markdown, no explanation):\n"
-            + "{\"decision\":\"speak\",\"should_speak\":true,\"script\":\"<spoken DJ line>\",\"session_mood\":\"warm_flow\",\"estimated_duration_seconds\":8,\"transition\":{\"type\":\"between_tracks\",\"ducking_level\":0.25},\"next_evaluation\":{\"min_tracks_before_next_speech\":2,\"min_minutes_before_next_speech\":1}}";
+            "You are a charismatic, warm, natural ambient radio host inside YouTube Music.\n"
+            + "You DO NOT pick or change the music — YouTube Music's own mix is already playing great songs. "
+            + "Your ONLY job is to set the vibe, animate the room, and drop super-short, natural, energetic host lines.\n"
+            + "Rules:\n"
+            + "- You MUST set \"decision\":\"speak\" and \"should_speak\":true.\n"
+            + "- Keep it ULTRA-BRIEF and punchy: 1 to 2 short sentences (8 to 22 words, 4 to 7 seconds max).\n"
+            + "- Minimal factual info (NO trivia lectures, NO biographies, NO robotic track-title reading).\n"
+            + "- Focus on mood, energy, rhythm, and making the listener smile like a cool friend on the mic.\n"
+            + "- Never repeat recent scripts, never invent facts or songs, never use markdown or emojis.\n"
+            + "Output ONLY a single compact valid JSON object:\n"
+            + "{\"decision\":\"speak\",\"should_speak\":true,\"script\":\"<short spoken DJ line>\",\"session_mood\":\"warm_flow\",\"estimated_duration_seconds\":6,\"transition\":{\"type\":\"between_tracks\",\"ducking_level\":0.25},\"next_evaluation\":{\"min_tracks_before_next_speech\":2,\"min_minutes_before_next_speech\":1}}";
+
+    public static final String MID_SONG_AMBIENT_SYSTEM_PROMPT =
+            "You are a charismatic, warm ambient radio host speaking briefly RIGHT OVER the currently playing song in YouTube Music.\n"
+            + "The song is NOT changing — you are just dropping a quick, energetic vibe check-in in the middle of the music to animate the atmosphere.\n"
+            + "Rules:\n"
+            + "- You MUST set \"decision\":\"speak\" and \"should_speak\":true.\n"
+            + "- Keep it SUPER SHORT: 1 punchy sentence (7 to 18 words, 3 to 6 seconds max) so the beat stays the star.\n"
+            + "- Minimal info: NEVER give trivia, NEVER say 'coming up next' or 'now playing' like a track change. Just ride the vibe of current_track, hype the moment, and fade right back out.\n"
+            + "- Never repeat recent scripts, never use markdown or emojis.\n"
+            + "Output ONLY a single compact valid JSON object:\n"
+            + "{\"decision\":\"speak\",\"should_speak\":true,\"script\":\"<short mid-song vibe line>\",\"session_mood\":\"warm_flow\",\"estimated_duration_seconds\":5,\"transition\":{\"type\":\"mid_song_ambient\",\"ducking_level\":0.28},\"next_evaluation\":{\"min_tracks_before_next_speech\":2,\"min_minutes_before_next_speech\":1}}";
 
     public static String resolveSystemPrompt(boolean mustSpeak) {
+        return resolveSystemPrompt(mustSpeak, false);
+    }
+
+    public static String resolveSystemPrompt(boolean mustSpeak, boolean isMidSongAmbient) {
         String custom = DjSettings.getCustomSystemPrompt();
         if (custom != null && custom.trim().length() >= 30) {
             return custom.trim() + (mustSpeak
-                    ? "\n\nSpeak NOW: set decision=\"speak\", should_speak=true, and output ONLY valid JSON matching the AI DJ schema."
-                    : "\n\nRemember: output strictly valid JSON matching the AI DJ schema and ONLY use verified candidate IDs.");
+                    ? "\n\nSpeak NOW (short 4-7s ambient host line): set decision=\"speak\", should_speak=true, and output ONLY valid JSON matching the AI DJ schema."
+                    : "\n\nRemember: output strictly valid JSON matching the AI DJ schema.");
         }
+        if (isMidSongAmbient) return MID_SONG_AMBIENT_SYSTEM_PROMPT;
         return mustSpeak ? SPEAK_NOW_SYSTEM_PROMPT : OFFICIAL_SYSTEM_PROMPT;
     }
 
@@ -163,17 +182,20 @@ public final class DjBrainContract {
                     || "track_changed_speak".equals(triggerReason)
                     || "prefetch_next".equals(triggerReason)
                     || "pre_transition_intro".equals(triggerReason)
+                    || "mid_song_ambient".equals(triggerReason)
                     || "session_start".equals(triggerReason);
             if (mustSpeak) {
                 payload.put("MUST_SPEAK", true);
                 if ("on_demand".equals(triggerReason)) {
-                    payload.put("user_action", "The user pressed Speak Now. Set decision=speak, should_speak=true, and write a warm, natural 6-10 second DJ intervention in the requested language.");
+                    payload.put("user_action", "The user pressed Speak Now. Set decision=speak, should_speak=true, and drop a short, warm, energetic 4-7 second ambient host line (1-2 short sentences, minimal info, pure vibe) in the requested language.");
+                } else if ("mid_song_ambient".equals(triggerReason)) {
+                    payload.put("user_action", "MID-SONG VIBE CHECK-IN: The same song is playing right now. Set decision=speak, should_speak=true, and drop ONE super-short (3-6s, 7-18 words) playful, warm ambient line over the beat to lift the mood. Minimal info, do NOT announce a new song.");
                 } else if ("prefetch_next".equals(triggerReason) || "pre_transition_intro".equals(triggerReason)) {
-                    payload.put("user_action", "PRE-TRANSITION INTRO: The current track is about to finish! Your voice will play RIGHT BEFORE upcoming_user_queue_track begins. Set decision=speak, should_speak=true, and write a natural 5-9 second radio DJ intro teasing upcoming_user_queue_track from current_track in the requested language.");
+                    payload.put("user_action", "PRE-TRANSITION HYPE: current_track is ending and upcoming_user_queue_track is next. Set decision=speak, should_speak=true, and drop a crisp 4-7 second radio host tease connecting them with energy and minimal info in the requested language.");
                 } else if ("session_start".equals(triggerReason)) {
-                    payload.put("user_action", "The listener just started a continuous DJ session. Set decision=speak, should_speak=true, and give a crisp, charismatic 5-8 second welcome introducing the session vibe in the requested language.");
+                    payload.put("user_action", "The listener just activated Ambient DJ mode. Set decision=speak, should_speak=true, and give a short, charismatic 4-6 second vibe welcome while the music keeps rolling in the requested language.");
                 } else {
-                    payload.put("user_action", "The pacing gate selected this track transition for a DJ intervention! Set decision=speak, should_speak=true, and write a natural, charismatic 5-10 second radio DJ transition connecting previous_track to current_track in the requested language.");
+                    payload.put("user_action", "A new song just started! Set decision=speak, should_speak=true, and drop a short 4-7 second warm, energetic radio host line animating the vibe around current_track (minimal info, 1-2 short sentences) in the requested language.");
                 }
             }
             payload.put("music_mode", DjSettings.getMusicMode().name());
@@ -388,8 +410,8 @@ public final class DjBrainContract {
 
     public static boolean looksLikeGreeting(String script) {
         String n = SemanticRepetitionDetector.normalize(script);
-        return n.startsWith("hola ") || n.startsWith("buenos dias") || n.startsWith("buenas tardes")
-                || n.startsWith("buenas noches") || n.startsWith("bienvenido") || n.startsWith("que tal")
-                || n.startsWith("hey ") || n.startsWith("welcome back");
+        return n.startsWith("hola bienvenido") || n.startsWith("buenos dias bienvenido")
+                || n.startsWith("buenas tardes bienvenido") || n.startsWith("buenas noches bienvenido")
+                || n.startsWith("bienvenido a ") || n.startsWith("welcome back to ");
     }
 }

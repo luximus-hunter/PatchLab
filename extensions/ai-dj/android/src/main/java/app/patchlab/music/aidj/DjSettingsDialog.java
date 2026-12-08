@@ -173,23 +173,33 @@ public final class DjSettingsDialog {
                 : "Sin canción activa detectada";
 
         final TextView statusCard = makeCardText(ctx,
-                (DjSettings.isEnabled() ? "● AI DJ ACTIVO" : "○ AI DJ DESACTIVADO")
-                        + "\nCerebro: " + (hasBrain ? brain.name : "Selección local de canciones")
-                        + "\nVoz: " + DjSettings.getVoiceProvider().labelEs
+                (DjSettings.isEnabled() ? "● DJ AMBIENTE ACTIVO" : "○ DJ AMBIENTE DESACTIVADO")
+                        + "\nModo: YouTube Music controla tu música (DJ solo anima)"
+                        + "\nCerebro: " + (hasBrain ? (brain.name + " · " + brain.modelId) : "Frases locales automáticas")
+                        + "\nVoz: " + DjPersonalityEngine.getProfileSummary()
                         + "\nSonando: " + playing,
                 dp);
         root.addView(statusCard);
 
-        Switch enableSw = makeSwitch(ctx, "Activar AI DJ", DjSettings.isEnabled(), dp);
+        Switch enableSw = makeSwitch(ctx, "Activar DJ Ambiente", DjSettings.isEnabled(), dp);
         enableSw.setOnCheckedChangeListener((b, checked) -> {
             core.setEnabled(checked);
-            statusCard.setText((checked ? "● AI DJ ACTIVO" : "○ AI DJ DESACTIVADO")
-                    + "\nCerebro: " + (hasBrain ? brain.name : "Selección local de canciones")
-                    + "\nVoz: " + DjSettings.getVoiceProvider().labelEs
+            statusCard.setText((checked ? "● DJ AMBIENTE ACTIVO" : "○ DJ AMBIENTE DESACTIVADO")
+                    + "\nModo: YouTube Music controla tu música (DJ solo anima)"
+                    + "\nCerebro: " + (hasBrain ? (brain.name + " · " + brain.modelId) : "Frases locales automáticas")
+                    + "\nVoz: " + DjPersonalityEngine.getProfileSummary()
                     + "\nSonando: " + playing);
-            toast(ctx, checked ? "AI DJ activado" : "AI DJ desactivado");
+            toast(ctx, checked ? "DJ Ambiente activado" : "DJ Ambiente desactivado");
         });
         root.addView(enableSw);
+
+        Switch midSongSw = makeSwitch(ctx, "Intervenir también en medio de las canciones",
+                DjSettings.isAllowMidSongInterrupt(), dp);
+        midSongSw.setOnCheckedChangeListener((b, checked) -> {
+            DjSettings.setAllowMidSongInterrupt(checked);
+            toast(ctx, checked ? "Intervenciones en medio de temas activadas" : "Solo hablará al cambiar de canción");
+        });
+        root.addView(midSongSw);
 
         // Quick Action Row: Speak Now + Feedback Panel
         LinearLayout actionRow = new LinearLayout(ctx);
@@ -462,23 +472,61 @@ public final class DjSettingsDialog {
         TextView localHelp = makeCardText(ctx,
                 "Usa una voz instalada en Android. Descarga el idioma en los ajustes de texto a voz del dispositivo.", dp);
         root.addView(localHelp);
-        LinearLayout geminiForm = new LinearLayout(ctx);
-        geminiForm.setOrientation(LinearLayout.VERTICAL);
-        root.addView(geminiForm);
-        geminiForm.addView(makeLabel(ctx, "Clave API de Gemini", dp));
-        EditText geminiKey = makePasswordInput(ctx, "Clave de la voz principal", dp);
-        geminiForm.addView(geminiKey);
 
-        geminiForm.addView(makeLabel(ctx, "Clave API de Deepgram", dp));
-        EditText deepgramKey = makePasswordInput(ctx, "Clave de la voz de respaldo", dp);
-        geminiForm.addView(deepgramKey);
-        geminiForm.addView(makeCardText(ctx, "Deepgram usa Aura 2 cuando Gemini agota la cuota o falla temporalmente.", dp));
+        // Cloud Voice Form (Deepgram Aura-2 + Gemini TTS with bidirectional backup!)
+        LinearLayout cloudVoiceForm = new LinearLayout(ctx);
+        cloudVoiceForm.setOrientation(LinearLayout.VERTICAL);
+        root.addView(cloudVoiceForm);
+
+        cloudVoiceForm.addView(makeLabel(ctx, "Clave API de Deepgram (principal o respaldo)", dp));
+        EditText deepgramKey = makePasswordInput(ctx, "Clave API de Deepgram", dp);
+        cloudVoiceForm.addView(deepgramKey);
+
+        cloudVoiceForm.addView(makeLabel(ctx, "Voz Deepgram Aura-2 (Español)", dp));
+        DjSettings.DeepgramVoiceOption[] dgEsOpts = DjSettings.DEEPGRAM_VOICES_ES;
+        String[] dgEsLabels = new String[dgEsOpts.length];
+        int dgEsSel = 0;
+        String savedDgEs = DjSettings.getDeepgramVoiceEs();
+        for (int i = 0; i < dgEsOpts.length; i++) {
+            dgEsLabels[i] = dgEsOpts[i].labelEs;
+            if (dgEsOpts[i].modelId.equalsIgnoreCase(savedDgEs)) dgEsSel = i;
+        }
+        Spinner dgEsSp = makeSpinner(ctx, dgEsLabels, dgEsSel, dp);
+        dgEsSp.setOnItemSelectedListener(onSelect(pos -> DjSettings.setDeepgramVoiceEs(dgEsOpts[pos].modelId)));
+        cloudVoiceForm.addView(dgEsSp);
+
+        cloudVoiceForm.addView(makeLabel(ctx, "Voz Deepgram Aura-2 (Inglés)", dp));
+        DjSettings.DeepgramVoiceOption[] dgEnOpts = DjSettings.DEEPGRAM_VOICES_EN;
+        String[] dgEnLabels = new String[dgEnOpts.length];
+        int dgEnSel = 0;
+        String savedDgEn = DjSettings.getDeepgramVoiceEn();
+        for (int i = 0; i < dgEnOpts.length; i++) {
+            dgEnLabels[i] = dgEnOpts[i].labelEs;
+            if (dgEnOpts[i].modelId.equalsIgnoreCase(savedDgEn)) dgEnSel = i;
+        }
+        Spinner dgEnSp = makeSpinner(ctx, dgEnLabels, dgEnSel, dp);
+        dgEnSp.setOnItemSelectedListener(onSelect(pos -> DjSettings.setDeepgramVoiceEn(dgEnOpts[pos].modelId)));
+        cloudVoiceForm.addView(dgEnSp);
+
+        cloudVoiceForm.addView(makeLabel(ctx, "Clave API de Gemini TTS (principal o respaldo)", dp));
+        EditText geminiKey = makePasswordInput(ctx, "Clave API de Gemini TTS", dp);
+        cloudVoiceForm.addView(geminiKey);
+
+        Switch cloudFallbackSw = makeSwitch(ctx, "Respaldo automático entre Deepgram y Gemini ante cualquier fallo",
+                DjSettings.isCloudVoiceFallbackEnabled(), dp);
+        cloudFallbackSw.setOnCheckedChangeListener((b, c) -> DjSettings.setCloudVoiceFallbackEnabled(c));
+        cloudVoiceForm.addView(cloudFallbackSw);
+
+        Switch cloudLocalFallbackSw = makeSwitch(ctx, "Usar voz de Android si fallan las APIs en la nube",
+                DjSettings.isLocalVoiceFallbackEnabled(), dp);
+        cloudLocalFallbackSw.setOnCheckedChangeListener((b, c) -> DjSettings.setLocalVoiceFallbackEnabled(c));
+        cloudVoiceForm.addView(cloudLocalFallbackSw);
 
         LinearLayout geminiModels = new LinearLayout(ctx);
         geminiModels.setOrientation(LinearLayout.VERTICAL);
         geminiModels.setVisibility(View.GONE);
-        geminiForm.addView(makeCollapsibleToggle(ctx, "▸ Modelo y voz de Gemini", "▾ Ocultar modelo y voz", geminiModels, dp));
-        geminiForm.addView(geminiModels);
+        cloudVoiceForm.addView(makeCollapsibleToggle(ctx, "▸ Modelo y voz de Gemini", "▾ Ocultar modelo y voz", geminiModels, dp));
+        cloudVoiceForm.addView(geminiModels);
         EditText geminiModel = makeInput(ctx, "Modelo TTS", dp);
         geminiModel.setText(DjSettings.getGeminiTtsModel());
         geminiModels.addView(geminiModel);
@@ -505,7 +553,7 @@ public final class DjSettingsDialog {
         EditText voiceKeyEt = makePasswordInput(ctx, "Clave API de voz", dp);
         remoteForm.addView(voiceKeyEt);
         remoteForm.addView(makeCardText(ctx, "Ejemplo: un servidor Kokoro con una voz en español y salida WAV.", dp));
-        Switch localFallback = makeSwitch(ctx, "Usar voz de Android si la API agota la cuota",
+        Switch localFallback = makeSwitch(ctx, "Usar voz de Android si la API falla",
                 DjSettings.isLocalVoiceFallbackEnabled(), dp);
         localFallback.setOnCheckedChangeListener((b, c) -> DjSettings.setLocalVoiceFallbackEnabled(c));
         remoteForm.addView(localFallback);
@@ -525,13 +573,15 @@ public final class DjSettingsDialog {
 
         Runnable updateVoiceFields = () -> {
             DjSettings.VoiceProvider selected = providers[voiceSp.getSelectedItemPosition()];
+            boolean isCloud = selected == DjSettings.VoiceProvider.DEEPGRAM
+                    || selected == DjSettings.VoiceProvider.GOOGLE_GEMINI;
             remoteForm.setVisibility(selected == DjSettings.VoiceProvider.OPENAI_COMPATIBLE_TTS ? View.VISIBLE : View.GONE);
-            geminiForm.setVisibility(selected == DjSettings.VoiceProvider.GOOGLE_GEMINI ? View.VISIBLE : View.GONE);
+            cloudVoiceForm.setVisibility(isCloud ? View.VISIBLE : View.GONE);
             localHelp.setVisibility(selected == DjSettings.VoiceProvider.ANDROID_LOCAL ? View.VISIBLE : View.GONE);
             geminiKey.setHint(DjSecurity.hasSecret(DjSecurity.SLOT_VOICE_KEY)
-                    ? "Clave guardada · escribe para cambiarla" : "Clave de la voz principal");
+                    ? "Clave Gemini guardada · escribe para cambiarla" : "Pega tu clave de Gemini TTS");
             deepgramKey.setHint(DjSecurity.hasSecret(DjSecurity.SLOT_DEEPGRAM_VOICE_KEY)
-                    ? "Clave guardada · escribe para cambiarla" : "Clave de la voz de respaldo");
+                    ? "Clave Deepgram guardada · escribe para cambiarla" : "Pega tu clave de Deepgram Aura-2");
             voiceKeyEt.setHint(DjSecurity.hasSecret(DjSecurity.SLOT_CUSTOM_VOICE_KEY)
                     ? "Clave guardada · escribe para cambiarla" : "Clave API (si tu servidor la requiere)");
         };
@@ -547,20 +597,18 @@ public final class DjSettingsDialog {
         TextView voiceResTv = makeCardText(ctx, "", dp);
         java.util.function.BooleanSupplier saveVoice = () -> {
             DjSettings.VoiceProvider selected = providers[voiceSp.getSelectedItemPosition()];
-            if (selected == DjSettings.VoiceProvider.GOOGLE_GEMINI) {
-                String model = geminiModel.getText().toString().trim();
-                String voice = geminiVoice.getText().toString().trim();
-                if (model.isEmpty() || voice.isEmpty()) {
-                    voiceResTv.setText("Escribe el modelo y la voz de Gemini.");
-                    return false;
-                }
+            if (selected == DjSettings.VoiceProvider.DEEPGRAM || selected == DjSettings.VoiceProvider.GOOGLE_GEMINI) {
                 if (!saveVoiceKey(geminiKey, DjSecurity.SLOT_VOICE_KEY)
                         || !saveVoiceKey(deepgramKey, DjSecurity.SLOT_DEEPGRAM_VOICE_KEY)) {
                     voiceResTv.setText("No se pudo guardar la clave de voz en Android.");
                     return false;
                 }
-                DjSettings.setGeminiTtsModel(model);
-                DjSettings.setGeminiVoiceName(voice);
+                DjSettings.setDeepgramVoiceEs(dgEsOpts[dgEsSp.getSelectedItemPosition()].modelId);
+                DjSettings.setDeepgramVoiceEn(dgEnOpts[dgEnSp.getSelectedItemPosition()].modelId);
+                String model = geminiModel.getText().toString().trim();
+                String voice = geminiVoice.getText().toString().trim();
+                if (!model.isEmpty()) DjSettings.setGeminiTtsModel(model);
+                if (!voice.isEmpty()) DjSettings.setGeminiVoiceName(voice);
                 updateVoiceFields.run();
             } else if (selected == DjSettings.VoiceProvider.OPENAI_COMPATIBLE_TTS) {
                 String endpoint = voiceEndpointEt.getText().toString().trim();
@@ -598,7 +646,7 @@ public final class DjSettingsDialog {
         voiceBtnRow.setOrientation(LinearLayout.HORIZONTAL);
         Button saveVoiceBtn = makeBtn(ctx, "Guardar voz", ACCENT, dp);
         saveVoiceBtn.setOnClickListener(v -> {
-            if (saveVoice.getAsBoolean()) voiceResTv.setText("Voz guardada: " + DjSettings.getVoiceProvider().labelEs);
+            if (saveVoice.getAsBoolean()) voiceResTv.setText("✓ Voz guardada: " + DjPersonalityEngine.getProfileSummary());
         });
         Button testVoiceBtn = makeBtn(ctx, "Probar voz", ACCENT_BLUE, dp);
         testVoiceBtn.setOnClickListener(v -> {
@@ -607,20 +655,20 @@ public final class DjSettingsDialog {
             voiceResTv.setText("Generando una muestra…");
             core.testVoiceAsync(false, (ok, msg) -> main.post(() -> {
                 testVoiceBtn.setEnabled(true);
-                voiceResTv.setText(msg);
+                voiceResTv.setText((ok ? "✓ " : "⚠ ") + msg);
             }));
         });
-        Button testDeepgramBtn = makeBtn(ctx, "Probar Deepgram", BTN_DARK, dp);
+        Button testDeepgramBtn = makeBtn(ctx, "Probar Deepgram Aura-2", BTN_DARK, dp);
         testDeepgramBtn.setOnClickListener(v -> {
             if (!saveVoice.getAsBoolean()) return;
             testDeepgramBtn.setEnabled(false);
-            voiceResTv.setText("Generando muestra con Deepgram…");
+            voiceResTv.setText("Generando muestra con Deepgram Aura-2…");
             core.testVoiceAsync(true, (ok, msg) -> main.post(() -> {
                 testDeepgramBtn.setEnabled(true);
-                voiceResTv.setText(msg);
+                voiceResTv.setText((ok ? "✓ " : "⚠ ") + msg);
             }));
         });
-        geminiForm.addView(testDeepgramBtn);
+        cloudVoiceForm.addView(testDeepgramBtn);
         addWeighted(voiceBtnRow, saveVoiceBtn, dp);
         addWeighted(voiceBtnRow, testVoiceBtn, dp);
         root.addView(voiceBtnRow);
