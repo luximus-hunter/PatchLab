@@ -1,3 +1,9 @@
+## [0.24.0](https://github.com/stivencop-lab/PatchLab/compare/v0.23.0...v0.24.0) (2026-12-08)
+
+### ✨ New Features
+
+* **music:** real between-songs AI DJ mixing, draggable DJ pill, unified PatchLab hub & full Premium/Upgrade removal ([#36](https://github.com/stivencop-lab/PatchLab/issues/36)) ([4dc07e1](https://github.com/stivencop-lab/PatchLab/commit/4dc07e15b69dbc2ed6e69c92720daba880111116))
+
 ## [0.23.0](https://github.com/stivencop-lab/PatchLab/compare/v0.22.0...v0.23.0) (2026-12-08)
 
 ### ✨ New Features
