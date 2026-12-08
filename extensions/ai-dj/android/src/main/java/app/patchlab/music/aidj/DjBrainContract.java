@@ -161,13 +161,17 @@ public final class DjBrainContract {
             payload.put("speech_allowed_now", speechAllowedNow);
             boolean mustSpeak = "on_demand".equals(triggerReason)
                     || "track_changed_speak".equals(triggerReason)
-                    || "prefetch_next".equals(triggerReason);
+                    || "prefetch_next".equals(triggerReason)
+                    || "pre_transition_intro".equals(triggerReason)
+                    || "session_start".equals(triggerReason);
             if (mustSpeak) {
                 payload.put("MUST_SPEAK", true);
                 if ("on_demand".equals(triggerReason)) {
                     payload.put("user_action", "The user pressed Speak Now. Set decision=speak, should_speak=true, and write a warm, natural 6-10 second DJ intervention in the requested language.");
-                } else if ("prefetch_next".equals(triggerReason)) {
-                    payload.put("user_action", "Anticipated track transition! Set decision=speak, should_speak=true, and write a smooth 5-10 second radio DJ intro connecting current_track to upcoming_user_queue_track in the requested language.");
+                } else if ("prefetch_next".equals(triggerReason) || "pre_transition_intro".equals(triggerReason)) {
+                    payload.put("user_action", "PRE-TRANSITION INTRO: The current track is about to finish! Your voice will play RIGHT BEFORE upcoming_user_queue_track begins. Set decision=speak, should_speak=true, and write a natural 5-9 second radio DJ intro teasing upcoming_user_queue_track from current_track in the requested language.");
+                } else if ("session_start".equals(triggerReason)) {
+                    payload.put("user_action", "The listener just started a continuous DJ session. Set decision=speak, should_speak=true, and give a crisp, charismatic 5-8 second welcome introducing the session vibe in the requested language.");
                 } else {
                     payload.put("user_action", "The pacing gate selected this track transition for a DJ intervention! Set decision=speak, should_speak=true, and write a natural, charismatic 5-10 second radio DJ transition connecting previous_track to current_track in the requested language.");
                 }

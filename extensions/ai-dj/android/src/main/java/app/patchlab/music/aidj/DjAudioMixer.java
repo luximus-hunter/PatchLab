@@ -50,6 +50,10 @@ public final class DjAudioMixer {
         return currentMultiplier;
     }
 
+    public boolean isDucking() {
+        return currentMultiplier < 0.98f;
+    }
+
     public int getActiveTrackCount() {
         pruneDeadRefs();
         return musicTracks.size() + mediaPlayers.size();

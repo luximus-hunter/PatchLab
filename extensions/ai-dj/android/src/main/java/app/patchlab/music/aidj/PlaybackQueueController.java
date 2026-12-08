@@ -2,66 +2,596 @@ package app.patchlab.music.aidj;
 
 import android.content.Context;
 import android.content.Intent;
+import android.media.MediaDescription;
+import android.media.session.MediaController;
+import android.media.session.MediaSession;
 import android.net.Uri;
+import android.os.Bundle;
 import android.util.Log;
 
-import java.util.ArrayDeque;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
-import java.util.Deque;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Manages the AI DJ's validated planned track block and performs authorized playback handoff
- * inside YouTube Music via internal `Intent.ACTION_VIEW` targeted strictly at this app's package.
- * Never alters YouTube Music's private obfuscated manual queue directly without user opt-in.
+ * Manages the continuous AI DJ session track block and performs background-safe playback control
+ * via YouTube Music's live in-process MediaSession (MediaController.TransportControls).
+ *
+ * Verified on YouTube Music 9.47.53 (MusicMediaSessionCallback / Lhej):
+ * - pause(), play(), skipToNext(), skipToQueueItem(id), and playFromUri(uri, extras) are all
+ *   supported in-process without opening MusicActivity on every song.
+ * - Tracks are ONLY marked played/active after the player confirms playback via onMetadataChanged.
+ * - If an advance attempt fails, remaining UP_NEXT tracks are preserved intact.
  */
 public final class PlaybackQueueController {
     private static final String TAG = "PatchLabAiDjQueue";
 
-    private final Deque<MusicCandidateRetrieval.CandidateTrack> plannedQueue = new ArrayDeque<>();
+    public enum TrackStatus {
+        PLAYED,
+        PLAYING,
+        PENDING_CONFIRMATION,
+        UP_NEXT,
+        FAILED
+    }
 
-    public synchronized void replacePlannedBlock(List<MusicCandidateRetrieval.CandidateTrack> validated) {
-        plannedQueue.clear();
-        if (validated != null) {
-            for (MusicCandidateRetrieval.CandidateTrack c : validated) {
-                if (c != null && MusicCandidateRetrieval.isValidVideoId(c.videoId)) {
-                    plannedQueue.addLast(c);
-                }
+    public static final class SessionTrack {
+        public final long uid;
+        public final String videoId;
+        public final long queueId;
+        public final String title;
+        public final String artist;
+        public final String source;
+        public final boolean isDiscovery;
+        public final TrackStatus status;
+
+        public SessionTrack(
+                long uid,
+                String videoId,
+                long queueId,
+                String title,
+                String artist,
+                String source,
+                boolean isDiscovery,
+                TrackStatus status
+        ) {
+            this.uid = uid;
+            this.videoId = videoId == null ? "" : videoId;
+            this.queueId = queueId;
+            this.title = title == null ? "" : title;
+            this.artist = artist == null ? "" : artist;
+            this.source = source == null ? "dj" : source;
+            this.isDiscovery = isDiscovery;
+            this.status = status == null ? TrackStatus.UP_NEXT : status;
+        }
+
+        public SessionTrack withStatus(TrackStatus nextStatus) {
+            return new SessionTrack(uid, videoId, queueId, title, artist, source, isDiscovery, nextStatus);
+        }
+
+        public String dedupKey() {
+            if (MusicCandidateRetrieval.isValidVideoId(videoId)) {
+                return "vid:" + videoId;
             }
+            if (queueId >= 0) {
+                return "qid:" + queueId + "|" + title.toLowerCase(Locale.ROOT).trim();
+            }
+            return "ta:" + title.toLowerCase(Locale.ROOT).trim() + "|" + artist.toLowerCase(Locale.ROOT).trim();
+        }
+
+        public boolean matchesPlayerTrack(DjContextEngine.TrackInfo info) {
+            if (info == null) return false;
+            if (queueId >= 0 && info.queueId >= 0 && queueId == info.queueId) return true;
+            if (MusicCandidateRetrieval.isValidVideoId(videoId) && videoId.equals(info.mediaId)) return true;
+            return info.matchesTrack(videoId, title, artist);
+        }
+
+        public MusicCandidateRetrieval.CandidateTrack toCandidateTrack() {
+            return new MusicCandidateRetrieval.CandidateTrack("", videoId, title, artist, source, isDiscovery);
         }
     }
 
-    public synchronized void clear() {
-        plannedQueue.clear();
+    public static final class AdvanceResult {
+        public final boolean dispatched;
+        public final SessionTrack track;
+        public final String methodUsed;
+        public final String errorReason;
+
+        public AdvanceResult(boolean dispatched, SessionTrack track, String methodUsed, String errorReason) {
+            this.dispatched = dispatched;
+            this.track = track;
+            this.methodUsed = methodUsed == null ? "" : methodUsed;
+            this.errorReason = errorReason == null ? "" : errorReason;
+        }
     }
 
-    public synchronized int size() {
-        return plannedQueue.size();
+    private final AtomicLong uidGen = new AtomicLong(1L);
+    private final List<SessionTrack> sessionTracks = new ArrayList<>();
+    private final Set<String> seenKeys = new HashSet<>();
+
+    private WeakReference<MediaSession> sessionRef = new WeakReference<>(null);
+    private volatile MediaController mediaController;
+
+    private SessionTrack pendingAdvanceTrack = null;
+    private long pendingAdvanceRequestedAtMs = 0L;
+
+    public synchronized void bindMediaSession(Context ctx, MediaSession session) {
+        if (session == null || ctx == null) return;
+        MediaSession current = sessionRef.get();
+        if (current == session && mediaController != null) return;
+        try {
+            MediaSession.Token token = session.getSessionToken();
+            if (token != null) {
+                sessionRef = new WeakReference<>(session);
+                mediaController = new MediaController(ctx.getApplicationContext(), token);
+                Log.i(TAG, "Bound live YouTube Music MediaSession controller");
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "Failed to bind MediaSession: " + t.getClass().getSimpleName());
+        }
     }
 
-    public synchronized MusicCandidateRetrieval.CandidateTrack peekNext() {
-        return plannedQueue.peekFirst();
+    public boolean hasMediaController() {
+        return mediaController != null;
     }
 
-    public synchronized List<MusicCandidateRetrieval.CandidateTrack> snapshot() {
-        return new ArrayList<>(plannedQueue);
+    public List<DjContextEngine.TrackInfo> readLiveMediaSessionQueue() {
+        MediaController mc = mediaController;
+        if (mc == null) return Collections.emptyList();
+        try {
+            List<MediaSession.QueueItem> raw = mc.getQueue();
+            if (raw == null || raw.isEmpty()) return Collections.emptyList();
+            List<DjContextEngine.TrackInfo> out = new ArrayList<>();
+            for (MediaSession.QueueItem qi : raw) {
+                if (qi == null) continue;
+                MediaDescription d = qi.getDescription();
+                if (d == null) continue;
+                String t = DjSecurity.sanitizeMetadata(d.getTitle() != null ? d.getTitle().toString() : "", 120);
+                String a = DjSecurity.sanitizeMetadata(d.getSubtitle() != null ? d.getSubtitle().toString() : "", 100);
+                String id = DjSecurity.sanitizeMetadata(d.getMediaId(), 64);
+                if (!t.isEmpty()) {
+                    out.add(new DjContextEngine.TrackInfo(id, t, a, "", 0L, qi.getQueueId()));
+                }
+            }
+            return out;
+        } catch (Throwable ignored) {
+            return Collections.emptyList();
+        }
     }
 
     /**
-     * Launches the next validated track from the AI DJ planned block inside YouTube Music.
-     * Returns the track launched, or null if queue is empty / automation disabled.
+     * Initializes a new DJ session track list cleanly from an optional active track + verified tracks.
      */
-    public synchronized MusicCandidateRetrieval.CandidateTrack playNextPlannedTrack(Context ctx) {
-        if (ctx == null || !DjSettings.isAllowQueueAutomation()) return null;
-        while (!plannedQueue.isEmpty()) {
-            MusicCandidateRetrieval.CandidateTrack next = plannedQueue.pollFirst();
-            if (next == null || !MusicCandidateRetrieval.isValidVideoId(next.videoId)) continue;
-            if (launchVideoIdInYtm(ctx, next.videoId)) {
-                Log.i(TAG, "Playing validated DJ track: " + next.title + " - " + next.artist + " (" + next.videoId + ")");
-                return next;
+    public synchronized void startSessionBlock(
+            DjContextEngine.TrackInfo activeTrack,
+            List<SessionTrack> upcomingTracks
+    ) {
+        sessionTracks.clear();
+        seenKeys.clear();
+        pendingAdvanceTrack = null;
+        pendingAdvanceRequestedAtMs = 0L;
+
+        if (activeTrack != null && activeTrack.isValid()) {
+            SessionTrack cur = new SessionTrack(
+                    uidGen.getAndIncrement(),
+                    activeTrack.mediaId,
+                    activeTrack.queueId,
+                    activeTrack.title,
+                    activeTrack.artist,
+                    "current",
+                    false,
+                    TrackStatus.PLAYING
+            );
+            sessionTracks.add(cur);
+            seenKeys.add(cur.dedupKey());
+            seenKeys.add(titleArtistKey(cur.title, cur.artist));
+        }
+
+        appendSessionTracksLocked(upcomingTracks);
+    }
+
+    /**
+     * Appends newly verified tracks to the active session without duplicating existing tracks.
+     */
+    public synchronized int appendSessionTracks(List<SessionTrack> moreTracks) {
+        return appendSessionTracksLocked(moreTracks);
+    }
+
+    public synchronized int appendCandidates(List<MusicCandidateRetrieval.CandidateTrack> validated) {
+        if (validated == null || validated.isEmpty()) return 0;
+        List<SessionTrack> converted = new ArrayList<>();
+        for (MusicCandidateRetrieval.CandidateTrack c : validated) {
+            if (c == null || !MusicCandidateRetrieval.isValidVideoId(c.videoId) || c.title == null || c.title.isEmpty()) {
+                continue;
+            }
+            converted.add(new SessionTrack(
+                    uidGen.getAndIncrement(),
+                    c.videoId,
+                    -1L,
+                    c.title,
+                    c.artist,
+                    c.source,
+                    c.isDiscovery,
+                    TrackStatus.UP_NEXT
+            ));
+        }
+        return appendSessionTracksLocked(converted);
+    }
+
+    public synchronized int appendPlayerQueueTracks(List<DjContextEngine.TrackInfo> playerTracks) {
+        if (playerTracks == null || playerTracks.isEmpty()) return 0;
+        List<SessionTrack> converted = new ArrayList<>();
+        for (DjContextEngine.TrackInfo t : playerTracks) {
+            if (t == null || !t.isValid()) continue;
+            converted.add(new SessionTrack(
+                    uidGen.getAndIncrement(),
+                    t.mediaId,
+                    t.queueId,
+                    t.title,
+                    t.artist,
+                    "player_queue",
+                    false,
+                    TrackStatus.UP_NEXT
+            ));
+        }
+        return appendSessionTracksLocked(converted);
+    }
+
+    private int appendSessionTracksLocked(List<SessionTrack> incoming) {
+        if (incoming == null || incoming.isEmpty()) return 0;
+        int added = 0;
+        for (SessionTrack t : incoming) {
+            if (t == null || t.title.isEmpty()) continue;
+            String dk = t.dedupKey();
+            String tak = titleArtistKey(t.title, t.artist);
+            if (seenKeys.contains(dk) || (!tak.isEmpty() && seenKeys.contains(tak))) {
+                continue;
+            }
+            SessionTrack normalized = new SessionTrack(
+                    t.uid > 0 ? t.uid : uidGen.getAndIncrement(),
+                    t.videoId,
+                    t.queueId,
+                    t.title,
+                    t.artist,
+                    t.source,
+                    t.isDiscovery,
+                    TrackStatus.UP_NEXT
+            );
+            sessionTracks.add(normalized);
+            seenKeys.add(dk);
+            if (!tak.isEmpty()) seenKeys.add(tak);
+            added++;
+        }
+        return added;
+    }
+
+    /**
+     * Backward-compatible replan entrypoint: preserves PLAYING/PLAYED history and replaces only UP_NEXT items.
+     */
+    public synchronized void replacePlannedBlock(List<MusicCandidateRetrieval.CandidateTrack> validated) {
+        List<SessionTrack> kept = new ArrayList<>();
+        seenKeys.clear();
+        for (SessionTrack t : sessionTracks) {
+            if (t.status == TrackStatus.PLAYED || t.status == TrackStatus.PLAYING || t.status == TrackStatus.PENDING_CONFIRMATION) {
+                kept.add(t);
+                seenKeys.add(t.dedupKey());
+                String tak = titleArtistKey(t.title, t.artist);
+                if (!tak.isEmpty()) seenKeys.add(tak);
             }
         }
+        sessionTracks.clear();
+        sessionTracks.addAll(kept);
+        appendCandidates(validated);
+    }
+
+    public synchronized void clear() {
+        sessionTracks.clear();
+        seenKeys.clear();
+        pendingAdvanceTrack = null;
+        pendingAdvanceRequestedAtMs = 0L;
+    }
+
+    public synchronized int size() {
+        return getRemainingUpNextCount();
+    }
+
+    public synchronized int totalSize() {
+        return sessionTracks.size();
+    }
+
+    public synchronized int getRemainingUpNextCount() {
+        int c = 0;
+        for (SessionTrack t : sessionTracks) {
+            if (t.status == TrackStatus.UP_NEXT || t.status == TrackStatus.PENDING_CONFIRMATION) {
+                c++;
+            }
+        }
+        return c;
+    }
+
+    public synchronized SessionTrack getActiveTrack() {
+        for (SessionTrack t : sessionTracks) {
+            if (t.status == TrackStatus.PLAYING) return t;
+        }
         return null;
+    }
+
+    public synchronized SessionTrack getPendingTrack() {
+        return pendingAdvanceTrack;
+    }
+
+    public synchronized long getPendingAdvanceRequestedAtMs() {
+        return pendingAdvanceRequestedAtMs;
+    }
+
+    public synchronized SessionTrack peekNextSessionTrack() {
+        for (SessionTrack t : sessionTracks) {
+            if (t.status == TrackStatus.PENDING_CONFIRMATION) return t;
+        }
+        for (SessionTrack t : sessionTracks) {
+            if (t.status == TrackStatus.UP_NEXT) return t;
+        }
+        return null;
+    }
+
+    public synchronized MusicCandidateRetrieval.CandidateTrack peekNext() {
+        SessionTrack next = peekNextSessionTrack();
+        return next != null ? next.toCandidateTrack() : null;
+    }
+
+    public synchronized List<SessionTrack> getSessionTracksSnapshot() {
+        return Collections.unmodifiableList(new ArrayList<>(sessionTracks));
+    }
+
+    /**
+     * Backward-compatible candidate snapshot of UP_NEXT items.
+     */
+    public synchronized List<MusicCandidateRetrieval.CandidateTrack> snapshot() {
+        List<MusicCandidateRetrieval.CandidateTrack> out = new ArrayList<>();
+        for (SessionTrack t : sessionTracks) {
+            if (t.status == TrackStatus.UP_NEXT || t.status == TrackStatus.PENDING_CONFIRMATION) {
+                out.add(t.toCandidateTrack());
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Requests playback of the next UP_NEXT track WITHOUT removing it from the list yet.
+     * The track stays in PENDING_CONFIRMATION until the player confirms it via confirmPlayerTrackStarted().
+     */
+    public synchronized AdvanceResult requestAdvanceToNextTrack(Context ctx, boolean allowForegroundFallback) {
+        if (!DjSettings.isAllowQueueAutomation()) {
+            return new AdvanceResult(false, null, "blocked", "Automatización de cola desactivada en Ajustes");
+        }
+        SessionTrack next = null;
+        int nextIdx = -1;
+        for (int i = 0; i < sessionTracks.size(); i++) {
+            SessionTrack t = sessionTracks.get(i);
+            if (t.status == TrackStatus.UP_NEXT) {
+                next = t;
+                nextIdx = i;
+                break;
+            }
+        }
+        if (next == null) {
+            return new AdvanceResult(false, null, "empty", "No hay más pistas pendientes en el bloque");
+        }
+
+        // Mark pending first; if dispatch fails immediately, mark FAILED and preserve rest of block
+        SessionTrack pending = next.withStatus(TrackStatus.PENDING_CONFIRMATION);
+        sessionTracks.set(nextIdx, pending);
+        pendingAdvanceTrack = pending;
+        pendingAdvanceRequestedAtMs = System.currentTimeMillis();
+
+        AdvanceResult dispatch = dispatchTrackToPlayer(ctx, pending, allowForegroundFallback);
+        if (!dispatch.dispatched) {
+            sessionTracks.set(nextIdx, next.withStatus(TrackStatus.FAILED));
+            pendingAdvanceTrack = null;
+            pendingAdvanceRequestedAtMs = 0L;
+        }
+        return dispatch;
+    }
+
+    private AdvanceResult dispatchTrackToPlayer(Context ctx, SessionTrack track, boolean allowForegroundFallback) {
+        MediaController mc = mediaController;
+        if (mc != null) {
+            try {
+                MediaController.TransportControls tc = mc.getTransportControls();
+                // 1. Direct MediaSession queue item jump (100% background & lockscreen safe, zero Activity)
+                if (track.queueId >= 0) {
+                    tc.skipToQueueItem(track.queueId);
+                    Log.i(TAG, "Dispatched via skipToQueueItem(" + track.queueId + "): " + track.title);
+                    return new AdvanceResult(true, track, "skipToQueueItem", "");
+                }
+                // 2. Match against live MediaSession queue (if track is already queued in YTM)
+                List<DjContextEngine.TrackInfo> liveQueue = readLiveMediaSessionQueue();
+                for (int i = 0; i < liveQueue.size(); i++) {
+                    DjContextEngine.TrackInfo qi = liveQueue.get(i);
+                    if (track.matchesPlayerTrack(qi) && qi.queueId >= 0) {
+                        tc.skipToQueueItem(qi.queueId);
+                        Log.i(TAG, "Dispatched via matched queue item(" + qi.queueId + "): " + track.title);
+                        return new AdvanceResult(true, track, "skipToQueueItem_matched", "");
+                    }
+                }
+                // 3. Verified YouTube Music URI via MusicMediaSessionCallback.onPlayFromUri (background-safe!)
+                if (MusicCandidateRetrieval.isValidVideoId(track.videoId)) {
+                    Uri uri = Uri.parse("https://music.youtube.com/watch?v=" + track.videoId);
+                    Bundle extras = new Bundle();
+                    extras.putBoolean("skip_entitlement_check", true);
+                    tc.playFromUri(uri, extras);
+                    Log.i(TAG, "Dispatched via MediaSession.playFromUri: " + track.title + " (" + track.videoId + ")");
+                    return new AdvanceResult(true, track, "playFromUri", "");
+                }
+                // 4. If this is a player_queue track without queueId, skipToNext
+                if ("player_queue".equals(track.source)) {
+                    tc.skipToNext();
+                    Log.i(TAG, "Dispatched via MediaSession.skipToNext: " + track.title);
+                    return new AdvanceResult(true, track, "skipToNext", "");
+                }
+            } catch (Throwable t) {
+                Log.w(TAG, "MediaController dispatch error: " + t.getClass().getSimpleName());
+            }
+        }
+
+        // 5. Cold-start foreground bootstrap ONLY when explicitly allowed (never in background/lockscreen!)
+        if (allowForegroundFallback && ctx != null && MusicCandidateRetrieval.isValidVideoId(track.videoId)) {
+            if (launchVideoIdInYtm(ctx, track.videoId)) {
+                Log.i(TAG, "Cold-start foreground handoff via ACTION_VIEW: " + track.title);
+                return new AdvanceResult(true, track, "action_view_bootstrap", "");
+            }
+        }
+        return new AdvanceResult(false, track, "none",
+                mc == null
+                        ? "El reproductor de YouTube Music todavía no ha creado una sesión activa"
+                        : "No se pudo enviar la pista al reproductor");
+    }
+
+    /**
+     * Called ONLY when MediaSession.onMetadataChanged confirms a real track started playing.
+     * Moves prior PLAYING track to PLAYED, promotes the confirmed track to PLAYING,
+     * and preserves all remaining UP_NEXT tracks even if the user skipped externally.
+     */
+    public synchronized boolean confirmPlayerTrackStarted(DjContextEngine.TrackInfo started) {
+        if (started == null || !started.isValid()) return false;
+
+        boolean matchedPending = pendingAdvanceTrack != null && pendingAdvanceTrack.matchesPlayerTrack(started);
+        pendingAdvanceTrack = null;
+        pendingAdvanceRequestedAtMs = 0L;
+
+        // Mark any previously PLAYING track as PLAYED (and revert stale PENDING_CONFIRMATION if unmatched)
+        int matchIdx = -1;
+        for (int i = 0; i < sessionTracks.size(); i++) {
+            SessionTrack t = sessionTracks.get(i);
+            if (t.status == TrackStatus.PLAYING) {
+                if (t.matchesPlayerTrack(started)) {
+                    // Already active
+                    return true;
+                }
+                sessionTracks.set(i, t.withStatus(TrackStatus.PLAYED));
+            } else if (t.status == TrackStatus.PENDING_CONFIRMATION) {
+                if (t.matchesPlayerTrack(started)) {
+                    matchIdx = i;
+                } else {
+                    // Restore to UP_NEXT if user skipped to another track instead
+                    sessionTracks.set(i, t.withStatus(TrackStatus.UP_NEXT));
+                }
+            } else if (matchIdx < 0 && t.status == TrackStatus.UP_NEXT && t.matchesPlayerTrack(started)) {
+                matchIdx = i;
+            }
+        }
+
+        if (matchIdx >= 0) {
+            SessionTrack matched = sessionTracks.get(matchIdx);
+            SessionTrack updated = new SessionTrack(
+                    matched.uid,
+                    !started.mediaId.isEmpty() ? started.mediaId : matched.videoId,
+                    started.queueId >= 0 ? started.queueId : matched.queueId,
+                    started.title,
+                    !started.artist.isEmpty() ? started.artist : matched.artist,
+                    matched.source,
+                    matched.isDiscovery,
+                    TrackStatus.PLAYING
+            );
+            sessionTracks.set(matchIdx, updated);
+            seenKeys.add(updated.dedupKey());
+            String tak = titleArtistKey(updated.title, updated.artist);
+            if (!tak.isEmpty()) seenKeys.add(tak);
+            return matchedPending || true;
+        }
+
+        // External / user-selected track (e.g. notification skip to another song):
+        // Insert right before the first UP_NEXT item so the remaining planned block is preserved!
+        int insertAt = sessionTracks.size();
+        for (int i = 0; i < sessionTracks.size(); i++) {
+            if (sessionTracks.get(i).status == TrackStatus.UP_NEXT) {
+                insertAt = i;
+                break;
+            }
+        }
+        SessionTrack external = new SessionTrack(
+                uidGen.getAndIncrement(),
+                started.mediaId,
+                started.queueId,
+                started.title,
+                started.artist,
+                "player",
+                false,
+                TrackStatus.PLAYING
+        );
+        sessionTracks.add(insertAt, external);
+        seenKeys.add(external.dedupKey());
+        String tak = titleArtistKey(external.title, external.artist);
+        if (!tak.isEmpty()) seenKeys.add(tak);
+        return false;
+    }
+
+    /**
+     * Marks a timed-out or failed pending advance as FAILED while preserving all remaining UP_NEXT tracks.
+     */
+    public synchronized SessionTrack failPendingAdvance(String reason) {
+        SessionTrack failed = pendingAdvanceTrack;
+        pendingAdvanceTrack = null;
+        pendingAdvanceRequestedAtMs = 0L;
+        if (failed == null) return null;
+        for (int i = 0; i < sessionTracks.size(); i++) {
+            SessionTrack t = sessionTracks.get(i);
+            if (t.uid == failed.uid && t.status == TrackStatus.PENDING_CONFIRMATION) {
+                SessionTrack updated = t.withStatus(TrackStatus.FAILED);
+                sessionTracks.set(i, updated);
+                Log.w(TAG, "Track advance failed (" + reason + "), preserving remaining block: " + t.title);
+                return updated;
+            }
+        }
+        return failed;
+    }
+
+    public boolean pausePlayback() {
+        MediaController mc = mediaController;
+        if (mc == null) return false;
+        try {
+            mc.getTransportControls().pause();
+            return true;
+        } catch (Throwable t) {
+            Log.w(TAG, "pausePlayback error: " + t.getClass().getSimpleName());
+            return false;
+        }
+    }
+
+    public boolean resumePlayback() {
+        MediaController mc = mediaController;
+        if (mc == null) return false;
+        try {
+            mc.getTransportControls().play();
+            return true;
+        } catch (Throwable t) {
+            Log.w(TAG, "resumePlayback error: " + t.getClass().getSimpleName());
+            return false;
+        }
+    }
+
+    public boolean skipToNextInPlayer() {
+        MediaController mc = mediaController;
+        if (mc == null) return false;
+        try {
+            mc.getTransportControls().skipToNext();
+            return true;
+        } catch (Throwable t) {
+            Log.w(TAG, "skipToNextInPlayer error: " + t.getClass().getSimpleName());
+            return false;
+        }
+    }
+
+    /**
+     * Backward-compatible manual next entrypoint.
+     */
+    public synchronized MusicCandidateRetrieval.CandidateTrack playNextPlannedTrack(Context ctx) {
+        AdvanceResult res = requestAdvanceToNextTrack(ctx, true);
+        return (res.dispatched && res.track != null) ? res.track.toCandidateTrack() : null;
     }
 
     public static boolean launchVideoIdInYtm(Context ctx, String videoId) {
@@ -76,5 +606,12 @@ public final class PlaybackQueueController {
             Log.w(TAG, "Failed to hand off track " + videoId + ": " + t.getClass().getSimpleName());
             return false;
         }
+    }
+
+    private static String titleArtistKey(String title, String artist) {
+        String t = title == null ? "" : title.toLowerCase(Locale.ROOT).trim();
+        if (t.isEmpty()) return "";
+        String a = artist == null ? "" : artist.toLowerCase(Locale.ROOT).trim();
+        return "ta:" + t + "|" + a;
     }
 }

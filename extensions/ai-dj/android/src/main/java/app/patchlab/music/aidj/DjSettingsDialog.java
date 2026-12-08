@@ -39,13 +39,13 @@ public final class DjSettingsDialog {
 
     private static final String MUSIC_PREFS_NAME = "patchlab_music_prefs";
 
-    private static final int BG_DARK = 0xFF121216;
-    private static final int CARD_DARK = 0xFF1C1C24;
-    private static final int BTN_DARK = 0xFF2A2A36;
-    private static final int ACCENT = 0xFFE53935;
-    private static final int ACCENT_BLUE = 0xFF1E88E5;
-    private static final int TEXT_PRIMARY = 0xFFF5F5F7;
-    private static final int TEXT_SECONDARY = 0xFFAEB2BE;
+    private static final int BG_DARK = DjBrandViews.OBSIDIAN_BG;
+    private static final int CARD_DARK = DjBrandViews.SURFACE_CARD;
+    private static final int BTN_DARK = DjBrandViews.SURFACE_CONTROL;
+    private static final int ACCENT = 0xFF00BFA5;
+    private static final int ACCENT_BLUE = 0xFF1DE9B6;
+    private static final int TEXT_PRIMARY = DjBrandViews.TEXT_LIGHT;
+    private static final int TEXT_SECONDARY = DjBrandViews.TEXT_SLATE;
 
     private static final String[] TABS = new String[] {
             "AI DJ",
@@ -66,19 +66,30 @@ public final class DjSettingsDialog {
         outer.setOrientation(LinearLayout.VERTICAL);
         outer.setBackgroundColor(BG_DARK);
 
-        // Clean Header
+        // Clean OLED Studio Header with Signature DJ Logo
         int pad = (int) (14 * dp);
         LinearLayout headerBox = new LinearLayout(ctx);
-        headerBox.setOrientation(LinearLayout.VERTICAL);
-        headerBox.setPadding(pad, pad, pad, (int) (8 * dp));
-        headerBox.addView(makeText(ctx, "PatchLab", 19, TEXT_PRIMARY, true));
-        headerBox.addView(makeText(ctx, "AI DJ · Sin anuncios · Sin banners Premium", 12, TEXT_SECONDARY, false));
+        headerBox.setOrientation(LinearLayout.HORIZONTAL);
+        headerBox.setGravity(Gravity.CENTER_VERTICAL);
+        headerBox.setPadding(pad, pad, pad, (int) (10 * dp));
+        DjBrandViews.DjSignatureLogoView brandLogo = new DjBrandViews.DjSignatureLogoView(ctx);
+        int blPx = (int) (38 * dp);
+        LinearLayout.LayoutParams blLp = new LinearLayout.LayoutParams(blPx, blPx);
+        blLp.rightMargin = (int) (10 * dp);
+        brandLogo.setLayoutParams(blLp);
+        headerBox.addView(brandLogo);
+
+        LinearLayout headerTitles = new LinearLayout(ctx);
+        headerTitles.setOrientation(LinearLayout.VERTICAL);
+        headerTitles.addView(makeText(ctx, "PatchLab AI DJ", 19, TEXT_PRIMARY, true));
+        headerTitles.addView(makeText(ctx, "Mezclador · Sin anuncios · Sin Premium", 12, TEXT_SECONDARY, false));
+        headerBox.addView(headerTitles);
         outer.addView(headerBox);
 
-        // Clean 4-tab bar (fits comfortably without awkward scrolling)
+        // Clean 4-tab bar (obsidian dark + turquoise active tab)
         LinearLayout tabBar = new LinearLayout(ctx);
         tabBar.setOrientation(LinearLayout.HORIZONTAL);
-        tabBar.setBackgroundColor(0xFF181820);
+        tabBar.setBackgroundColor(0xFF0F141D);
         tabBar.setPadding((int) (6 * dp), (int) (6 * dp), (int) (6 * dp), (int) (6 * dp));
         outer.addView(tabBar);
 
@@ -104,7 +115,7 @@ public final class DjSettingsDialog {
                 bg.setColor(sel ? ACCENT : BTN_DARK);
                 bg.setCornerRadius(10 * dp);
                 tabButtons[i].setBackground(bg);
-                tabButtons[i].setTextColor(sel ? Color.WHITE : TEXT_SECONDARY);
+                tabButtons[i].setTextColor(sel ? 0xFF041314 : TEXT_SECONDARY);
             }
         };
 
@@ -184,8 +195,8 @@ public final class DjSettingsDialog {
                 toast(ctx, msg);
             }));
         });
-        Button fbBtn = makeBtn(ctx, "Feedback y Sesión AI", ACCENT_BLUE, dp);
-        fbBtn.setOnClickListener(v -> DjFeedbackDialog.show(ctx));
+        Button fbBtn = makeBtn(ctx, "Abrir Mezclador DJ", 0xFF00897B, dp);
+        fbBtn.setOnClickListener(v -> DjConsoleSheet.show(ctx));
         addWeighted(actionRow, speakNowBtn, dp);
         addWeighted(actionRow, fbBtn, dp);
         root.addView(actionRow);
@@ -806,6 +817,8 @@ public final class DjSettingsDialog {
         SeekBar sb = new SeekBar(ctx);
         sb.setMax(Math.max(1, max - min));
         sb.setProgress(Math.max(0, Math.min(max - min, current - min)));
+        sb.getProgressDrawable().setColorFilter(DjBrandViews.TURQUOISE, android.graphics.PorterDuff.Mode.SRC_IN);
+        sb.getThumb().setColorFilter(DjBrandViews.TURQUOISE, android.graphics.PorterDuff.Mode.SRC_IN);
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
                 int v = min + p;
@@ -823,11 +836,16 @@ public final class DjSettingsDialog {
         Button b = new Button(ctx);
         b.setText(label);
         b.setAllCaps(false);
-        b.setTextColor(Color.WHITE);
+        boolean isLightAccent = (bgColor == ACCENT || bgColor == ACCENT_BLUE);
+        b.setTextColor(isLightAccent ? 0xFF041314 : TEXT_PRIMARY);
+        b.setTypeface(isLightAccent ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(bgColor);
-        bg.setCornerRadius(10 * dp);
+        bg.setCornerRadius(12 * dp);
+        if (!isLightAccent) {
+            bg.setStroke((int) Math.max(1, dp), DjBrandViews.BORDER_DARK);
+        }
         b.setBackground(bg);
         int p = (int) (9 * dp);
         b.setPadding(p, p, p, p);
