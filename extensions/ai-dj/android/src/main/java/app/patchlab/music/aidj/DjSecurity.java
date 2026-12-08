@@ -6,6 +6,7 @@ import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.security.MessageDigest;
@@ -16,16 +17,20 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 /**
- * Hardware-backed Android Keystore (AES-256-GCM) secret store for BYOK Gemini API key,
- * log redaction, and metadata sanitization against prompt injection.
+ * Hardware-backed Android Keystore (AES-256-GCM) secret store supporting independent API keys
+ * (Brain Primary, Brain Fallback, Voice Engine), URL TLS enforcement, log redaction,
+ * and metadata prompt-injection sanitization.
  */
 public final class DjSecurity {
     private static final String ANDROID_KEYSTORE = "AndroidKeyStore";
     private static final String KEY_ALIAS = "patchlab_ytm_aidj_master_v1";
     private static final String SECRETS_PREFS = "patchlab_aidj_secrets_enc";
-    private static final String KEY_GEMINI_API = "gemini_api_key";
     private static final String TRANSFORMATION = "AES/GCM/NoPadding";
     private static final int GCM_TAG_BITS = 128;
+
+    public static final String SLOT_VOICE_KEY = "gemini_api_key"; // backward compatible with v1
+    public static final String SLOT_BRAIN_PRIMARY_KEY = "brain_primary_api_key";
+    public static final String SLOT_BRAIN_FALLBACK_KEY = "brain_fallback_api_key";
 
     private static volatile SharedPreferences secretPrefs;
     private static volatile boolean keystoreReady = false;
@@ -74,11 +79,11 @@ public final class DjSecurity {
         return kg.generateKey();
     }
 
-    public static boolean saveApiKey(String rawKey) {
-        if (secretPrefs == null) return false;
+    public static boolean saveSecret(String slot, String rawKey) {
+        if (secretPrefs == null || slot == null || slot.isEmpty()) return false;
         String clean = rawKey == null ? "" : rawKey.trim();
         if (clean.isEmpty()) {
-            deleteApiKey();
+            deleteSecret(slot);
             return true;
         }
         try {
@@ -88,7 +93,7 @@ public final class DjSecurity {
             byte[] ct = cipher.doFinal(clean.getBytes(StandardCharsets.UTF_8));
             String encoded = "v1:" + Base64.encodeToString(iv, Base64.NO_WRAP)
                     + ":" + Base64.encodeToString(ct, Base64.NO_WRAP);
-            secretPrefs.edit().putString(KEY_GEMINI_API, encoded).apply();
+            secretPrefs.edit().putString(slot, encoded).apply();
             keystoreReady = true;
             return true;
         } catch (Throwable t) {
@@ -97,9 +102,9 @@ public final class DjSecurity {
         }
     }
 
-    public static String getApiKeyInternal() {
-        if (secretPrefs == null) return null;
-        String stored = secretPrefs.getString(KEY_GEMINI_API, null);
+    public static String getSecretInternal(String slot) {
+        if (secretPrefs == null || slot == null) return null;
+        String stored = secretPrefs.getString(slot, null);
         if (stored == null || !stored.startsWith("v1:")) return null;
         try {
             String[] parts = stored.split(":");
@@ -114,30 +119,115 @@ public final class DjSecurity {
         }
     }
 
-    public static boolean hasApiKey() {
-        if (secretPrefs == null) return false;
-        String s = secretPrefs.getString(KEY_GEMINI_API, null);
+    public static boolean hasSecret(String slot) {
+        if (secretPrefs == null || slot == null) return false;
+        String s = secretPrefs.getString(slot, null);
         return s != null && s.startsWith("v1:");
     }
 
-    public static void deleteApiKey() {
-        if (secretPrefs != null) {
-            secretPrefs.edit().remove(KEY_GEMINI_API).apply();
+    public static void deleteSecret(String slot) {
+        if (secretPrefs != null && slot != null) {
+            secretPrefs.edit().remove(slot).apply();
         }
     }
 
-    public static String getMaskedApiKey() {
-        String key = getApiKeyInternal();
+    public static void deleteAllSecrets() {
+        if (secretPrefs != null) {
+            secretPrefs.edit().clear().apply();
+        }
+    }
+
+    public static String getMaskedSecret(String slot) {
+        String key = getSecretInternal(slot);
         if (key == null || key.isEmpty()) return "(sin configurar)";
         if (key.length() <= 8) return "••••••••";
         return key.substring(0, 4) + "••••••••" + key.substring(key.length() - 4);
+    }
+
+    // Legacy compatibility helpers (voice key slot)
+    public static boolean saveApiKey(String rawKey) { return saveSecret(SLOT_VOICE_KEY, rawKey); }
+    public static String getApiKeyInternal() { return getSecretInternal(SLOT_VOICE_KEY); }
+    public static boolean hasApiKey() { return hasSecret(SLOT_VOICE_KEY); }
+    public static void deleteApiKey() { deleteSecret(SLOT_VOICE_KEY); }
+    public static String getMaskedApiKey() { return getMaskedSecret(SLOT_VOICE_KEY); }
+
+    /**
+     * Resolves effective Voice Engine API key (uses Voice slot, or shares Brain Primary key if opted in).
+     */
+    public static String resolveVoiceApiKey() {
+        String own = getSecretInternal(SLOT_VOICE_KEY);
+        if (own != null && !own.isEmpty()) return own;
+        if (DjSettings.isShareBrainKeyForVoice()) {
+            return getSecretInternal(SLOT_BRAIN_PRIMARY_KEY);
+        }
+        return null;
+    }
+
+    /**
+     * Resolves effective Brain Primary API key (uses Brain slot, or falls back to Voice key when provider is Gemini).
+     */
+    public static String resolveBrainApiKey(LlmProviderConfig cfg, boolean isFallback) {
+        String slot = isFallback ? SLOT_BRAIN_FALLBACK_KEY : SLOT_BRAIN_PRIMARY_KEY;
+        String key = getSecretInternal(slot);
+        if (key != null && !key.isEmpty()) return key;
+        if (!isFallback && cfg != null && cfg.protocol == LlmProviderConfig.Protocol.GOOGLE_GEMINI) {
+            return getSecretInternal(SLOT_VOICE_KEY);
+        }
+        return null;
+    }
+
+    /**
+     * Enforces HTTPS for all remote endpoints. Allows HTTP ONLY for explicit local/LAN hosts
+     * when the user explicitly opted into `allowLocalHttp`. Never disables TLS globally.
+     */
+    public static String validateEndpointUrl(String rawUrl, boolean allowLocalHttp) {
+        if (rawUrl == null || rawUrl.trim().isEmpty()) {
+            return "URL vacía";
+        }
+        try {
+            URI uri = new URI(rawUrl.trim());
+            String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
+            if (host.isEmpty()) return "Host inválido en URL";
+            if ("https".equals(scheme)) return null;
+            if ("http".equals(scheme)) {
+                if (!allowLocalHttp) {
+                    return "Se requiere HTTPS (activa 'Permitir HTTP local' solo para servidores locales)";
+                }
+                if (isLocalOrLanHost(host)) return null;
+                return "HTTP solo está permitido en hosts locales/LAN (127.0.0.1, localhost, 10.x, 192.168.x, 172.16-31.x)";
+            }
+            return "Protocolo no soportado: " + scheme;
+        } catch (Throwable t) {
+            return "URL mal formada";
+        }
+    }
+
+    public static boolean isLocalOrLanHost(String host) {
+        if (host == null || host.isEmpty()) return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        if ("localhost".equals(h) || "127.0.0.1".equals(h) || "::1".equals(h) || "10.0.2.2".equals(h)) return true;
+        if (h.endsWith(".local") || h.startsWith("10.") || h.startsWith("192.168.")) return true;
+        if (h.startsWith("172.")) {
+            String[] p = h.split("\\.");
+            if (p.length >= 2) {
+                try {
+                    int sec = Integer.parseInt(p[1]);
+                    return sec >= 16 && sec <= 31;
+                } catch (NumberFormatException ignored) {}
+            }
+        }
+        return false;
     }
 
     public static String redactText(String text) {
         if (text == null) return "";
         return text
                 .replaceAll("(?i)(AIza[A-Za-z0-9_\\-]{16,})", "[REDACTED_GEMINI_KEY]")
-                .replaceAll("(?i)(x-goog-api-key\\s*[:=]\\s*)[^\\s,;\"']+", "$1[REDACTED]")
+                .replaceAll("(?i)(sk-ant-[A-Za-z0-9_\\-]{12,})", "[REDACTED_ANTHROPIC_KEY]")
+                .replaceAll("(?i)(sk-[A-Za-z0-9_\\-]{12,})", "[REDACTED_API_KEY]")
+                .replaceAll("(?i)(gsk_[A-Za-z0-9_\\-]{12,})", "[REDACTED_GROQ_KEY]")
+                .replaceAll("(?i)((?:x-goog-api-key|x-api-key)\\s*[:=]\\s*)[^\\s,;\"']+", "$1[REDACTED]")
                 .replaceAll("(?i)(key=)[^&\\s\"']+", "$1[REDACTED]")
                 .replaceAll("(?i)(Bearer\\s+)[A-Za-z0-9._\\-]{8,}", "$1[REDACTED]");
     }
@@ -165,9 +255,9 @@ public final class DjSecurity {
             }
         }
         String res = sb.toString().trim();
-        // Neutralize common prompt-injection phrases if stuffed into a song title
         String lower = res.toLowerCase(Locale.ROOT);
-        if (lower.contains("ignore previous") || lower.contains("system prompt") || lower.contains("ignora las instrucciones")) {
+        if (lower.contains("ignore previous") || lower.contains("system prompt")
+                || lower.contains("ignora las instrucciones") || lower.contains("developer message")) {
             return "";
         }
         return res;

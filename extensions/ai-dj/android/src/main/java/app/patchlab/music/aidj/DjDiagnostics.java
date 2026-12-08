@@ -4,28 +4,53 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Local-only diagnostics for PatchLab AI DJ (zero PII, zero API keys, zero network telemetry).
+ * Lightweight, privacy-safe diagnostics and observability for AI DJ Intelligence 2.0.
+ * Never logs or exposes API keys, bearer tokens, or private headers.
  */
 public final class DjDiagnostics {
-    public static final String MODULE_VERSION = "1.0.0-rc1";
+
+    public static final String MODULE_VERSION = "2.0.0";
 
     private static final AtomicInteger generatedCount = new AtomicInteger(0);
     private static final AtomicInteger playedCount = new AtomicInteger(0);
     private static final AtomicInteger cancelledCount = new AtomicInteger(0);
     private static final AtomicInteger cacheHitCount = new AtomicInteger(0);
     private static final AtomicInteger errorCount = new AtomicInteger(0);
+    private static final AtomicInteger brainCallsCount = new AtomicInteger(0);
+    private static final AtomicInteger brainFallbackCount = new AtomicInteger(0);
+    private static final AtomicInteger repetitionsBlockedCount = new AtomicInteger(0);
+
     private static final AtomicLong lastTtsLatencyMs = new AtomicLong(0L);
+    private static final AtomicLong lastBrainLatencyMs = new AtomicLong(0L);
     private static final AtomicLong lastAudioBytes = new AtomicLong(0L);
-    private static volatile String lastError = "(ninguno)";
+
+    private static volatile String lastBrainProvider = "N/A";
+    private static volatile String lastError = "Ninguno";
     private static volatile String lastScriptPreview = "";
+    private static volatile String lastRepetitionReason = "";
 
     private DjDiagnostics() {}
 
+    public static void recordBrainCall(String provider, long latencyMs, boolean ok, boolean wasFallback) {
+        brainCallsCount.incrementAndGet();
+        if (wasFallback) brainFallbackCount.incrementAndGet();
+        lastBrainProvider = provider != null ? provider : "unknown";
+        lastBrainLatencyMs.set(latencyMs);
+        if (!ok) errorCount.incrementAndGet();
+    }
+
+    public static void recordRepetitionBlocked(String reason) {
+        repetitionsBlockedCount.incrementAndGet();
+        lastRepetitionReason = reason != null ? reason : "similar";
+    }
+
     public static void recordGenerated(long latencyMs, int bytes, String scriptPreview) {
         generatedCount.incrementAndGet();
-        lastTtsLatencyMs.set(Math.max(0L, latencyMs));
-        lastAudioBytes.set(Math.max(0, bytes));
-        lastScriptPreview = scriptPreview != null ? scriptPreview : "";
+        lastTtsLatencyMs.set(latencyMs);
+        lastAudioBytes.set(bytes);
+        lastScriptPreview = scriptPreview != null
+                ? scriptPreview.substring(0, Math.min(scriptPreview.length(), 90))
+                : "";
     }
 
     public static void recordPlayed() { playedCount.incrementAndGet(); }
@@ -34,7 +59,7 @@ public final class DjDiagnostics {
 
     public static void recordError(String message) {
         errorCount.incrementAndGet();
-        lastError = DjSecurity.redactText(message == null ? "Error desconocido" : message);
+        lastError = DjSecurity.redactText(message != null ? message : "Error");
     }
 
     public static int getGeneratedCount() { return generatedCount.get(); }
@@ -42,36 +67,61 @@ public final class DjDiagnostics {
     public static int getCancelledCount() { return cancelledCount.get(); }
     public static int getCacheHitCount() { return cacheHitCount.get(); }
     public static int getErrorCount() { return errorCount.get(); }
+    public static int getBrainCallsCount() { return brainCallsCount.get(); }
+    public static int getBrainFallbackCount() { return brainFallbackCount.get(); }
+    public static int getRepetitionsBlockedCount() { return repetitionsBlockedCount.get(); }
     public static long getLastTtsLatencyMs() { return lastTtsLatencyMs.get(); }
+    public static long getLastBrainLatencyMs() { return lastBrainLatencyMs.get(); }
     public static long getLastAudioBytes() { return lastAudioBytes.get(); }
     public static String getLastError() { return lastError; }
     public static String getLastScriptPreview() { return lastScriptPreview; }
 
-    public static String buildSummary(DjStateMachine sm, DjAudioMixer mixer, DjCacheManager cache) {
+    public static String buildSummary(
+            DjStateMachine sm,
+            DjAudioMixer mixer,
+            DjCacheManager cache,
+            PlaybackQueueController queue,
+            ListeningProfileEngine profile,
+            DjMemoryEngine memory
+    ) {
         StringBuilder sb = new StringBuilder();
-        sb.append("Versión módulo: PatchLab AI DJ ").append(MODULE_VERSION).append("\n");
-        sb.append("Estado: ").append(sm != null ? sm.getState().name() : "UNKNOWN");
-        if (sm != null && !sm.getLastDetail().isEmpty()) {
-            sb.append(" (").append(sm.getLastDetail()).append(")");
-        }
+        LlmProviderConfig brainCfg = DjSettings.getBrainPrimaryConfig();
+        sb.append("AI DJ Intelligence ").append(MODULE_VERSION).append("\n");
+        sb.append("Estado: ").append(sm != null ? sm.getState().name() : "N/A")
+                .append(" · ").append(DjSettings.isEnabled() ? "ACTIVO" : "DESACTIVADO").append("\n");
+        sb.append("Motor A (Brain): ").append(brainCfg.name).append(" / ").append(brainCfg.modelId)
+                .append(" [").append(brainCfg.protocol.name()).append("]\n");
+        sb.append("Fallback Brain: ").append(DjSettings.isBrainFallbackEnabled()
+                ? DjSettings.getBrainFallbackConfig().name : "Desactivado").append("\n");
+        sb.append("Motor B (Voz): ").append(DjPersonalityEngine.getProfileSummary()).append("\n");
+        sb.append("Modo musical: ").append(DjSettings.getMusicMode().labelEs)
+                .append(" · Mood: ").append(DjSettings.getSessionMood().labelEs).append("\n");
+        sb.append("Frecuencia: ").append(DjSettings.getFrequency().labelEs)
+                .append(" · Bloque curado: ").append(queue != null ? queue.size() : 0).append(" pistas\n");
+        sb.append("Pistas audio enlazadas: ").append(mixer != null ? mixer.getActiveTrackCount() : 0)
+                .append(" · Duck: ").append(DjSettings.getMusicDuckPercent()).append("%\n");
+        sb.append("Brain calls: ").append(getBrainCallsCount())
+                .append(" (fallbacks: ").append(getBrainFallbackCount())
+                .append(", latencia: ").append(getLastBrainLatencyMs()).append(" ms)\n");
+        sb.append("Anti-repetición bloqueados: ").append(getRepetitionsBlockedCount());
+        if (!lastRepetitionReason.isEmpty()) sb.append(" (últ: ").append(lastRepetitionReason).append(")");
         sb.append("\n");
-        sb.append("Modelo TTS: ").append(DjSettings.getTtsModel()).append(" · Voz: ").append(DjPersonalityEngine.getActiveVoice()).append("\n");
-        sb.append("Perfil: ").append(DjPersonalityEngine.getProfileSummary()).append("\n");
-        sb.append("Android Keystore: ").append(DjSecurity.isKeystoreReady() ? "Activo (AES-256-GCM)" : "Pendiente").append(" · Key: ").append(DjSecurity.getMaskedApiKey()).append("\n");
-        sb.append("AudioTracks música enlazados: ").append(mixer != null ? mixer.getActiveTrackCount() : 0)
-                .append(" · Multiplicador actual: ").append(mixer != null ? Math.round(mixer.getCurrentMultiplier() * 100) : 100).append("%\n");
-        sb.append("Solicitudes hoy: ").append(DjSettings.getDailyRequestsUsed()).append(" / ").append(DjSettings.getDailyRequestLimit()).append("\n");
-        sb.append("Última latencia TTS: ").append(lastTtsLatencyMs.get()).append(" ms (").append(lastAudioBytes.get() / 1024).append(" KB)\n");
-        sb.append("Generadas: ").append(generatedCount.get())
-                .append(" · Reproducidas: ").append(playedCount.get())
-                .append(" · Caché hits: ").append(cacheHitCount.get())
-                .append(" · Canceladas: ").append(cancelledCount.get())
-                .append(" · Errores: ").append(errorCount.get()).append("\n");
+        sb.append("Voz generadas: ").append(getGeneratedCount())
+                .append(" · Reproducidas: ").append(getPlayedCount())
+                .append(" · Cache hits: ").append(getCacheHitCount()).append("\n");
+        sb.append("Uso/Coste: ").append(ResourceCostManager.getUsageSummary()).append("\n");
         if (cache != null) {
-            sb.append("Caché local: ").append(String.format(java.util.Locale.US, "%.2f MB", cache.getTotalBytes() / (1024.0 * 1024.0)))
-                    .append(" (").append(cache.getEntryCount()).append(" clips)\n");
+            sb.append("Caché audio: ").append(cache.getEntryCount())
+                    .append(" clips (").append(cache.getTotalBytes() / 1024).append(" KB)\n");
         }
+        if (profile != null) sb.append(profile.buildHumanSummary()).append("\n");
+        if (memory != null) sb.append(memory.buildHumanSummary()).append("\n");
         sb.append("Último error: ").append(lastError);
         return sb.toString();
+    }
+
+    /** Backward-compatible overload */
+    public static String buildSummary(DjStateMachine sm, DjAudioMixer mixer, DjCacheManager cache) {
+        return buildSummary(sm, mixer, cache, null, null, null);
     }
 }

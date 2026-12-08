@@ -14,183 +14,313 @@ import android.util.Log;
 import java.util.List;
 
 /**
- * Singleton coordinator for PatchLab AI DJ Signature Experience.
- * Zero active threads and zero network calls when disabled.
+ * Central singleton facade for PatchLab AI DJ Intelligence 2.0.
+ * Preserves 100% backward-compatible static entrypoints invoked by Morphe bytecode hooks,
+ * while orchestrating the dual-engine agentic architecture (Motor A Brain + Motor B Voice).
  */
 public final class DjCore {
-    private static final String TAG = "PatchLabAiDj";
 
     public interface TextCallback {
         void onResult(boolean ok, String message);
     }
 
-    private static volatile DjCore instance;
-    private static volatile Context appContext;
+    private static final String TAG = "PatchLabAIDJ";
+    private static final DjCore INSTANCE = new DjCore();
+
+    private volatile Context appContext;
+    private volatile boolean initialized = false;
 
     private final DjStateMachine stateMachine = new DjStateMachine();
-    private final DjContextEngine contextEngine = new DjContextEngine();
-    private final DjScriptGenerator scriptGenerator = new DjScriptGenerator();
-    private final GeminiTtsClient ttsClient = new GeminiTtsClient();
-    private final DjAudioEngine audioEngine = new DjAudioEngine();
     private final DjAudioMixer audioMixer = new DjAudioMixer();
-    private final DjScheduler scheduler = new DjScheduler();
+    private final DjAudioEngine audioEngine = new DjAudioEngine();
+    private final DjContextEngine contextEngine = new DjContextEngine();
+    private final GeminiTtsClient geminiTtsClient = new GeminiTtsClient();
+    private final VoiceProviderManager voiceManager = new VoiceProviderManager(geminiTtsClient);
+    private final LlmProviderManager llmManager = new LlmProviderManager();
+    private final MusicCandidateRetrieval candidateRetrieval = new MusicCandidateRetrieval();
+    private final PlaybackQueueController queueController = new PlaybackQueueController();
+    private final DjDecisionEngine decisionEngine = new DjDecisionEngine();
+
     private volatile DjCacheManager cacheManager;
-    private volatile DjPrefetchEngine prefetchEngine;
-    private volatile BroadcastReceiver noisyReceiver;
+    private volatile ListeningProfileEngine profileEngine;
+    private volatile DjMemoryEngine memoryEngine;
+    private volatile MusicRecommendationEngine recommendationEngine;
+    private volatile FeedbackLearningEngine feedbackEngine;
+    private volatile DjOrchestrator orchestrator;
+    private BroadcastReceiver noisyReceiver;
+
+    // Track listen completion tracking for ListeningProfileEngine
+    private volatile DjContextEngine.TrackInfo activeTrackForLearning;
+    private volatile long activeTrackStartWallMs = 0L;
 
     private DjCore() {}
 
     public static DjCore get() {
-        if (instance == null) {
-            synchronized (DjCore.class) {
-                if (instance == null) {
-                    instance = new DjCore();
-                }
-            }
-        }
-        return instance;
+        return INSTANCE;
     }
 
+    /**
+     * Hook entrypoint: called from Application.onCreate().
+     * Lightweight init: spawns ZERO background threads when AI DJ is disabled.
+     */
     public static void init(Context ctx) {
         if (ctx == null) return;
-        Context app = ctx.getApplicationContext();
-        if (app == null) app = ctx;
-        appContext = app;
-        DjSettings.init(app);
-        DjSecurity.init(app);
-        DjCore core = get();
-        if (core.cacheManager == null) {
-            synchronized (core) {
-                if (core.cacheManager == null) {
-                    core.cacheManager = new DjCacheManager(app);
-                    core.prefetchEngine = new DjPrefetchEngine(
-                            core.stateMachine, core.contextEngine, core.scriptGenerator,
-                            core.ttsClient, core.cacheManager, core.audioEngine,
-                            core.audioMixer, core.scheduler
-                    );
-                }
+        INSTANCE.initInternal(ctx.getApplicationContext());
+    }
+
+    private synchronized void initInternal(Context ctx) {
+        if (initialized || ctx == null) return;
+        this.appContext = ctx;
+        try {
+            DjSettings.init(ctx);
+            DjSecurity.init(ctx);
+            ResourceCostManager.init(ctx);
+            this.cacheManager = new DjCacheManager(ctx);
+            this.profileEngine = new ListeningProfileEngine(ctx);
+            this.memoryEngine = new DjMemoryEngine(ctx);
+            this.recommendationEngine = new MusicRecommendationEngine(candidateRetrieval, profileEngine);
+            this.feedbackEngine = new FeedbackLearningEngine(profileEngine, memoryEngine);
+            this.orchestrator = new DjOrchestrator(
+                    ctx, stateMachine, contextEngine, profileEngine, memoryEngine,
+                    recommendationEngine, queueController, feedbackEngine,
+                    llmManager, voiceManager, decisionEngine, cacheManager, audioEngine, audioMixer
+            );
+            stateMachine.transition(
+                    DjSettings.isEnabled() ? DjStateMachine.State.IDLE : DjStateMachine.State.DISABLED,
+                    "init_v2"
+            );
+            if (DjSettings.isEnabled()) {
+                registerNoisyReceiver(ctx);
             }
-        }
-        if (DjSettings.isEnabled()) {
-            core.stateMachine.compareAndTransition(DjStateMachine.State.DISABLED, DjStateMachine.State.IDLE, "");
-            core.registerNoisyReceiver(app);
-        } else {
-            core.stateMachine.transition(DjStateMachine.State.DISABLED, "");
+            initialized = true;
+            Log.i(TAG, "PatchLab AI DJ Intelligence 2.0 initialized (enabled=" + DjSettings.isEnabled()
+                    + ", brain=" + DjSettings.getBrainPrimaryConfig().name
+                    + ", voice=" + DjSettings.getTtsModel() + "/" + DjSettings.getVoiceName() + ")");
+        } catch (Throwable t) {
+            Log.w(TAG, "init failed safely: " + t.getClass().getSimpleName());
         }
     }
 
+    public Context getAppContext() { return appContext; }
     public DjStateMachine getStateMachine() { return stateMachine; }
     public DjAudioMixer getAudioMixer() { return audioMixer; }
     public DjCacheManager getCacheManager() { return cacheManager; }
     public DjContextEngine getContextEngine() { return contextEngine; }
+    public ListeningProfileEngine getProfileEngine() { return profileEngine; }
+    public DjMemoryEngine getMemoryEngine() { return memoryEngine; }
+    public PlaybackQueueController getQueueController() { return queueController; }
+    public FeedbackLearningEngine getFeedbackEngine() { return feedbackEngine; }
+    public DjOrchestrator getOrchestrator() { return orchestrator; }
+    public LlmProviderManager getLlmManager() { return llmManager; }
+    public VoiceProviderManager getVoiceManager() { return voiceManager; }
 
     public void setEnabled(boolean enabled) {
         DjSettings.setEnabled(enabled);
         if (enabled) {
-            scheduler.resetSession();
-            stateMachine.transition(DjStateMachine.State.IDLE, "Listo");
+            stateMachine.transition(DjStateMachine.State.IDLE, "user_enabled");
             if (appContext != null) registerNoisyReceiver(appContext);
-            Log.i(TAG, "AI DJ enabled (model=" + DjSettings.getTtsModel() + ", voice=" + DjPersonalityEngine.getActiveVoice() + ")");
         } else {
             unregisterNoisyReceiver();
-            if (prefetchEngine != null) prefetchEngine.shutdown();
+            if (orchestrator != null) orchestrator.shutdown();
             audioMixer.restoreImmediately();
-            stateMachine.transition(DjStateMachine.State.DISABLED, "Desactivado");
-            Log.i(TAG, "AI DJ disabled cleanly; resources released & volume restored");
+        }
+        DjUiController.refreshIndicator();
+    }
+
+    // ---- Morphe Bytecode Hook Entrypoints (100% Signature-Compatible) ----
+
+    public static void onMetadataChanged(MediaMetadata metadata) {
+        if (!INSTANCE.initialized || metadata == null) return;
+        try {
+            DjContextEngine.TrackInfo prevTrack = INSTANCE.activeTrackForLearning;
+            long prevStart = INSTANCE.activeTrackStartWallMs;
+
+            boolean changed = INSTANCE.contextEngine.onMetadataChanged(metadata);
+            if (changed) {
+                DjContextEngine.ContextSnapshot snap = INSTANCE.contextEngine.snapshot();
+                // Learn listen outcome of previous track passively (even before speaking!)
+                if (prevTrack != null && prevTrack.isValid() && prevStart > 0L && INSTANCE.profileEngine != null) {
+                    long listenedMs = Math.max(0L, System.currentTimeMillis() - prevStart);
+                    double ratio = prevTrack.durationMs > 0L
+                            ? Math.min(1.0, (double) listenedMs / (double) prevTrack.durationMs)
+                            : (listenedMs >= 30_000L ? 0.85 : 0.15);
+                    INSTANCE.profileEngine.recordListenOutcome(
+                            prevTrack.mediaId, prevTrack.title, prevTrack.artist, ratio, false
+                    );
+                }
+                INSTANCE.activeTrackForLearning = snap.current;
+                INSTANCE.activeTrackStartWallMs = System.currentTimeMillis();
+
+                if (DjSettings.isEnabled() && INSTANCE.orchestrator != null) {
+                    INSTANCE.orchestrator.onTrackChanged(snap);
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "onMetadataChanged ignored: " + t.getClass().getSimpleName());
         }
     }
 
-    public static void onMetadataChanged(MediaMetadata metadata) {
-        try {
-            DjCore core = get();
-            boolean isNew = core.contextEngine.onMetadataChanged(metadata);
-            if (!DjSettings.isEnabled() || !isNew) return;
-            core.scheduler.recordTrackStarted();
-            if (core.prefetchEngine != null) {
-                core.prefetchEngine.onNewTrackPlaying(core.contextEngine.snapshot());
-            }
-        } catch (Throwable ignored) {}
-    }
-
     public static void onPlaybackStateChanged(PlaybackState state) {
+        if (!INSTANCE.initialized || state == null) return;
         try {
-            DjCore core = get();
-            core.contextEngine.onPlaybackStateChanged(state);
-            if (!DjSettings.isEnabled() || state == null) return;
-            int st = state.getState();
-            if (st == PlaybackState.STATE_PAUSED || st == PlaybackState.STATE_STOPPED) {
-                if (core.stateMachine.isSpeakingOrDucking() && core.prefetchEngine != null) {
-                    core.prefetchEngine.cancelCurrentAndInvalidate();
-                }
+            INSTANCE.contextEngine.onPlaybackStateChanged(state);
+            if (DjSettings.isEnabled() && INSTANCE.orchestrator != null) {
+                INSTANCE.orchestrator.onPlaybackStateChanged(INSTANCE.contextEngine.snapshot());
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            Log.w(TAG, "onPlaybackStateChanged ignored: " + t.getClass().getSimpleName());
+        }
     }
 
     public static void onQueueChanged(List<?> queue) {
+        if (!INSTANCE.initialized) return;
         try {
-            DjCore core = get();
-            core.contextEngine.onQueueChanged(queue);
-            if (!DjSettings.isEnabled() || core.prefetchEngine == null) return;
-            core.prefetchEngine.onQueueUpdated(core.contextEngine.snapshot());
+            INSTANCE.contextEngine.onQueueChanged(queue);
         } catch (Throwable ignored) {}
     }
 
     public static void onMusicTrackPlay(AudioTrack track) {
-        try {
-            get().audioMixer.registerMusicTrack(track);
-        } catch (Throwable ignored) {}
+        if (!INSTANCE.initialized || track == null) return;
+        if (DjAudioEngine.isOwnAudioTrack(track)) return;
+        INSTANCE.audioMixer.registerMusicTrack(track);
     }
 
     public static float onMusicTrackSetVolume(AudioTrack track, float volume) {
-        try {
-            return get().audioMixer.onMusicTrackSetVolume(track, volume);
-        } catch (Throwable ignored) {
-            return volume;
-        }
+        if (!INSTANCE.initialized || track == null) return volume;
+        if (DjAudioEngine.isOwnAudioTrack(track)) return volume;
+        return INSTANCE.audioMixer.onMusicTrackSetVolume(track, volume);
     }
 
     public static void onMediaPlayerStart(MediaPlayer mp) {
-        try {
-            get().audioMixer.registerMediaPlayer(mp);
-        } catch (Throwable ignored) {}
+        if (!INSTANCE.initialized || mp == null) return;
+        INSTANCE.audioMixer.registerMediaPlayer(mp);
     }
 
     public static float onMediaPlayerSetVolume(MediaPlayer mp, float volume) {
-        try {
-            return get().audioMixer.onMediaPlayerSetVolume(mp, volume);
-        } catch (Throwable ignored) {
-            return volume;
-        }
+        if (!INSTANCE.initialized || mp == null) return volume;
+        return INSTANCE.audioMixer.onMediaPlayerSetVolume(mp, volume);
     }
 
-    public void validateApiKeyAsync(TextCallback cb) {
-        if (prefetchEngine == null) {
+    // ---- Agentic Controls & Diagnostics ----
+
+    public String applyFeedback(FeedbackLearningEngine.Action action) {
+        if (feedbackEngine == null) return "Motor no inicializado";
+        DjContextEngine.ContextSnapshot snap = contextEngine.snapshot();
+        String msg = feedbackEngine.apply(action, snap != null ? snap.current : null, orchestrator);
+        DjUiController.refreshIndicator();
+        return msg;
+    }
+
+    public void startCustomAiSessionAsync(String prompt, TextCallback cb) {
+        if (orchestrator == null) {
             if (cb != null) cb.onResult(false, "Motor no inicializado");
             return;
         }
-        prefetchEngine.runDiagnosticAsync(() -> {
-            String key = DjSecurity.getApiKeyInternal();
-            GeminiTtsClient.ValidationResult res = ttsClient.validateApiKey(key);
+        orchestrator.startCustomAiSession(prompt, cb);
+    }
+
+    public void triggerDjNowAsync(TextCallback cb) {
+        if (orchestrator == null) {
+            if (cb != null) cb.onResult(false, "Motor no inicializado");
+            return;
+        }
+        orchestrator.triggerOnDemandIntervention(cb);
+    }
+
+    public String playNextPlannedTrack() {
+        if (!DjSettings.isAllowQueueAutomation()) {
+            return "Automatización de cola desactivada en Ajustes";
+        }
+        MusicCandidateRetrieval.CandidateTrack next = queueController.playNextPlannedTrack(appContext);
+        if (next == null) {
+            return "No hay pistas verificadas en el bloque planeado todavía";
+        }
+        return "Reproduciendo del bloque AI DJ: " + next.title + " · " + next.artist;
+    }
+
+    // ---- AI Brain Diagnostics ----
+
+    public void listBrainModelsAsync(LlmProviderConfig cfg, boolean isFallback, TextCallback cb) {
+        if (orchestrator == null) { if (cb != null) cb.onResult(false, "Motor no inicializado"); return; }
+        orchestrator.runDiagnosticAsync(() -> {
+            String key = DjSecurity.resolveBrainApiKey(cfg, isFallback);
+            LlmProviderManager.ModelsResult res = llmManager.listModels(cfg, key);
+            if (!res.ok) {
+                if (cb != null) cb.onResult(false, res.message);
+                return;
+            }
+            StringBuilder sb = new StringBuilder("Modelos (" + res.modelIds.size() + ", " + res.latencyMs + " ms):\n");
+            int limit = Math.min(12, res.modelIds.size());
+            for (int i = 0; i < limit; i++) {
+                if (i > 0) sb.append(", ");
+                sb.append(res.modelIds.get(i));
+            }
+            if (cb != null) cb.onResult(true, sb.toString());
+        });
+    }
+
+    public void testBrainConnectionAsync(LlmProviderConfig cfg, boolean isFallback, TextCallback cb) {
+        if (orchestrator == null) { if (cb != null) cb.onResult(false, "Motor no inicializado"); return; }
+        orchestrator.runDiagnosticAsync(() -> {
+            String key = DjSecurity.resolveBrainApiKey(cfg, isFallback);
+            LlmProviderManager.LlmResult res = llmManager.testConnection(cfg, key);
+            if (cb != null) cb.onResult(res.ok, res.ok
+                    ? "Conexión OK (" + res.latencyMs + " ms · " + cfg.name + "): " + truncate(res.text, 60)
+                    : res.errorMessage);
+        });
+    }
+
+    public void testBrainReasoningAsync(LlmProviderConfig cfg, boolean isFallback, TextCallback cb) {
+        if (orchestrator == null) { if (cb != null) cb.onResult(false, "Motor no inicializado"); return; }
+        orchestrator.runDiagnosticAsync(() -> {
+            String key = DjSecurity.resolveBrainApiKey(cfg, isFallback);
+            LlmProviderManager.LlmResult res = llmManager.testReasoning(cfg, key);
+            if (cb != null) cb.onResult(res.ok, res.ok
+                    ? "Razonamiento OK (" + res.latencyMs + " ms): " + truncate(res.text, 100)
+                    : res.errorMessage);
+        });
+    }
+
+    public void testBrainStructuredJsonAsync(LlmProviderConfig cfg, boolean isFallback, TextCallback cb) {
+        if (orchestrator == null) { if (cb != null) cb.onResult(false, "Motor no inicializado"); return; }
+        orchestrator.runDiagnosticAsync(() -> {
+            String key = DjSecurity.resolveBrainApiKey(cfg, isFallback);
+            LlmProviderManager.LlmResult res = llmManager.testStructuredJson(cfg, key);
+            if (!res.ok) {
+                if (cb != null) cb.onResult(false, res.errorMessage);
+                return;
+            }
+            DjBrainContract.BrainDecision dec = DjBrainContract.parseAndValidate(res.text, null, false);
+            if (cb != null) cb.onResult(dec.valid, dec.valid
+                    ? "JSON estructurado válido (" + res.latencyMs + " ms · decision=" + dec.decision + ")"
+                    : "Respuesta recibida pero JSON inválido: " + dec.error);
+        });
+    }
+
+    // ---- Voice Engine Diagnostics ----
+
+    public void validateApiKeyAsync(TextCallback cb) {
+        if (orchestrator == null) {
+            if (cb != null) cb.onResult(false, "Motor no inicializado");
+            return;
+        }
+        orchestrator.runDiagnosticAsync(() -> {
+            GeminiTtsClient.ValidationResult res = voiceManager.validateVoiceProvider();
             if (cb != null) cb.onResult(res.valid, res.message);
         });
     }
 
     public void testVoiceCharonAsync(TextCallback cb) {
-        if (prefetchEngine == null) {
+        if (orchestrator == null) {
             if (cb != null) cb.onResult(false, "Motor no inicializado");
             return;
         }
-        prefetchEngine.runDiagnosticAsync(() -> {
-            String key = DjSecurity.getApiKeyInternal();
-            if (key == null || key.isEmpty()) {
-                if (cb != null) cb.onResult(false, "Guarda tu API Key de Gemini primero.");
-                return;
-            }
+        orchestrator.runDiagnosticAsync(() -> {
             String sample = DjSettings.getLanguage() == DjSettings.Language.EN
-                    ? "PatchLab Signature AI DJ is live <short pause> mixing Charon right over your music."
-                    : "PatchLab AI DJ en vivo <short pause> probando la voz Charon sobre tu música.";
-            GeminiTtsClient.TtsResult res = ttsClient.synthesize(
-                    key, sample, DjPersonalityEngine.resolveSpeechMetadataStyle(),
+                    ? "PatchLab AI DJ Intelligence is live <short pause> mixing Charon right over your music."
+                    : "PatchLab AI DJ en vivo <short pause> probando la voz Charon con estilo Signature V4.1 sobre tu música.";
+            GeminiTtsClient.TtsResult res = voiceManager.synthesize(
+                    sample, DjPersonalityEngine.resolveSpeechMetadataStyle(),
                     DjPersonalityEngine.getActiveVoice(), () -> false
             );
             if (!res.ok) {
@@ -204,7 +334,8 @@ public final class DjCore {
                 boolean ok = audioEngine.play(res.audioBytes, res.mimeType, DjSettings.getDjVoiceVolume(), () -> false);
                 if (ok) DjDiagnostics.recordPlayed();
                 if (cb != null) cb.onResult(ok, ok
-                        ? "Charon OK (" + res.latencyMs + " ms, " + (res.audioBytes.length / 1024) + " KB)"
+                        ? "Voz OK (" + res.latencyMs + " ms, " + (res.audioBytes.length / 1024) + " KB · "
+                                + DjSettings.getVoiceName() + ")"
                         : "Audio recibido pero fallo en AudioTrack");
             } finally {
                 audioMixer.restoreAfterSpeech(DjSettings.getDuckFadeOutMs());
@@ -213,11 +344,11 @@ public final class DjCore {
     }
 
     public void testOfflineDuckingMixAsync(TextCallback cb) {
-        if (prefetchEngine == null) {
+        if (orchestrator == null) {
             if (cb != null) cb.onResult(false, "Motor no inicializado");
             return;
         }
-        prefetchEngine.runDiagnosticAsync(() -> {
+        orchestrator.runDiagnosticAsync(() -> {
             long start = System.currentTimeMillis();
             int tracksBefore = audioMixer.getActiveTrackCount();
             Log.i(TAG, "Starting live ducking mix test (linkedMusicTracks=" + tracksBefore
@@ -244,6 +375,12 @@ public final class DjCore {
         });
     }
 
+    private static String truncate(String s, int max) {
+        if (s == null) return "";
+        String clean = s.replace('\n', ' ').trim();
+        return clean.length() <= max ? clean : clean.substring(0, max) + "…";
+    }
+
     private void registerNoisyReceiver(Context ctx) {
         if (noisyReceiver != null || ctx == null) return;
         try {
@@ -251,7 +388,7 @@ public final class DjCore {
                 @Override
                 public void onReceive(Context context, Intent intent) {
                     if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent != null ? intent.getAction() : null)) {
-                        if (prefetchEngine != null) prefetchEngine.cancelCurrentAndInvalidate();
+                        if (orchestrator != null) orchestrator.cancelSpeechNow();
                     }
                 }
             };

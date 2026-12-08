@@ -1,12 +1,12 @@
 package app.patchlab.music.aidj;
 
 /**
- * Manages the Signature DJ V4.1 personality profile and Charon voice delivery metadata.
- * IMPORTANT: Never invents or overwrites the user's original Style Instructions V4.1 Signature DJ.
- * Style instructions are passed exclusively in Gemini 3.8 TTS `speech_metadata.style` annotations
- * and NEVER concatenated into the spoken transcript.
+ * Manages the validated Voice Engine personality profile:
+ * Style Instructions V4.1 Signature DJ + Charon voice + Gemini 3.8 Flash TTS.
+ * The original V4.1 instructions are preloaded verbatim by default and editable/restorable by the user.
  */
 public final class DjPersonalityEngine {
+
     public static final String PROFILE_ID = "Signature_DJ_V4.1";
     public static final String DEFAULT_VOICE = "Charon";
 
@@ -14,36 +14,31 @@ public final class DjPersonalityEngine {
 
     public static boolean hasOriginalStyleV41() {
         String s = DjSettings.getStyleInstructionsV41();
-        return s != null && !s.trim().isEmpty();
+        return s != null && s.contains("charismatic music DJ");
     }
 
     /**
-     * Returns the turn-level `speech_metadata.style` string for Gemini 3.8 Flash TTS.
-     * Returns empty string when the user has not yet loaded their original V4.1 instructions
-     * (never fabricates fake V4.1 text).
+     * Resolves the speech_metadata.style payload sent to Gemini TTS (never spoken aloud).
      */
     public static String resolveSpeechMetadataStyle() {
-        String custom = DjSettings.getStyleInstructionsV41();
-        if (custom != null && !custom.trim().isEmpty()) {
-            return custom.trim();
+        String style = DjSettings.getStyleInstructionsV41();
+        if (style == null || style.trim().isEmpty()) {
+            return DjSettings.DEFAULT_STYLE_INSTRUCTIONS_V4_1;
         }
-        return "";
+        return style.trim();
     }
 
     public static String getActiveVoice() {
         String v = DjSettings.getVoiceName();
-        return (v != null && !v.trim().isEmpty()) ? v.trim() : DEFAULT_VOICE;
+        return (v == null || v.isEmpty()) ? DEFAULT_VOICE : v;
     }
 
     public static String getProfileSummary() {
-        if (hasOriginalStyleV41()) {
-            int chars = DjSettings.getStyleInstructionsV41().length();
-            return PROFILE_ID + " (cargado: " + chars + " chars) · Voz " + getActiveVoice();
-        }
-        return PROFILE_ID + " (pendiente de pegar V4.1 original) · Voz " + getActiveVoice();
+        String status = hasOriginalStyleV41() ? "V4.1 original activo" : "Estilo personalizado";
+        return PROFILE_ID + " (" + status + ") · Voz " + getActiveVoice() + " · " + DjSettings.getTtsModel();
     }
 
     public static String getStyleHash() {
-        return DjSecurity.sha256Hex(PROFILE_ID + "|" + getActiveVoice() + "|" + resolveSpeechMetadataStyle()).substring(0, 12);
+        return DjSecurity.sha256Hex(resolveSpeechMetadataStyle()).substring(0, 12);
     }
 }
