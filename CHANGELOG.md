@@ -1,3 +1,9 @@
+## [0.26.1](https://github.com/stivencop-lab/PatchLab/compare/v0.26.0...v0.26.1) (2026-12-08)
+
+### 🐛 Bug Fixes
+
+* **ai-dj:** configure endpoint temperature and streamline the DJ console ([3675004](https://github.com/stivencop-lab/PatchLab/commit/36750047abe2aa001f3958e303a7647051d4186f))
+
 ## [0.26.0](https://github.com/stivencop-lab/PatchLab/compare/v0.25.0...v0.26.0) (2026-12-08)
 
 ### ✨ New Features
