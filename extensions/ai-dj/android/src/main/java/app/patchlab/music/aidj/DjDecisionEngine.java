@@ -72,12 +72,31 @@ public final class DjDecisionEngine {
     public synchronized boolean isMidSongSpeechAllowedNow(
             DjContextEngine.ContextSnapshot snap, long positionMs, long durationMs
     ) {
+        return isMidSongSpeechAllowedNow(snap, positionMs, durationMs, false);
+    }
+
+    public synchronized boolean isMidSongSpeechAllowedNow(
+            DjContextEngine.ContextSnapshot snap, long positionMs, long durationMs, boolean trackWasRewound
+    ) {
         if (!DjSettings.isEnabled()) return false;
         if (!DjSettings.isAllowMidSongInterrupt()) return false;
         if (snap == null || snap.current == null || !snap.current.isValid()) return false;
 
         DjSettings.Frequency freq = DjSettings.getFrequency();
         if (freq == DjSettings.Frequency.SILENT || freq == DjSettings.Frequency.ON_DEMAND) return false;
+
+        // Smart Respect (#4): never interrupt mid-song if listener rewound to replay a part,
+        // or on short emotional/intro tracks (< 75s) when Smart Respect is enabled!
+        if (DjSettings.isSmartRespectEnabled()) {
+            if (trackWasRewound) {
+                lastGateReason = "smart_respect_rewind";
+                return false;
+            }
+            if (durationMs > 0L && durationMs < 75_000L) {
+                lastGateReason = "smart_respect_short";
+                return false;
+            }
+        }
 
         String curKey = snap.current.identityKey();
         if (curKey.equals(lastMidSongTrackKey)) return false;

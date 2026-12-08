@@ -826,9 +826,10 @@ public final class DjOrchestrator {
                 DjContextEngine.TrackInfo upcoming = resolveUpcomingTrack(snap);
 
                 // 2a. Mid-song ambient vibe check-in right over the beat (when enabled & safe window)
+                boolean rewound = contextEngine.wasCurrentTrackRewound();
                 if (DjSettings.isEnabled() && DjSettings.isAllowMidSongInterrupt()
                         && !stateMachine.isSpeakingOrDucking()
-                        && decisionEngine.isMidSongSpeechAllowedNow(snap, pos, dur)
+                        && decisionEngine.isMidSongSpeechAllowedNow(snap, pos, dur, rewound)
                         && midSongSpeechInFlight.compareAndSet(false, true)) {
                     decisionEngine.recordMidSongTriggered(curKey);
                     final long token = activeRunToken.incrementAndGet();
@@ -1234,7 +1235,7 @@ public final class DjOrchestrator {
         ensureBackgroundPool().execute(() -> {
             try {
                 DjDiagnostics.logEvent("Enviando petición anticipada al DJ para: " + upcoming.title);
-                String sysPrompt = DjBrainContract.resolveSystemPrompt(true);
+                String sysPrompt = DjBrainContract.resolveSystemPrompt(true, false, enrichedSnap.resolvedLang);
                 String userPrompt = DjBrainContract.buildUserContextPrompt(
                         enrichedSnap, profileEngine, memoryEngine, feedbackEngine, null,
                         "pre_transition_intro", true, DjSettings.getCustomSessionPrompt()
@@ -1253,6 +1254,23 @@ public final class DjOrchestrator {
                     if (salvaged.valid) dec = salvaged;
                 }
                 if (!dec.valid || dec.script.isEmpty()) return;
+
+                if (!DjBrainContract.matchesRequestedLanguage(dec.script, enrichedSnap)) {
+                    DjDiagnostics.logEvent("Prefetch rechazado por idioma incorrecto — solicitando corrección");
+                    LlmProviderManager.LlmResult langFix = llmManager.completeConfiguredBrain(
+                            sysPrompt, DjBrainContract.buildLanguageRepairPrompt(dec.script, enrichedSnap.resolvedLang),
+                            true, () -> !DjSettings.isEnabled() || mixRevision.get() != revision
+                    );
+                    if (!langFix.ok) return;
+                    DjBrainContract.BrainDecision fixedDec = DjBrainContract.parseAndValidate(
+                            langFix.text, null, memoryEngine.hasGreetedInSession());
+                    if (!fixedDec.valid) fixedDec = DjBrainContract.salvagePlainTextScript(langFix.text);
+                    if (!fixedDec.valid || fixedDec.script.isEmpty()
+                            || !DjBrainContract.matchesRequestedLanguage(fixedDec.script, enrichedSnap)) {
+                        return;
+                    }
+                    dec = fixedDec;
+                }
 
                 List<String> recent = memoryEngine.getRecentScripts(16);
                 if (!SemanticRepetitionDetector.evaluate(dec.script, recent).accepted) return;
@@ -1455,7 +1473,8 @@ public final class DjOrchestrator {
                 || "track_changed_speak".equals(triggerReason)
                 || isMidSong
                 || "session_start".equals(triggerReason);
-        String sysPrompt = DjBrainContract.resolveSystemPrompt(mustSpeak, isMidSong);
+        String resolvedLang = snap != null ? snap.resolvedLang : "es";
+        String sysPrompt = DjBrainContract.resolveSystemPrompt(mustSpeak, isMidSong, resolvedLang);
         String userPrompt = DjBrainContract.buildUserContextPrompt(
                 snap, profileEngine, memoryEngine, feedbackEngine, null,
                 triggerReason, speechAllowed, activePrompt
@@ -1507,6 +1526,32 @@ public final class DjOrchestrator {
         String finalScript = willSpeak ? brainDecision.script : "";
 
         if (willSpeak) {
+            // Strict language guard: never let an English response play when Spanish is configured!
+            if (!DjBrainContract.matchesRequestedLanguage(finalScript, snap)) {
+                DjDiagnostics.logEvent("Idioma incorrecto detectado — reescribiendo en " + resolvedLang);
+                LlmProviderManager.LlmResult langFix = llmManager.completeConfiguredBrain(
+                        sysPrompt, DjBrainContract.buildLanguageRepairPrompt(finalScript, resolvedLang),
+                        true, () -> activeRunToken.get() != token
+                );
+                if (activeRunToken.get() != token) return;
+                boolean repaired = false;
+                if (langFix.ok) {
+                    DjBrainContract.BrainDecision fixDec = DjBrainContract.parseAndValidate(
+                            langFix.text, null, memoryEngine.hasGreetedInSession());
+                    if (!fixDec.valid && mustSpeak) fixDec = DjBrainContract.salvagePlainTextScript(langFix.text);
+                    if (fixDec.valid && !fixDec.script.isEmpty()
+                            && DjBrainContract.matchesRequestedLanguage(fixDec.script, snap)) {
+                        brainDecision = fixDec;
+                        finalScript = fixDec.script;
+                        repaired = true;
+                    }
+                }
+                if (!repaired) {
+                    speakFromTrackMetadata(token, snap, triggerReason, speechAllowed, callback);
+                    return;
+                }
+            }
+
             DjDiagnostics.logEvent("Cerebro OK (" + llmRes.latencyMs + " ms · " + llmRes.providerUsed + ")");
             List<String> recentScripts = memoryEngine.getRecentScripts(16);
             SemanticRepetitionDetector.Evaluation repEval = SemanticRepetitionDetector.evaluate(finalScript, recentScripts);
@@ -1716,15 +1761,33 @@ public final class DjOrchestrator {
                 DjDiagnostics.logEvent("Voz DJ sobre música: duck " + Math.round(duckLevel * 100) + "% (pistas: " + linked + ")");
                 stateMachine.transition(DjStateMachine.State.DUCKING, "fade_in");
                 notifySessionListeners();
-                audioMixer.duckForSpeech(duckLevel, DjSettings.getDuckFadeInMs(), () -> activeRunToken.get() != token || sessionPaused);
+                DjSettings.InterventionStyle st = DjSettings.getInterventionStyle();
+                int fadeIn = (st == DjSettings.InterventionStyle.CLUB_DROP)
+                        ? Math.min(360, DjSettings.getDuckFadeInMs())
+                        : (st == DjSettings.InterventionStyle.RADIO_FM
+                            ? Math.min(480, DjSettings.getDuckFadeInMs())
+                            : DjSettings.getDuckFadeInMs());
+                audioMixer.duckForSpeech(duckLevel, fadeIn, () -> activeRunToken.get() != token || sessionPaused);
                 if (activeRunToken.get() != token || sessionPaused) {
                     audioMixer.restoreImmediately();
                     return;
                 }
                 stateMachine.transition(DjStateMachine.State.SPEAKING, "voice_active");
                 notifySessionListeners();
+                DjAudioEngine.VoiceEnvelopeListener sidechain = DjSettings.isStudioEffectsEnabled()
+                        ? (vocalRms -> {
+                            // Dynamic sidechain: dip to duckLevel while speaking, breathe gently up (+14%) in pauses
+                            float target = vocalRms > 0.12f
+                                    ? duckLevel
+                                    : Math.min(0.75f, duckLevel + 0.14f);
+                            audioMixer.applySidechainDuckLevel(target);
+                        })
+                        : null;
                 boolean ok = audioEngine.play(finalAudio, finalMime, DjSettings.getDjVoiceVolume(),
-                        () -> activeRunToken.get() != token || sessionPaused);
+                        DjSettings.getVoiceSpeed(), DjSettings.getVoicePitch(),
+                        DjSettings.getInterventionStyle(),
+                        () -> activeRunToken.get() != token || sessionPaused,
+                        sidechain);
                 if (ok) {
                     DjDiagnostics.recordPlayed();
                     DjDiagnostics.logEvent("Intervención completada — restaurando 100%");

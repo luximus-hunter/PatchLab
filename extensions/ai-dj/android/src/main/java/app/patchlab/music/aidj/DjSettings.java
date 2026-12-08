@@ -154,14 +154,31 @@ public final class DjSettings {
         }
     }
 
+    public enum InterventionStyle {
+        RADIO_FM("Cabina Radio FM (stinger + mic estudio · recomendado)"),
+        CLUB_DROP("Club / Fiesta (riser + drop al volver)"),
+        VINTAGE_RADIO("Radio Retro (efecto cabina + vinilo)"),
+        CLEAN_DUCK("Clásico suave (solo bajar música)");
+
+        public final String labelEs;
+        InterventionStyle(String labelEs) { this.labelEs = labelEs; }
+
+        public static InterventionStyle fromName(String n) {
+            if (n != null) {
+                for (InterventionStyle s : values()) if (s.name().equalsIgnoreCase(n)) return s;
+            }
+            return RADIO_FM;
+        }
+    }
+
     public static final DeepgramVoiceOption[] DEEPGRAM_VOICES_ES = new DeepgramVoiceOption[] {
-            new DeepgramVoiceOption("aura-2-nestor-es", "Néstor (ES · cálida tipo radio · recomendada)", "es"),
-            new DeepgramVoiceOption("aura-2-celeste-es", "Celeste (ES · colombiana, clara y amigable)", "es"),
-            new DeepgramVoiceOption("aura-2-javier-es", "Javier (ES · mexicana, enérgica)", "es"),
-            new DeepgramVoiceOption("aura-2-estrella-es", "Estrella (ES · mexicana, natural)", "es"),
-            new DeepgramVoiceOption("aura-2-alvaro-es", "Álvaro (ES · expresiva, locutor)", "es"),
+            new DeepgramVoiceOption("aura-2-javier-es", "Javier (ES · ágil y enérgica · recomendada)", "es"),
             new DeepgramVoiceOption("aura-2-carina-es", "Carina (ES · dinámica y alegre)", "es"),
+            new DeepgramVoiceOption("aura-2-celeste-es", "Celeste (ES · colombiana, clara y amigable)", "es"),
+            new DeepgramVoiceOption("aura-2-estrella-es", "Estrella (ES · mexicana, cálida)", "es"),
+            new DeepgramVoiceOption("aura-2-alvaro-es", "Álvaro (ES · expresiva, locutor)", "es"),
             new DeepgramVoiceOption("aura-2-selena-es", "Selena (ES · joven y fresca)", "es"),
+            new DeepgramVoiceOption("aura-2-nestor-es", "Néstor (ES · calmada, nocturna)", "es"),
             new DeepgramVoiceOption("aura-2-sirio-es", "Sirio (ES · grave y serena)", "es")
     };
 
@@ -190,7 +207,7 @@ public final class DjSettings {
 
     public static final String DEFAULT_TTS_MODEL = "gemini-3.8-flash-tts";
     public static final String DEFAULT_VOICE = "Charon";
-    public static final String DEFAULT_DEEPGRAM_VOICE_ES = "aura-2-nestor-es";
+    public static final String DEFAULT_DEEPGRAM_VOICE_ES = "aura-2-javier-es";
     public static final String DEFAULT_DEEPGRAM_VOICE_EN = "aura-2-orion-en";
     public static final String DEFAULT_STYLE_PROFILE = "Signature_DJ_V4.1";
 
@@ -222,6 +239,8 @@ public final class DjSettings {
 
     public static boolean isShowPlayerButton() { return getBool("show_player_button", true); }
     public static void setShowPlayerButton(boolean v) { putBool("show_player_button", v); }
+    public static boolean isLongPressSpeakEnabled() { return getBool("long_press_speak_enabled", true); }
+    public static void setLongPressSpeakEnabled(boolean v) { putBool("long_press_speak_enabled", v); }
     public static int getPillPosX() { return getInt("pill_pos_x", -1); }
     public static void setPillPosX(int v) { putInt("pill_pos_x", v); }
     public static int getPillPosY() { return getInt("pill_pos_y", -1); }
@@ -419,6 +438,31 @@ public final class DjSettings {
     public static float getDjVoiceVolume() { return getDjVoicePercent() / 100.0f; }
     public static void setDjVoicePercent(int pct) { putInt("dj_voice_pct", clamp(pct, 20, 100)); }
 
+    public static int getVoiceSpeedPercent() { return clamp(getInt("voice_speed_pct", 112), 85, 135); }
+    public static float getVoiceSpeed() { return getVoiceSpeedPercent() / 100.0f; }
+    public static void setVoiceSpeedPercent(int pct) { putInt("voice_speed_pct", clamp(pct, 85, 135)); }
+
+    public static int getVoicePitchPercent() { return clamp(getInt("voice_pitch_pct", 103), 90, 115); }
+    public static float getVoicePitch() { return getVoicePitchPercent() / 100.0f; }
+    public static void setVoicePitchPercent(int pct) { putInt("voice_pitch_pct", clamp(pct, 90, 115)); }
+
+    public static InterventionStyle getInterventionStyle() {
+        return InterventionStyle.fromName(getStr("intervention_style", InterventionStyle.RADIO_FM.name()));
+    }
+    public static void setInterventionStyle(InterventionStyle style) {
+        if (style != null) putStr("intervention_style", style.name());
+    }
+
+    // Advanced toggleable cabin upgrades (all independently disableable to restore normal mode!)
+    public static boolean isStudioEffectsEnabled() { return getBool("studio_reverb_sidechain", true); }
+    public static void setStudioEffectsEnabled(boolean v) { putBool("studio_reverb_sidechain", v); }
+
+    public static boolean isReactiveContextEnabled() { return getBool("reactive_context_dj", true); }
+    public static void setReactiveContextEnabled(boolean v) { putBool("reactive_context_dj", v); }
+
+    public static boolean isSmartRespectEnabled() { return getBool("smart_respect_rewind", true); }
+    public static void setSmartRespectEnabled(boolean v) { putBool("smart_respect_rewind", v); }
+
     // Cache & Cost Budgets
     public static int getCacheMaxMb() { return clamp(getInt("cache_max_mb", 25), 5, 150); }
     public static void setCacheMaxMb(int mb) { putInt("cache_max_mb", clamp(mb, 5, 150)); }
@@ -483,6 +527,13 @@ public final class DjSettings {
             root.put("duck_fade_in_ms", getDuckFadeInMs());
             root.put("duck_fade_out_ms", getDuckFadeOutMs());
             root.put("dj_voice_pct", getDjVoicePercent());
+            root.put("voice_speed_pct", getVoiceSpeedPercent());
+            root.put("voice_pitch_pct", getVoicePitchPercent());
+            root.put("intervention_style", getInterventionStyle().name());
+            root.put("long_press_speak_enabled", isLongPressSpeakEnabled());
+            root.put("studio_reverb_sidechain", isStudioEffectsEnabled());
+            root.put("reactive_context_dj", isReactiveContextEnabled());
+            root.put("smart_respect_rewind", isSmartRespectEnabled());
             root.put("hourly_req_limit", getHourlyRequestLimit());
             root.put("daily_req_limit", getDailyRequestLimit());
             root.put("daily_tok_budget", getDailyTokenBudget());
@@ -543,6 +594,13 @@ public final class DjSettings {
             setDuckFadeInMs(r.optInt("duck_fade_in_ms", 700));
             setDuckFadeOutMs(r.optInt("duck_fade_out_ms", 900));
             setDjVoicePercent(r.optInt("dj_voice_pct", 100));
+            if (r.has("voice_speed_pct")) setVoiceSpeedPercent(r.optInt("voice_speed_pct", 112));
+            if (r.has("voice_pitch_pct")) setVoicePitchPercent(r.optInt("voice_pitch_pct", 103));
+            if (r.has("intervention_style")) setInterventionStyle(InterventionStyle.fromName(r.optString("intervention_style")));
+            if (r.has("long_press_speak_enabled")) setLongPressSpeakEnabled(r.optBoolean("long_press_speak_enabled", true));
+            if (r.has("studio_reverb_sidechain")) setStudioEffectsEnabled(r.optBoolean("studio_reverb_sidechain", true));
+            if (r.has("reactive_context_dj")) setReactiveContextEnabled(r.optBoolean("reactive_context_dj", true));
+            if (r.has("smart_respect_rewind")) setSmartRespectEnabled(r.optBoolean("smart_respect_rewind", true));
             setHourlyRequestLimit(r.optInt("hourly_req_limit", 12));
             setDailyRequestLimit(r.optInt("daily_req_limit", 60));
             setDailyTokenBudget(r.optLong("daily_tok_budget", 150_000L));
