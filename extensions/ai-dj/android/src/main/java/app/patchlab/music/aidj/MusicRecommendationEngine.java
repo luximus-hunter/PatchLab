@@ -209,6 +209,9 @@ public final class MusicRecommendationEngine {
             q.add((anchor.isEmpty() ? "chill electronic pop" : anchor) + " flow mix");
         } else if (!anchor.isEmpty()) {
             q.add(anchor + " mix");
+        } else {
+            // Ensure fresh sessions with no listening history still retrieve real verified tracks
+            q.add(moodQueryTerm(mood) + " top hits");
         }
         return q;
     }
