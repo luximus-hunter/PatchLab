@@ -1,3 +1,14 @@
+## [0.25.0](https://github.com/stivencop-lab/PatchLab/compare/v0.24.0...v0.25.0) (2026-12-08)
+
+### ✨ New Features
+
+* **ai-dj:** add DjBrandViews native studio canvas branding views ([94a0d77](https://github.com/stivencop-lab/PatchLab/commit/94a0d77c7e8b79edec2054ef2a6fee5fa84948ee))
+* **ai-dj:** align DjSettingsDialog with OLED obsidian studio theme & turquoise sliders ([da574a0](https://github.com/stivencop-lab/PatchLab/commit/da574a022e4b2a9fe1fbe681082a3d424b19ab04))
+* **ai-dj:** update DjBrainContract with pre-transition intro prompt support ([8464c95](https://github.com/stivencop-lab/PatchLab/commit/8464c95d9f1bcc496ec5cbca60bafff0c22506b8))
+* **ai-dj:** update DjConsoleSheet with studio dark theme, DJ On-Air art & live script quote ([f59fa4a](https://github.com/stivencop-lab/PatchLab/commit/f59fa4af1f346bdb6bc8ef34c147ecedb80bdb01))
+* **ai-dj:** update DjOrchestrator with early pre-transition speech & live script state ([285666a](https://github.com/stivencop-lab/PatchLab/commit/285666a0f9e7c079ad333bdda1b15a9b3e18dee4))
+* **ai-dj:** update DjUiController capsule with studio dark branding & signature DJ logo ([bdab854](https://github.com/stivencop-lab/PatchLab/commit/bdab854fe2ec0a222c3bae181b80b00db0a5d197))
+
 ## [0.24.0](https://github.com/stivencop-lab/PatchLab/compare/v0.23.0...v0.24.0) (2026-12-08)
 
 ### ✨ New Features
