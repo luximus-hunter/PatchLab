@@ -17,7 +17,7 @@ private fun Fingerprint.requireOne(label: String): MutableMethod {
 // HomeViewModel maps the Unlimited flag into the home traffic state:
 // f(true, _) returns the j$b "Unlimited" singleton instead of the metered j$a state.
 private val homeTrafficStateFingerprint = Fingerprint(
-    definingClass = "LK/e$a;",
+    definingClass = "LK/e\$a;",
     name = "f",
     parameters = listOf("Z", "Lr/c;"),
     returnType = "LL/j;",
@@ -26,7 +26,7 @@ private val homeTrafficStateFingerprint = Fingerprint(
 
 // The same flag feeds the home connection state (g$b when Unlimited).
 private val homeConnectionStateFingerprint = Fingerprint(
-    definingClass = "LK/e$a;",
+    definingClass = "LK/e\$a;",
     name = "e",
     parameters = listOf("Z", "Ll/b;"),
     returnType = "LL/g;",
@@ -38,14 +38,14 @@ private val homeConnectionStateFingerprint = Fingerprint(
 private val locationToShowFactoryFingerprint = Fingerprint(
     definingClass = "LK/e;",
     name = "S",
-    parameters = listOf("Lp/f$c;", "Ljava/lang/String;", "Ljava/util/Map;", "Z", "Ljava/util/Set;"),
+    parameters = listOf("Lp/f\$c;", "Ljava/lang/String;", "Ljava/util/Map;", "Z", "Ljava/util/Set;"),
     returnType = "LL/k;",
     filters = listOf(string("savedIds")),
 )
 
 // Location.isPremium(): every location reports as premium, like on Unlimited.
 private val locationPremiumFingerprint = Fingerprint(
-    definingClass = "Lp/f$c;",
+    definingClass = "Lp/f\$c;",
     name = "j",
     parameters = emptyList(),
     returnType = "Z",
@@ -67,7 +67,7 @@ val unlockUnlimitedPatch = patch(
         homeConnectionStateFingerprint.requireOne("home connection state")
             .addInstructions(0, "const/4 p1, 0x1")
         locationToShowFactoryFingerprint.requireOne("location factory")
-            .addInstructions(0, "const/4 p4, 0x1")
+            .addInstructions(0, "const/4 v0, 0x1\nmove/from16 p4, v0")
         locationPremiumFingerprint.requireOne("location premium flag")
             .addInstructions(0, "const/4 v0, 0x1\nreturn v0")
     }
