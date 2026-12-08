@@ -57,6 +57,14 @@ public final class DjSettingsDialog {
     private DjSettingsDialog() {}
 
     public static void show(final Context ctx) {
+        show(ctx, 0);
+    }
+
+    static void showBrainVoice(Context ctx) {
+        show(ctx, 1);
+    }
+
+    private static void show(Context ctx, int initialTab) {
         if (ctx == null) return;
         final Handler main = new Handler(Looper.getMainLooper());
         final DjCore core = DjCore.get();
@@ -82,7 +90,6 @@ public final class DjSettingsDialog {
         LinearLayout headerTitles = new LinearLayout(ctx);
         headerTitles.setOrientation(LinearLayout.VERTICAL);
         headerTitles.addView(makeText(ctx, "PatchLab AI DJ", 19, TEXT_PRIMARY, true));
-        headerTitles.addView(makeText(ctx, "Mezclador · Sin anuncios · Sin Premium", 12, TEXT_SECONDARY, false));
         headerBox.addView(headerTitles);
         outer.addView(headerBox);
 
@@ -106,7 +113,7 @@ public final class DjSettingsDialog {
 
         final Button[] tabButtons = new Button[TABS.length];
         final Runnable[] renderers = new Runnable[TABS.length];
-        final int[] activeIdx = new int[] { 0 };
+        final int[] activeIdx = new int[] { initialTab };
 
         final Runnable refreshTabStyles = () -> {
             for (int i = 0; i < tabButtons.length; i++) {
@@ -146,7 +153,7 @@ public final class DjSettingsDialog {
         }
 
         refreshTabStyles.run();
-        renderers[0].run();
+        renderers[initialTab].run();
 
         AlertDialog dialog = new AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setView(outer)
@@ -296,14 +303,46 @@ public final class DjSettingsDialog {
         root.addView(makeLabel(ctx, "URL completa de la API", dp));
         final EditText endpointEt = makeInput(ctx, "https://tu-servidor/v1/chat/completions", dp);
         endpointEt.setText(cfg.baseUrl.isEmpty() && cfg.endpointPath.isEmpty() ? "" : cfg.resolvedEndpointUrl());
-        protoSp.setOnItemSelectedListener(onSelect(pos -> endpointEt.setHint(pos == 0
-                ? "https://tu-servidor/v1/chat/completions" : "https://tu-servidor/v1/messages")));
         root.addView(endpointEt);
 
         root.addView(makeLabel(ctx, "Clave API del cerebro", dp));
         final EditText brainKeyEt = makePasswordInput(ctx, DjSecurity.hasSecret(DjSecurity.SLOT_BRAIN_PRIMARY_KEY)
                 ? "Clave guardada · escribe para cambiarla" : "Pega la clave de tu proveedor", dp);
         root.addView(brainKeyEt);
+
+        root.addView(makeLabel(ctx, "Temperatura", dp));
+        LlmProviderConfig.SamplingMode[] samplingModes = LlmProviderConfig.SamplingMode.values();
+        String[] samplingLabels = new String[samplingModes.length];
+        for (int i = 0; i < samplingModes.length; i++) samplingLabels[i] = samplingModes[i].labelEs;
+        Spinner samplingSp = makeSpinner(ctx, samplingLabels, cfg.samplingMode.ordinal(), dp);
+        root.addView(samplingSp);
+        EditText temperatureEt = makeInput(ctx, "Valor fijo", dp);
+        temperatureEt.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        temperatureEt.setContentDescription("Temperatura fija del modelo");
+        temperatureEt.setText(Double.toString(cfg.temperature));
+        root.addView(temperatureEt);
+        TextView samplingHelp = makeText(ctx, "", 12, TEXT_SECONDARY, false);
+        root.addView(samplingHelp);
+
+        Runnable updateSamplingHelp = () -> {
+            LlmProviderConfig.SamplingMode mode = samplingModes[samplingSp.getSelectedItemPosition()];
+            boolean fixed = mode == LlmProviderConfig.SamplingMode.FIXED;
+            temperatureEt.setVisibility(fixed ? View.VISIBLE : View.GONE);
+            if (fixed) {
+                int max = LlmProviderConfig.maxTemperature(protos[protoSp.getSelectedItemPosition()]);
+                samplingHelp.setText("Introduce el valor que exige tu API, entre 0 y " + max + ".");
+            } else if (mode == LlmProviderConfig.SamplingMode.SERVER_DEFAULT) {
+                samplingHelp.setText("El modelo decide la temperatura. Usa esta opción si tu API rechaza el parámetro.");
+            } else {
+                samplingHelp.setText("Usa la configuración habitual del DJ.");
+            }
+        };
+        samplingSp.setOnItemSelectedListener(onSelect(pos -> updateSamplingHelp.run()));
+        protoSp.setOnItemSelectedListener(onSelect(pos -> {
+            endpointEt.setHint(pos == 0 ? "https://tu-servidor/v1/chat/completions" : "https://tu-servidor/v1/messages");
+            updateSamplingHelp.run();
+        }));
+        updateSamplingHelp.run();
 
         // Hidden advanced Brain fields (clean progressive disclosure!)
         final LinearLayout advBrainBox = new LinearLayout(ctx);
@@ -334,6 +373,19 @@ public final class DjSettingsDialog {
             String error = DjSecurity.validateEndpointUrl(endpoint, u.allowLocalHttp || DjSettings.isAllowLocalHttp());
             if (error != null || u.modelId.isEmpty()) {
                 brainResTv.setText(error != null ? error : "Escribe la URL completa y el modelo.");
+                return false;
+            }
+            u.samplingMode = samplingModes[samplingSp.getSelectedItemPosition()];
+            try {
+                if (u.samplingMode == LlmProviderConfig.SamplingMode.FIXED) {
+                    u.temperature = LlmProviderConfig.parseFixedTemperature(temperatureEt.getText().toString(), u.protocol);
+                } else if (u.samplingMode == LlmProviderConfig.SamplingMode.STANDARD
+                        && previous.samplingMode != LlmProviderConfig.SamplingMode.STANDARD) {
+                    u.temperature = LlmProviderConfig.DEFAULT_TEMPERATURE;
+                }
+            } catch (NumberFormatException e) {
+                temperatureEt.setError("Escribe un número entre 0 y " + LlmProviderConfig.maxTemperature(u.protocol));
+                temperatureEt.requestFocus();
                 return false;
             }
             boolean destinationChanged = (previous.protocol == protos[1]) != (u.protocol == protos[1])

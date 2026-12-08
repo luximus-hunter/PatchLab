@@ -30,6 +30,23 @@ public final class LlmProviderConfig {
         }
     }
 
+    public enum SamplingMode {
+        STANDARD("Habitual del DJ"),
+        FIXED("Temperatura fija"),
+        SERVER_DEFAULT("Valor del servidor");
+
+        public final String labelEs;
+
+        SamplingMode(String labelEs) { this.labelEs = labelEs; }
+
+        static SamplingMode fromName(String name) {
+            for (SamplingMode mode : values()) {
+                if (mode.name().equals(name)) return mode;
+            }
+            return STANDARD;
+        }
+    }
+
     public enum Preset {
         GEMINI("Google Gemini (Default)", Protocol.GOOGLE_GEMINI, "https://generativelanguage.googleapis.com", "", "gemini-2.5-flash", true, true, false),
         OPENAI("OpenAI (GPT)", Protocol.OPENAI_CHAT, "https://api.openai.com", "/v1/chat/completions", "gpt-4.1-mini", true, true, false),
@@ -73,7 +90,9 @@ public final class LlmProviderConfig {
     public String endpointPath = "";
     public String modelId = "gemini-2.5-flash";
     public String extraHeadersJson = "{}";
-    public double temperature = 0.75;
+    static final double DEFAULT_TEMPERATURE = 0.75;
+    public SamplingMode samplingMode = SamplingMode.STANDARD;
+    public double temperature = DEFAULT_TEMPERATURE;
     public double topP = 0.95;
     public int maxOutputTokens = 1500;
     public int contextWindow = 32768;
@@ -98,6 +117,23 @@ public final class LlmProviderConfig {
         c.supportsStructuredJson = p.supportsStructuredJson;
         c.allowLocalHttp = p.allowLocalHttp;
         return c;
+    }
+
+    static int maxTemperature(Protocol protocol) {
+        return protocol == Protocol.ANTHROPIC_MESSAGES ? 1 : 2;
+    }
+
+    static double parseFixedTemperature(String text, Protocol protocol) {
+        double value = Double.parseDouble(text.trim().replace(',', '.'));
+        if (!Double.isFinite(value) || value < 0 || value > maxTemperature(protocol)) {
+            throw new NumberFormatException("Temperature outside provider range");
+        }
+        return value;
+    }
+
+    double requestTemperature() {
+        double value = Double.isFinite(temperature) ? temperature : DEFAULT_TEMPERATURE;
+        return Math.max(0.0, Math.min(maxTemperature(protocol), value));
     }
 
     boolean isCustomBrainProtocol() {
@@ -141,6 +177,7 @@ public final class LlmProviderConfig {
             o.put("endpointPath", endpointPath);
             o.put("modelId", modelId);
             o.put("extraHeadersJson", extraHeadersJson);
+            o.put("samplingMode", samplingMode.name());
             o.put("temperature", temperature);
             o.put("topP", topP);
             o.put("maxOutputTokens", maxOutputTokens);
@@ -168,7 +205,9 @@ public final class LlmProviderConfig {
             c.endpointPath = o.optString("endpointPath", c.endpointPath);
             c.modelId = o.optString("modelId", c.modelId);
             c.extraHeadersJson = o.optString("extraHeadersJson", "{}");
-            c.temperature = Math.max(0.0, Math.min(2.0, o.optDouble("temperature", 0.75)));
+            c.samplingMode = SamplingMode.fromName(o.optString("samplingMode", ""));
+            c.temperature = o.optDouble("temperature", DEFAULT_TEMPERATURE);
+            c.temperature = c.requestTemperature();
             c.topP = Math.max(0.05, Math.min(1.0, o.optDouble("topP", 0.95)));
             c.maxOutputTokens = Math.max(64, Math.min(4096, o.optInt("maxOutputTokens", 1500)));
             c.contextWindow = Math.max(2048, o.optInt("contextWindow", 32768));

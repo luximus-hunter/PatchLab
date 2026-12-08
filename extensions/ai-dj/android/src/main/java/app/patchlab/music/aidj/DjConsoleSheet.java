@@ -31,21 +31,13 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Native Android OLED Dark Studio Mixer Console ("Mezclador DJ").
- *
- * Visual highlights:
- * - Deep obsidian dark theme (#0A0D12) with elevated studio cards (#121720) & turquoise accents (#1DE9B6).
- * - Signature DJ vinyl+headphones+equalizer logo in the header.
- * - Dynamic "DJ EN EL AIRE" animated cover art + live script quote card whenever the DJ speaks,
- *   seamlessly switching back to the track's real album artwork (or dark vinyl placeholder) afterward.
- * - Pre-transition readiness indicator when the DJ's upcoming intro is already cached to play BEFORE
- *   the next song starts.
- * - In-place live updates that never close the sheet, reset scroll position, or interrupt slider drags.
- */
+/** Mix selection, live playback controls, and the DJ queue. */
 public final class DjConsoleSheet {
 
     private static final int BG_OBSIDIAN = DjBrandViews.OBSIDIAN_BG;
@@ -98,38 +90,24 @@ public final class DjConsoleSheet {
         sheetBg.setStroke((int) Math.max(1f, dp), 0xFF1F2B3A);
         sheet.setBackground(sheetBg);
 
-        // Top drag handle bar
-        View handle = new View(ctx);
-        GradientDrawable handleBg = new GradientDrawable();
-        handleBg.setColor(0xFF334155);
-        handleBg.setCornerRadius(3f * dp);
-        handle.setBackground(handleBg);
-        LinearLayout.LayoutParams handleLp = new LinearLayout.LayoutParams((int) (42 * dp), (int) (4 * dp));
-        handleLp.gravity = Gravity.CENTER_HORIZONTAL;
-        handleLp.topMargin = (int) (10 * dp);
-        handleLp.bottomMargin = (int) (6 * dp);
-        handle.setLayoutParams(handleLp);
-        sheet.addView(handle);
-
-        // 1. HEADER: Signature DJ Logo + "Mezclador DJ" + real state badge + Expand + "Ajustes"
         LinearLayout headerRow = new LinearLayout(ctx);
         headerRow.setOrientation(LinearLayout.HORIZONTAL);
         headerRow.setGravity(Gravity.CENTER_VERTICAL);
         headerRow.setPadding((int) (16 * dp), (int) (4 * dp), (int) (12 * dp), (int) (12 * dp));
 
         final DjBrandViews.DjSignatureLogoView headerLogo = new DjBrandViews.DjSignatureLogoView(ctx);
-        int hLogoPx = (int) (42 * dp);
+        int hLogoPx = (int) (34 * dp);
         LinearLayout.LayoutParams hLogoLp = new LinearLayout.LayoutParams(hLogoPx, hLogoPx);
         hLogoLp.rightMargin = (int) (11 * dp);
         headerLogo.setLayoutParams(hLogoLp);
-        headerLogo.setContentDescription("Logotipo de PatchLab AI DJ");
+        headerLogo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         headerRow.addView(headerLogo);
 
         LinearLayout titleCol = new LinearLayout(ctx);
         titleCol.setOrientation(LinearLayout.VERTICAL);
         titleCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView titleTv = makeText(ctx, "Mezclador DJ", 19, TEXT_PRIMARY, true);
+        TextView titleTv = makeText(ctx, "DJ", 22, TEXT_PRIMARY, true);
         titleCol.addView(titleTv);
 
         final TextView stateBadge = makeText(ctx, "Inactiva", 11, TEXT_SECONDARY, true);
@@ -141,18 +119,18 @@ public final class DjConsoleSheet {
         titleCol.addView(stateBadge);
         headerRow.addView(titleCol);
 
-        final boolean[] expanded = new boolean[] { false };
-        final Button expandBtn = makeCompactHeaderBtn(ctx, "Expandir", dp);
-        expandBtn.setContentDescription("Expandir o compactar el Mezclador DJ");
-        headerRow.addView(expandBtn);
-
         Button settingsBtn = makeCompactHeaderBtn(ctx, "Ajustes", dp);
-        settingsBtn.setContentDescription("Abrir Ajustes de PatchLab AI DJ");
-        LinearLayout.LayoutParams setLp = (LinearLayout.LayoutParams) settingsBtn.getLayoutParams();
-        setLp.leftMargin = (int) (6 * dp);
-        settingsBtn.setLayoutParams(setLp);
-        settingsBtn.setOnClickListener(v -> DjSettingsDialog.show(ctx));
+        settingsBtn.setContentDescription("Configurar el cerebro y la voz del DJ");
+        settingsBtn.setOnClickListener(v -> DjSettingsDialog.showBrainVoice(ctx));
         headerRow.addView(settingsBtn);
+
+        Button closeBtn = makeCompactHeaderBtn(ctx, "×", dp);
+        closeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        closeBtn.setContentDescription("Cerrar el mezclador");
+        LinearLayout.LayoutParams closeLp = (LinearLayout.LayoutParams) closeBtn.getLayoutParams();
+        closeLp.setMarginStart((int) (6 * dp));
+        closeBtn.setOnClickListener(v -> dialog.dismiss());
+        headerRow.addView(closeBtn);
 
         sheet.addView(headerRow);
 
@@ -170,19 +148,78 @@ public final class DjConsoleSheet {
 
         final LinearLayout body = new LinearLayout(ctx);
         body.setOrientation(LinearLayout.VERTICAL);
+        body.setFocusableInTouchMode(true);
         body.setPadding((int) (14 * dp), (int) (12 * dp), (int) (14 * dp), (int) (22 * dp));
         scroll.addView(body);
+
+        LinearLayout mixCard = makeCard(ctx, CARD_SURFACE, BORDER_SUBTLE, dp);
+        mixCard.addView(makeText(ctx, "Tu mezcla", 17, TEXT_PRIMARY, true));
+        DjSettings.MusicMode[] quickModes = {
+                DjSettings.MusicMode.SMART_MIX, DjSettings.MusicMode.DISCOVERY,
+                DjSettings.MusicMode.MY_FAVORITES, DjSettings.MusicMode.MOOD_SESSION,
+                DjSettings.MusicMode.CUSTOM_AI_SESSION
+        };
+        String[] quickLabels = {"Para ti", "Descubrir", "Favoritas", "Por ambiente", "Personalizada"};
+        Map<DjSettings.MusicMode, Button> quickButtons = new EnumMap<>(DjSettings.MusicMode.class);
+        Button moreModesBtn = makeOutlinedBtn(ctx, "Más modos ▾", BORDER_SUBTLE, TEXT_PRIMARY, dp, 48);
+        for (int i = 0; i < quickModes.length; i += 2) {
+            LinearLayout row = new LinearLayout(ctx);
+            for (int j = i; j < Math.min(i + 2, quickModes.length); j++) {
+                Button button = makeSolidBtn(ctx, quickLabels[j], CONTROL_SURFACE, TEXT_PRIMARY, dp, 48);
+                quickButtons.put(quickModes[j], button);
+                addWeighted(row, button, dp);
+            }
+            if (i == quickModes.length - 1) addWeighted(row, moreModesBtn, dp);
+            mixCard.addView(row);
+        }
+
+        Button moodBtn = makeOutlinedBtn(ctx, "", BORDER_SUBTLE, TEXT_PRIMARY, dp, 48);
+        mixCard.addView(moodBtn);
+
+        EditText promptInput = makeInput(ctx, "Describe tu mezcla. Ej.: indie suave en español", dp);
+        promptInput.setContentDescription("Descripción de la mezcla personalizada");
+        promptInput.setText(DjSettings.getCustomSessionPrompt());
+        mixCard.addView(promptInput);
+        Button updateMixBtn = makeSolidBtn(ctx, "Actualizar mezcla", CONTROL_SURFACE, TEXT_PRIMARY, dp, 48);
+        mixCard.addView(updateMixBtn);
+        body.addView(mixCard);
+
+        // Playback controls stay visible while browsing the queue or settings.
+        LinearLayout transport = new LinearLayout(ctx);
+        transport.setOrientation(LinearLayout.VERTICAL);
+        transport.setPadding((int) (14 * dp), (int) (6 * dp), (int) (14 * dp), (int) (12 * dp));
+        transport.setBackgroundColor(0xFF101720);
+
+        TextView inlineFeedbackTv = makeText(ctx, "", 13, ACCENT_TURQUOISE, false);
+        inlineFeedbackTv.setMaxLines(2);
+        inlineFeedbackTv.setEllipsize(TextUtils.TruncateAt.END);
+        inlineFeedbackTv.setVisibility(View.GONE);
+        inlineFeedbackTv.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        transport.addView(inlineFeedbackTv);
+
+        LinearLayout playbackRow = new LinearLayout(ctx);
+        Button primaryBtn = makeGradientPrimaryBtn(ctx, "Iniciar mezcla", dp, 48);
+        LinearLayout.LayoutParams primaryLp =
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f);
+        primaryLp.setMargins((int) (3 * dp), (int) (3 * dp), (int) (3 * dp), (int) (3 * dp));
+        playbackRow.addView(primaryBtn, primaryLp);
+        Button nextBtn = makeSolidBtn(ctx, "Siguiente", CONTROL_SURFACE, TEXT_PRIMARY, dp, 48);
+        addWeighted(playbackRow, nextBtn, dp);
+        transport.addView(playbackRow);
+
+        LinearLayout sessionRow = new LinearLayout(ctx);
+        Button speakNowBtn = makeOutlinedBtn(ctx, "Hablar ahora", BORDER_SUBTLE, TEXT_PRIMARY, dp, 48);
+        Button endSessionBtn = makeOutlinedBtn(ctx, "Terminar mezcla", BORDER_SUBTLE, TEXT_SECONDARY, dp, 48);
+        addWeighted(sessionRow, speakNowBtn, dp);
+        addWeighted(sessionRow, endSessionBtn, dp);
+        transport.addView(sessionRow);
+        sheet.addView(transport);
 
         // Error Banner (hidden unless real error occurred)
         final LinearLayout errorCard = makeCard(ctx, 0xFF241316, ACCENT_ERROR, dp);
         errorCard.setVisibility(View.GONE);
         final TextView errorText = makeText(ctx, "", 13, 0xFFFFCDD2, false);
         errorCard.addView(errorText);
-        final Button errorRetryBtn = makeSolidBtn(ctx, "Reintentar", ACCENT_ERROR, TEXT_ON_TURQUOISE, dp, 44);
-        LinearLayout.LayoutParams errRetryLp = (LinearLayout.LayoutParams) errorRetryBtn.getLayoutParams();
-        errRetryLp.topMargin = (int) (8 * dp);
-        errorRetryBtn.setLayoutParams(errRetryLp);
-        errorCard.addView(errorRetryBtn);
         body.addView(errorCard);
 
         // 2. "SONANDO AHORA" CARD (transforms into glowing DJ ON-AIR card + DJ artwork while DJ speaks!)
@@ -195,14 +232,6 @@ public final class DjConsoleSheet {
         nowKickerTv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         nowTopRow.addView(nowKickerTv);
 
-        final TextView onAirPill = makeText(ctx, "● EN EL AIRE", 10, TEXT_ON_TURQUOISE, true);
-        onAirPill.setPadding((int) (8 * dp), (int) (3 * dp), (int) (8 * dp), (int) (3 * dp));
-        GradientDrawable oaBg = new GradientDrawable();
-        oaBg.setColor(ACCENT_TURQUOISE);
-        oaBg.setCornerRadius(10f * dp);
-        onAirPill.setBackground(oaBg);
-        onAirPill.setVisibility(View.GONE);
-        nowTopRow.addView(onAirPill);
         nowCard.addView(nowTopRow);
 
         LinearLayout nowRow = new LinearLayout(ctx);
@@ -246,7 +275,7 @@ public final class DjConsoleSheet {
         nowTitleTv.setEllipsize(TextUtils.TruncateAt.END);
         nowMeta.addView(nowTitleTv);
 
-        final TextView nowArtistTv = makeText(ctx, "Toca «Iniciar sesión DJ» o reproduce música", 13, TEXT_SECONDARY, false);
+        final TextView nowArtistTv = makeText(ctx, "Inicia una mezcla o reproduce una canción", 13, TEXT_SECONDARY, false);
         nowArtistTv.setMaxLines(1);
         nowArtistTv.setEllipsize(TextUtils.TruncateAt.END);
         nowMeta.addView(nowArtistTv);
@@ -291,10 +320,11 @@ public final class DjConsoleSheet {
         timeRow.addView(posTimeTv);
         timeRow.addView(durTimeTv);
         nowCard.addView(timeRow);
+        LinearLayout nextCard = new LinearLayout(ctx);
+        nextCard.setOrientation(LinearLayout.VERTICAL);
+        nextCard.setPadding(0, (int) (12 * dp), 0, 0);
+        nowCard.addView(nextCard);
         body.addView(nowCard);
-
-        // 3. "A CONTINUACIÓN" CARD
-        LinearLayout nextCard = makeCard(ctx, CARD_SURFACE, BORDER_SUBTLE, dp);
         LinearLayout nextHeaderRow = new LinearLayout(ctx);
         nextHeaderRow.setOrientation(LinearLayout.HORIZONTAL);
         nextHeaderRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -335,45 +365,6 @@ public final class DjConsoleSheet {
         prefetchReadyTv.setLayoutParams(pfLp);
         prefetchReadyTv.setVisibility(View.GONE);
         nextCard.addView(prefetchReadyTv);
-        body.addView(nextCard);
-
-        final LinearLayout mixCard = makeCard(ctx, CARD_SURFACE, BORDER_SUBTLE, dp);
-        final Button mixModeBtn = makeOutlinedBtn(ctx, "", BORDER_SUBTLE, TEXT_PRIMARY, dp, 48);
-        mixCard.addView(mixModeBtn);
-        final EditText promptInput = makeInput(ctx, "Ej.: indie en español para concentrarme", dp);
-        promptInput.setText(DjSettings.getCustomSessionPrompt());
-        mixCard.addView(promptInput);
-        final Button updateMixBtn = makeSolidBtn(ctx, "Actualizar mezcla", CONTROL_SURFACE, TEXT_PRIMARY, dp, 48);
-        mixCard.addView(updateMixBtn);
-        body.addView(mixCard);
-
-        // 4. WIDE PRIMARY ACTION (gradient turquoise) + SECONDARY "Terminar sesión"
-        final Button primaryBtn = makeGradientPrimaryBtn(ctx, "Iniciar sesión DJ", dp, 52);
-        primaryBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        body.addView(primaryBtn);
-
-        final Button endSessionBtn = makeOutlinedBtn(ctx, "Terminar sesión", BORDER_SUBTLE, TEXT_SECONDARY, dp, 44);
-        endSessionBtn.setVisibility(View.GONE);
-        body.addView(endSessionBtn);
-
-        // 5. ROW "Hablar ahora" + "Siguiente" AND TWO TURQUOISE SLIDERS
-        LinearLayout actionRow = new LinearLayout(ctx);
-        actionRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        arLp.topMargin = (int) (4 * dp);
-        actionRow.setLayoutParams(arLp);
-
-        final Button speakNowBtn = makeSolidBtn(ctx, "Hablar ahora", CONTROL_SURFACE, TEXT_PRIMARY, dp, 48);
-        final Button nextBtn = makeSolidBtn(ctx, "Siguiente", CONTROL_SURFACE, TEXT_PRIMARY, dp, 48);
-        addWeighted(actionRow, speakNowBtn, dp);
-        addWeighted(actionRow, nextBtn, dp);
-        body.addView(actionRow);
-
-        final TextView inlineFeedbackTv = makeText(ctx, "", 12, ACCENT_TURQUOISE, false);
-        inlineFeedbackTv.setVisibility(View.GONE);
-        inlineFeedbackTv.setPadding((int) (4 * dp), (int) (4 * dp), (int) (4 * dp), (int) (4 * dp));
-        body.addView(inlineFeedbackTv);
 
         // Audio Mixing Sliders Card
         LinearLayout slidersCard = makeCard(ctx, CARD_SURFACE, BORDER_SUBTLE, dp);
@@ -427,14 +418,13 @@ public final class DjConsoleSheet {
             }
         });
         slidersCard.addView(duckSeek);
-        body.addView(slidersCard);
 
         // 6. "CANCIONES DE LA SESIÓN" SECTION (in-place live list)
         LinearLayout queueCard = makeCard(ctx, CARD_SURFACE, BORDER_SUBTLE, dp);
         LinearLayout qHead = new LinearLayout(ctx);
         qHead.setOrientation(LinearLayout.HORIZONTAL);
         qHead.setGravity(Gravity.CENTER_VERTICAL);
-        TextView qTitle = makeText(ctx, "Canciones de la sesión", 15, TEXT_PRIMARY, true);
+        TextView qTitle = makeText(ctx, "Cola del DJ", 15, TEXT_PRIMARY, true);
         qTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         qHead.addView(qTitle);
         final TextView qCountTv = makeText(ctx, "0 pistas", 12, TEXT_SECONDARY, false);
@@ -448,7 +438,19 @@ public final class DjConsoleSheet {
         tlcLp.topMargin = (int) (8 * dp);
         trackListContainer.setLayoutParams(tlcLp);
         queueCard.addView(trackListContainer);
+        boolean[] showHistory = {false};
+        Button historyBtn = makeOutlinedBtn(ctx, "Historial", BORDER_SUBTLE, TEXT_PRIMARY, dp, 48);
         body.addView(queueCard);
+
+        Button soundToggle = makeOutlinedBtn(ctx, "Volúmenes de la mezcla ▾", BORDER_SUBTLE, TEXT_PRIMARY, dp, 48);
+        slidersCard.setVisibility(View.GONE);
+        soundToggle.setOnClickListener(v -> {
+            boolean open = slidersCard.getVisibility() != View.VISIBLE;
+            slidersCard.setVisibility(open ? View.VISIBLE : View.GONE);
+            soundToggle.setText(open ? "Volúmenes de la mezcla ▴" : "Volúmenes de la mezcla ▾");
+        });
+        body.addView(soundToggle);
+        body.addView(slidersCard);
 
         // 7. COLLAPSIBLE SECONDARY SECTION (Advanced options, Custom AI Session, 13 feedback controls, Diagnostics)
         final boolean[] advancedOpen = new boolean[] { false };
@@ -500,8 +502,8 @@ public final class DjConsoleSheet {
             advancedOpen[0] = !advancedOpen[0];
             advancedContainer.setVisibility(advancedOpen[0] ? View.VISIBLE : View.GONE);
             advancedToggleBtn.setText(advancedOpen[0]
-                    ? "Opciones avanzadas, diagnóstico y feedback  ▴"
-                    : "Comentarios y diagnóstico  ▾");
+                    ? "Comentarios y diagnóstico ▴"
+                    : "Comentarios y diagnóstico ▾");
             if (advancedOpen[0]) {
                 diagSummaryTv.setText(DjDiagnostics.buildSummary(
                         core.getStateMachine(), core.getAudioMixer(), core.getCacheManager(),
@@ -573,7 +575,6 @@ public final class DjConsoleSheet {
                 }
                 if (isSpeaking) {
                     nowKickerTv.setText("DJ HABLANDO");
-                    onAirPill.setVisibility(View.VISIBLE);
                     djArtView.setOnAirMode(true);
                     djArtView.setVisibility(View.VISIBLE);
                     artImage.setVisibility(View.GONE);
@@ -586,7 +587,6 @@ public final class DjConsoleSheet {
                     }
                 } else {
                     nowKickerTv.setText("SONANDO AHORA");
-                    onAirPill.setVisibility(View.GONE);
                     djArtView.setOnAirMode(false);
                     djScriptQuoteTv.setVisibility(View.GONE);
                     Bitmap art = ctxSnap != null ? ctxSnap.artwork : null;
@@ -622,7 +622,7 @@ public final class DjConsoleSheet {
                     }
                 } else {
                     nowTitleTv.setText("Sin canción en reproducción");
-                    nowArtistTv.setText("Toca «Iniciar sesión DJ» o reproduce música");
+                    nowArtistTv.setText("Inicia una mezcla o reproduce una canción");
                     posTimeTv.setText("0:00");
                     durTimeTv.setText("--:--");
                     progressBar.setProgress(0);
@@ -636,11 +636,11 @@ public final class DjConsoleSheet {
                 if (snap != null && snap.nextConfirmedByPlayer && playerNext != null && playerNext.isValid()) {
                     nextTitleTv.setText(playerNext.title);
                     nextArtistTv.setText(!playerNext.artist.isEmpty() ? playerNext.artist : "YouTube Music");
-                    stylePillBadge(nextSourceBadge, "Confirmada por el reproductor", 0x241DE9B6, ACCENT_TURQUOISE, dp);
+                    stylePillBadge(nextSourceBadge, "En el reproductor", 0x241DE9B6, ACCENT_TURQUOISE, dp);
                 } else if (djNext != null && !djNext.title.isEmpty()) {
                     nextTitleTv.setText(djNext.title);
                     nextArtistTv.setText(!djNext.artist.isEmpty() ? djNext.artist : "YouTube Music");
-                    stylePillBadge(nextSourceBadge, "Propuesta del DJ", 0xFF1D2634, ACCENT_TURQUOISE, dp);
+                    stylePillBadge(nextSourceBadge, "Cola del DJ", 0xFF1D2634, ACCENT_TURQUOISE, dp);
                 } else if (preparing) {
                     nextTitleTv.setText("Buscando la siguiente canción…");
                     nextArtistTv.setText("Verificando pistas reales para la mezcla");
@@ -648,52 +648,50 @@ public final class DjConsoleSheet {
                 } else if (playerNext != null && playerNext.isValid()) {
                     nextTitleTv.setText(playerNext.title);
                     nextArtistTv.setText(!playerNext.artist.isEmpty() ? playerNext.artist : "YouTube Music");
-                    stylePillBadge(nextSourceBadge, "Confirmada por el reproductor", 0x241DE9B6, ACCENT_TURQUOISE, dp);
-                } else {
-                    nextTitleTv.setText("Sin siguiente canción todavía");
-                    nextArtistTv.setText("Inicia la sesión DJ para curar el bloque");
-                    nextSourceBadge.setVisibility(View.GONE);
+                    stylePillBadge(nextSourceBadge, "En el reproductor", 0x241DE9B6, ACCENT_TURQUOISE, dp);
                 }
+                boolean hasNext = preparing || djNext != null || (playerNext != null && playerNext.isValid());
+                nextCard.setVisibility(hasNext ? View.VISIBLE : View.GONE);
 
                 String pfTitle = snap != null ? snap.prefetchedNextTitle : "";
                 if (!pfTitle.isEmpty() && !isSpeaking) {
-                    prefetchReadyTv.setText("✦ Intro del DJ lista · entrará antes de empezar");
+                    prefetchReadyTv.setText("Locución preparada para esta canción");
                     prefetchReadyTv.setVisibility(View.VISIBLE);
                 } else {
                     prefetchReadyTv.setVisibility(View.GONE);
                 }
 
-                // 5. Primary & Secondary Session Controls
-                if (status == DjOrchestrator.SessionStatus.PREPARING) {
-                    styleSolidBtn(primaryBtn, "Preparando mezcla…", 0xFF133330, ACCENT_TURQUOISE, dp);
-                    primaryBtn.setEnabled(false);
-                    endSessionBtn.setVisibility(View.VISIBLE);
-                } else if (status == DjOrchestrator.SessionStatus.LIVE
-                        || status == DjOrchestrator.SessionStatus.SPEAKING) {
-                    styleGradientPrimaryBtn(primaryBtn, "Pausar sesión", dp);
-                    primaryBtn.setEnabled(true);
-                    endSessionBtn.setVisibility(View.VISIBLE);
-                } else if (status == DjOrchestrator.SessionStatus.PAUSED) {
-                    styleGradientPrimaryBtn(primaryBtn, "Reanudar sesión", dp);
-                    primaryBtn.setEnabled(true);
-                    endSessionBtn.setVisibility(View.VISIBLE);
-                } else if (status == DjOrchestrator.SessionStatus.ERROR) {
-                    styleGradientPrimaryBtn(primaryBtn, "Reintentar", dp);
-                    primaryBtn.setEnabled(true);
-                    endSessionBtn.setVisibility(View.GONE);
+                boolean starting = status == DjOrchestrator.SessionStatus.PREPARING;
+                boolean active = snap != null && snap.sessionActive;
+                boolean paused = status == DjOrchestrator.SessionStatus.PAUSED;
+                if (starting) {
+                    styleSolidBtn(primaryBtn, "Preparando…", 0xFF133330, ACCENT_TURQUOISE, dp);
                 } else {
-                    styleGradientPrimaryBtn(primaryBtn, "Iniciar sesión DJ", dp);
-                    primaryBtn.setEnabled(true);
-                    endSessionBtn.setVisibility(View.GONE);
+                    String label = paused ? "Reanudar" : active ? "Pausar"
+                            : status == DjOrchestrator.SessionStatus.ERROR ? "Reintentar" : "Iniciar mezcla";
+                    styleGradientPrimaryBtn(primaryBtn, label, dp);
                 }
+                primaryBtn.setEnabled(!starting);
+                endSessionBtn.setVisibility(starting || active ? View.VISIBLE : View.GONE);
+                setActionEnabled(nextBtn, !starting && !isTransitioning && (active || (cur != null && cur.isValid())));
+                setActionEnabled(speakNowBtn, !starting && !paused && !isSpeaking);
 
                 DjSettings.MusicMode mode = DjSettings.getMusicMode();
-                mixModeBtn.setText("Mezcla: " + mode.labelEs + "  ▾");
-                promptInput.setVisibility(mode == DjSettings.MusicMode.CUSTOM_AI_SESSION ? View.VISIBLE : View.GONE);
-                updateMixBtn.setVisibility(snap != null && snap.sessionActive
-                        && mode == DjSettings.MusicMode.CUSTOM_AI_SESSION ? View.VISIBLE : View.GONE);
-                mixModeBtn.setEnabled(status != DjOrchestrator.SessionStatus.PREPARING);
-                updateMixBtn.setEnabled(!preparing);
+                for (Map.Entry<DjSettings.MusicMode, Button> entry : quickButtons.entrySet()) {
+                    styleMixChoice(entry.getValue(), mode == entry.getKey(), !starting, dp);
+                }
+                boolean moreSelected = !quickButtons.containsKey(mode);
+                moreModesBtn.setText(moreSelected ? mode.labelEs + " ▾" : "Más modos ▾");
+                styleMixChoice(moreModesBtn, moreSelected, !starting, dp);
+
+                boolean custom = mode == DjSettings.MusicMode.CUSTOM_AI_SESSION;
+                promptInput.setVisibility(custom ? View.VISIBLE : View.GONE);
+                updateMixBtn.setVisibility(active && custom ? View.VISIBLE : View.GONE);
+                setActionEnabled(updateMixBtn, !preparing);
+
+                moodBtn.setVisibility(mode == DjSettings.MusicMode.MOOD_SESSION ? View.VISIBLE : View.GONE);
+                moodBtn.setText(DjSettings.getSessionMood().labelEs + " ▾");
+                setActionEnabled(moodBtn, !starting);
 
                 // 6. Sync sliders ONLY when user is not dragging them
                 if (!draggingVoice[0]) {
@@ -713,10 +711,11 @@ public final class DjConsoleSheet {
 
                 // 7. "Canciones de la sesión" in-place update
                 List<PlaybackQueueController.SessionTrack> list = snap != null ? snap.sessionTracks : null;
-                String sig = buildTrackListSignature(list, preparing);
+                String sig = buildTrackListSignature(list, preparing, showHistory[0]);
                 if (!sig.equals(lastQueueSignature[0])) {
                     lastQueueSignature[0] = sig;
-                    renderSessionTrackListInPlace(ctx, trackListContainer, qCountTv, list, preparing, dp);
+                    renderSessionTrackListInPlace(ctx, trackListContainer, qCountTv, historyBtn,
+                            list, preparing, showHistory[0], dp);
                 }
 
                 // 8. Refresh Diagnostics if expanded
@@ -729,18 +728,42 @@ public final class DjConsoleSheet {
             }
         };
 
-        DjSettings.MusicMode[] modes = DjSettings.MusicMode.values();
-        String[] mixNames = new String[modes.length];
-        for (int i = 0; i < modes.length; i++) mixNames[i] = modes[i].labelEs;
-        mixModeBtn.setOnClickListener(v -> new AlertDialog.Builder(ctx)
-                .setTitle("Elige una mezcla")
-                .setSingleChoiceItems(mixNames, DjSettings.getMusicMode().ordinal(), (picker, which) -> {
-                    DjSettings.MusicMode selected = modes[which];
-                    DjSettings.setMusicMode(selected);
+        historyBtn.setOnClickListener(v -> {
+            showHistory[0] = !showHistory[0];
+            applyLiveUi.run();
+        });
+
+        java.util.function.Consumer<DjSettings.MusicMode> chooseMix = mode -> {
+            if (DjSettings.getMusicMode() == mode) return;
+            DjSettings.setMusicMode(mode);
+            if (orch != null && mode != DjSettings.MusicMode.CUSTOM_AI_SESSION) {
+                orch.requestReplanAsync("mix_mode_changed");
+            }
+            applyLiveUi.run();
+        };
+        quickButtons.forEach((mode, button) -> button.setOnClickListener(v -> chooseMix.accept(mode)));
+
+        DjSettings.MusicMode[] moreModes = {
+                DjSettings.MusicMode.THROWBACK, DjSettings.MusicMode.SURPRISE_ME, DjSettings.MusicMode.FLOW_MIX
+        };
+        String[] moreLabels = new String[moreModes.length];
+        for (int i = 0; i < moreModes.length; i++) moreLabels[i] = moreModes[i].labelEs;
+        moreModesBtn.setOnClickListener(v -> new AlertDialog.Builder(ctx)
+                .setTitle("Más mezclas")
+                .setItems(moreLabels, (picker, which) -> chooseMix.accept(moreModes[which]))
+                .setNegativeButton("Cancelar", null)
+                .show());
+
+        DjSettings.Mood[] moods = DjSettings.Mood.values();
+        String[] moodLabels = new String[moods.length];
+        for (int i = 0; i < moods.length; i++) moodLabels[i] = moods[i].labelEs;
+        moodBtn.setOnClickListener(v -> new AlertDialog.Builder(ctx)
+                .setTitle("Ambiente de la mezcla")
+                .setSingleChoiceItems(moodLabels, DjSettings.getSessionMood().ordinal(), (picker, which) -> {
                     picker.dismiss();
-                    if (orch != null && selected != DjSettings.MusicMode.CUSTOM_AI_SESSION) {
-                        orch.requestReplanAsync("mix_mode_changed");
-                    }
+                    if (DjSettings.getSessionMood() == moods[which]) return;
+                    DjSettings.setSessionMood(moods[which]);
+                    if (orch != null) orch.requestReplanAsync("mood_changed");
                     applyLiveUi.run();
                 })
                 .setNegativeButton("Cancelar", null)
@@ -761,20 +784,14 @@ public final class DjConsoleSheet {
 
         // Button Handlers
         primaryBtn.setOnClickListener(v -> {
-            DjOrchestrator.SessionStatus st = orch != null ? orch.getSessionStatus() : DjOrchestrator.SessionStatus.INACTIVE;
-            if (st == DjOrchestrator.SessionStatus.LIVE || st == DjOrchestrator.SessionStatus.SPEAKING) {
-                core.pauseDjSession();
-            } else if (st == DjOrchestrator.SessionStatus.PAUSED) {
+            if (orch != null && orch.isSessionPaused()) {
                 core.resumeDjSession();
+            } else if (orch != null && orch.isSessionActive()) {
+                core.pauseDjSession();
             } else {
                 showInlineStatus(inlineFeedbackTv, "Preparando mezcla…");
                 startMix.run();
             }
-        });
-
-        errorRetryBtn.setOnClickListener(v -> {
-            showInlineStatus(inlineFeedbackTv, "Reintentando preparación de mezcla…");
-            startMix.run();
         });
 
         endSessionBtn.setOnClickListener(v -> {
@@ -794,23 +811,6 @@ public final class DjConsoleSheet {
             String msg = core.playNextPlannedTrack();
             showInlineStatus(inlineFeedbackTv, msg);
             applyLiveUi.run();
-        });
-
-        final Runnable applySheetHeight = () -> {
-            Window w = dialog.getWindow();
-            if (w == null) return;
-            int targetH = (int) (dm.heightPixels * (expanded[0] ? 0.94f : 0.82f));
-            WindowManager.LayoutParams wlp = w.getAttributes();
-            wlp.width = WindowManager.LayoutParams.MATCH_PARENT;
-            wlp.height = targetH;
-            wlp.gravity = Gravity.BOTTOM;
-            w.setAttributes(wlp);
-        };
-
-        expandBtn.setOnClickListener(v -> {
-            expanded[0] = !expanded[0];
-            expandBtn.setText(expanded[0] ? "Compactar" : "Expandir");
-            applySheetHeight.run();
         });
 
         final DjOrchestrator.SessionListener sessionListener = snapshot -> main.post(applyLiveUi);
@@ -836,22 +836,26 @@ public final class DjConsoleSheet {
         });
 
         dialog.setContentView(sheet);
+        body.requestFocus();
+        activeDialogRef = new WeakReference<>(dialog);
+        dialog.show();
         Window w = dialog.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, (int) (dm.heightPixels * 0.82f));
+            w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, (int) (dm.heightPixels * 0.92f));
+            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                    | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
             w.setGravity(Gravity.BOTTOM);
         }
 
-        activeDialogRef = new WeakReference<>(dialog);
-        dialog.show();
         applyLiveUi.run();
         main.postDelayed(progressTicker, 1000L);
     }
 
-    private static String buildTrackListSignature(List<PlaybackQueueController.SessionTrack> list, boolean preparing) {
+    private static String buildTrackListSignature(
+            List<PlaybackQueueController.SessionTrack> list, boolean preparing, boolean showHistory) {
         StringBuilder sb = new StringBuilder();
-        sb.append(preparing ? "P1:" : "P0:");
+        sb.append(preparing).append(':').append(showHistory).append(':');
         if (list != null) {
             for (PlaybackQueueController.SessionTrack t : list) {
                 sb.append(t.uid).append(':').append(t.status.ordinal()).append(':').append(t.title).append(';');
@@ -864,98 +868,113 @@ public final class DjConsoleSheet {
             Context ctx,
             LinearLayout container,
             TextView countTv,
+            Button historyBtn,
             List<PlaybackQueueController.SessionTrack> tracks,
             boolean preparing,
+            boolean showHistory,
             float dp
     ) {
         container.removeAllViews();
-        int count = tracks != null ? tracks.size() : 0;
-        countTv.setText(count + (count == 1 ? " pista" : " pistas"));
+        List<PlaybackQueueController.SessionTrack> upcoming = new ArrayList<>();
+        List<PlaybackQueueController.SessionTrack> history = new ArrayList<>();
+        if (tracks != null) {
+            for (PlaybackQueueController.SessionTrack track : tracks) {
+                switch (track.status) {
+                    case UP_NEXT:
+                    case PENDING_CONFIRMATION:
+                        upcoming.add(track);
+                        break;
+                    case PLAYED:
+                    case FAILED:
+                        history.add(track);
+                        break;
+                    default:
+                        break;
+                }
+            }
+        }
+        int count = upcoming.size();
+        countTv.setText(count == 1 ? "1 en cola" : count + " en cola");
+        historyBtn.setText(showHistory ? "Ocultar historial" : "Historial (" + history.size() + ")");
 
-        if (tracks == null || tracks.isEmpty()) {
-            String msg = preparing
-                    ? "Preparando mezcla… buscando canciones verificadas."
-                    : "Toca «Iniciar sesión DJ» para crear el bloque de canciones.";
-            TextView empty = makeText(ctx, msg, 13, TEXT_SECONDARY, false);
-            empty.setPadding((int) (2 * dp), (int) (4 * dp), (int) (2 * dp), (int) (4 * dp));
-            container.addView(empty);
-            return;
+        if (upcoming.isEmpty()) {
+            String message = preparing ? "Buscando canciones para la mezcla…" : "No hay canciones pendientes.";
+            container.addView(makeText(ctx, message, 13, TEXT_SECONDARY, false));
+        }
+        for (int i = 0; i < upcoming.size(); i++) {
+            addTrackRow(ctx, container, upcoming.get(i), i + 1, dp);
+        }
+        if (!history.isEmpty()) container.addView(historyBtn);
+        if (showHistory && !history.isEmpty()) {
+            TextView heading = makeKicker(ctx, "HISTORIAL DE LA MEZCLA", TEXT_SECONDARY);
+            heading.setPadding(0, (int) (12 * dp), 0, (int) (8 * dp));
+            container.addView(heading);
+            for (PlaybackQueueController.SessionTrack track : history) {
+                addTrackRow(ctx, container, track, 0, dp);
+            }
+        }
+    }
+
+    private static void addTrackRow(Context ctx, LinearLayout container,
+                                PlaybackQueueController.SessionTrack track, int position, float dp) {
+        boolean played = track.status == PlaybackQueueController.TrackStatus.PLAYED;
+        boolean pending = track.status == PlaybackQueueController.TrackStatus.PENDING_CONFIRMATION;
+        boolean failed = track.status == PlaybackQueueController.TrackStatus.FAILED;
+
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding((int) (10 * dp), (int) (9 * dp), (int) (10 * dp), (int) (9 * dp));
+
+        GradientDrawable rowBg = new GradientDrawable();
+        rowBg.setCornerRadius(12f * dp);
+        if (failed) {
+            rowBg.setColor(0x1DFF6E6E);
+            rowBg.setStroke((int) Math.max(1f, dp), 0x66FF6E6E);
+        } else {
+            rowBg.setColor(0xFF171E29);
+        }
+        row.setBackground(rowBg);
+
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.bottomMargin = (int) (6 * dp);
+        row.setLayoutParams(rlp);
+
+        if (position > 0) {
+            TextView index = makeText(ctx, String.valueOf(position), 12, TEXT_SECONDARY, true);
+            index.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    (int) (24 * dp), ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.setMarginEnd((int) (8 * dp));
+            row.addView(index, params);
         }
 
-        for (int i = 0; i < tracks.size(); i++) {
-            PlaybackQueueController.SessionTrack t = tracks.get(i);
-            boolean isPlaying = t.status == PlaybackQueueController.TrackStatus.PLAYING;
-            boolean isPlayed = t.status == PlaybackQueueController.TrackStatus.PLAYED;
-            boolean isPending = t.status == PlaybackQueueController.TrackStatus.PENDING_CONFIRMATION;
-            boolean isFailed = t.status == PlaybackQueueController.TrackStatus.FAILED;
+        LinearLayout meta = new LinearLayout(ctx);
+        meta.setOrientation(LinearLayout.VERTICAL);
+        meta.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-            LinearLayout row = new LinearLayout(ctx);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding((int) (10 * dp), (int) (9 * dp), (int) (10 * dp), (int) (9 * dp));
+        TextView tTv = makeText(ctx, track.title, 14, TEXT_PRIMARY, !played);
+        tTv.setMaxLines(1);
+        tTv.setEllipsize(TextUtils.TruncateAt.END);
+        meta.addView(tTv);
 
-            GradientDrawable rowBg = new GradientDrawable();
-            rowBg.setCornerRadius(12f * dp);
-            if (isPlaying) {
-                rowBg.setColor(0x1E1DE9B6);
-                rowBg.setStroke((int) Math.max(1f, dp), ACCENT_TURQUOISE);
-            } else if (isFailed) {
-                rowBg.setColor(0x1DFF6E6E);
-                rowBg.setStroke((int) Math.max(1f, dp), 0x66FF6E6E);
-            } else {
-                rowBg.setColor(0xFF171E29);
-            }
-            row.setBackground(rowBg);
+        String artistLine = track.artist.isEmpty() ? "YouTube Music" : track.artist;
+        TextView aTv = makeText(ctx, artistLine, 12, TEXT_SECONDARY, false);
+        aTv.setMaxLines(1);
+        aTv.setEllipsize(TextUtils.TruncateAt.END);
+        meta.addView(aTv);
+        row.addView(meta);
 
-            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            rlp.bottomMargin = (int) (6 * dp);
-            row.setLayoutParams(rlp);
-
-            TextView idxTv = makeText(ctx,
-                    isPlaying ? "▶" : (isPlayed ? "✓" : String.valueOf(i + 1)),
-                    12,
-                    isPlaying ? ACCENT_TURQUOISE : (isFailed ? ACCENT_ERROR : TEXT_SECONDARY),
-                    true);
-            idxTv.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams((int) (24 * dp), ViewGroup.LayoutParams.WRAP_CONTENT);
-            ilp.rightMargin = (int) (8 * dp);
-            idxTv.setLayoutParams(ilp);
-            row.addView(idxTv);
-
-            LinearLayout meta = new LinearLayout(ctx);
-            meta.setOrientation(LinearLayout.VERTICAL);
-            meta.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-            TextView tTv = makeText(ctx, t.title, 14,
-                    isPlaying ? TEXT_PRIMARY : (isPlayed ? 0xFF6B7888 : TEXT_PRIMARY), isPlaying);
-            tTv.setMaxLines(1);
-            tTv.setEllipsize(TextUtils.TruncateAt.END);
-            meta.addView(tTv);
-
-            String artistLine = !t.artist.isEmpty() ? t.artist : "YouTube Music";
-            TextView aTv = makeText(ctx, artistLine, 12,
-                    isPlayed ? 0xFF566270 : TEXT_SECONDARY, false);
-            aTv.setMaxLines(1);
-            aTv.setEllipsize(TextUtils.TruncateAt.END);
-            meta.addView(aTv);
-            row.addView(meta);
-
-            String chip = isPlaying ? "Sonando"
-                    : (isPending ? "Cargando…"
-                    : (isFailed ? "Error"
-                    : (isPlayed ? "Sonó" : "")));
-            if (!chip.isEmpty()) {
-                int chipColor = isPlaying ? ACCENT_TURQUOISE
-                        : (isFailed ? ACCENT_ERROR
-                        : (isPending ? ACCENT_PAUSED : TEXT_SECONDARY));
-                TextView chipTv = makeText(ctx, chip, 11, chipColor, true);
-                chipTv.setPadding((int) (8 * dp), 0, 0, 0);
-                row.addView(chipTv);
-            }
-
-            container.addView(row);
+        String chip = pending ? "Cargando…" : failed ? "Error" : played ? "Sonó" : "";
+        if (!chip.isEmpty()) {
+            int chipColor = failed ? ACCENT_ERROR : pending ? ACCENT_PAUSED : TEXT_SECONDARY;
+            TextView chipTv = makeText(ctx, chip, 11, chipColor, true);
+            chipTv.setPadding((int) (8 * dp), 0, 0, 0);
+            row.addView(chipTv);
         }
+
+        container.addView(row);
     }
 
     private static void handleFeedbackAction(
@@ -1040,6 +1059,22 @@ public final class DjConsoleSheet {
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         if (bold) tv.setTypeface(Typeface.DEFAULT_BOLD);
         return tv;
+    }
+
+    private static void styleMixChoice(Button button, boolean selected, boolean enabled, float dp) {
+        if (button.getTag() == null || button.isSelected() != selected) {
+            button.setTag(Boolean.TRUE);
+            button.setSelected(selected);
+            styleCardDrawable(button, selected ? 0xFF12352F : CONTROL_SURFACE,
+                    selected ? ACCENT_TURQUOISE : BORDER_SUBTLE, dp);
+            button.setTextColor(selected ? ACCENT_TURQUOISE : TEXT_PRIMARY);
+        }
+        setActionEnabled(button, enabled);
+    }
+
+    private static void setActionEnabled(Button button, boolean enabled) {
+        button.setEnabled(enabled);
+        button.setAlpha(enabled ? 1f : 0.48f);
     }
 
     private static Button makeCompactHeaderBtn(Context ctx, String label, float dp) {
