@@ -11,6 +11,7 @@ import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.media.MediaMetadata;
 import android.media.MediaPlayer;
+import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.util.Log;
 
@@ -156,6 +157,14 @@ public final class DjCore {
 
     // ---- Morphe Bytecode Hook Entrypoints (100% Signature-Compatible) ----
 
+    public static void onMediaSessionBound(MediaSession session) {
+        if (session == null) return;
+        try {
+            if (!INSTANCE.initialized) return;
+            INSTANCE.queueController.bindMediaSession(INSTANCE.appContext, session);
+        } catch (Throwable ignored) {}
+    }
+
     public static void onMetadataChanged(MediaMetadata metadata) {
         if (!INSTANCE.initialized || metadata == null) return;
         try {
@@ -165,7 +174,6 @@ public final class DjCore {
             boolean changed = INSTANCE.contextEngine.onMetadataChanged(metadata);
             if (changed) {
                 DjContextEngine.ContextSnapshot snap = INSTANCE.contextEngine.snapshot();
-                // Learn listen outcome of previous track passively (even before speaking!)
                 if (prevTrack != null && prevTrack.isValid() && prevStart > 0L && INSTANCE.profileEngine != null) {
                     long listenedMs = Math.max(0L, System.currentTimeMillis() - prevStart);
                     double ratio = prevTrack.durationMs > 0L
@@ -178,9 +186,11 @@ public final class DjCore {
                 INSTANCE.activeTrackForLearning = snap.current;
                 INSTANCE.activeTrackStartWallMs = System.currentTimeMillis();
 
-                if (DjSettings.isEnabled() && INSTANCE.orchestrator != null) {
+                if (INSTANCE.orchestrator != null) {
                     INSTANCE.orchestrator.onTrackChanged(snap);
                 }
+            } else if (INSTANCE.orchestrator != null) {
+                INSTANCE.orchestrator.notifySessionListeners();
             }
         } catch (Throwable t) {
             Log.w(TAG, "onMetadataChanged ignored: " + t.getClass().getSimpleName());
@@ -191,7 +201,7 @@ public final class DjCore {
         if (!INSTANCE.initialized || state == null) return;
         try {
             INSTANCE.contextEngine.onPlaybackStateChanged(state);
-            if (DjSettings.isEnabled() && INSTANCE.orchestrator != null) {
+            if (INSTANCE.orchestrator != null) {
                 INSTANCE.orchestrator.onPlaybackStateChanged(INSTANCE.contextEngine.snapshot());
             }
         } catch (Throwable t) {
@@ -203,6 +213,9 @@ public final class DjCore {
         if (!INSTANCE.initialized) return;
         try {
             INSTANCE.contextEngine.onQueueChanged(queue);
+            if (INSTANCE.orchestrator != null) {
+                INSTANCE.orchestrator.notifySessionListeners();
+            }
         } catch (Throwable ignored) {}
     }
 
@@ -238,6 +251,26 @@ public final class DjCore {
         return msg;
     }
 
+    public void startDjSessionAsync(TextCallback cb) {
+        if (orchestrator == null) {
+            if (cb != null) cb.onResult(false, "Motor no inicializado");
+            return;
+        }
+        orchestrator.startDjSession(cb);
+    }
+
+    public void pauseDjSession() {
+        if (orchestrator != null) orchestrator.pauseDjSession();
+    }
+
+    public void resumeDjSession() {
+        if (orchestrator != null) orchestrator.resumeDjSession();
+    }
+
+    public void endDjSession() {
+        if (orchestrator != null) orchestrator.endDjSession();
+    }
+
     public void startCustomAiSessionAsync(String prompt, TextCallback cb) {
         if (orchestrator == null) {
             if (cb != null) cb.onResult(false, "Motor no inicializado");
@@ -255,6 +288,9 @@ public final class DjCore {
     }
 
     public String playNextPlannedTrack() {
+        if (orchestrator != null) {
+            return orchestrator.skipToNextTrackManually();
+        }
         if (!DjSettings.isAllowQueueAutomation()) {
             return "Automatización de cola desactivada en Ajustes";
         }
