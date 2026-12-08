@@ -1,3 +1,9 @@
+## [0.23.0](https://github.com/stivencop-lab/PatchLab/compare/v0.22.0...v0.23.0) (2026-12-08)
+
+### ✨ New Features
+
+* **ai-dj:** AI DJ Intelligence 2.0 — dual-engine multi-provider agentic music system ([#35](https://github.com/stivencop-lab/PatchLab/issues/35)) ([5d77800](https://github.com/stivencop-lab/PatchLab/commit/5d77800607c67647d33e11626e77fb00369e198c))
+
 ## [0.22.0](https://github.com/stivencop-lab/PatchLab/compare/v0.21.0...v0.22.0) (2026-12-07)
 
 ### ✨ New Features
