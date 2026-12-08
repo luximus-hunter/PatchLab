@@ -141,9 +141,9 @@ internal object AiDjPreferenceTreeClickFingerprint : Fingerprint(
 @Suppress("unused")
 val aiDjSignaturePatch = patch(
     name = "AI DJ - Signature Experience",
-    description = "Integrates PatchLab AI DJ (Gemini TTS with Deepgram fallback, on-device voice, configurable AI and TTS providers, " +
+    description = "Integrates PatchLab AI DJ (Gemini TTS with Deepgram fallback, on-device voice, configurable AI providers with temperature controls, " +
         "BYOK encrypted in Android Keystore, asynchronous prefetch, LRU cache, smooth cosine music ducking " +
-        "without pausing playback, native player quick button, and full Settings panel). " +
+        "without pausing playback, native player quick button, direct mix presets and persistent playback controls). " +
         "Independent and optional; disabled at runtime until configured by the user.",
     default = true,
 ) {

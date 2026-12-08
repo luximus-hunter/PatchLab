@@ -224,9 +224,8 @@ public final class LlmProviderManager {
         }
         msgs.put(new JSONObject().put("role", "user").put("content", usr));
         root.put("messages", msgs);
-        root.put("temperature", cfg.temperature);
+        applySampling(root, cfg, "top_p");
         root.put("max_tokens", cfg.maxOutputTokens);
-        if (cfg.topP > 0 && cfg.topP < 1.0) root.put("top_p", cfg.topP);
         if (expectJson && cfg.supportsStructuredJson) {
             root.put("response_format", new JSONObject().put("type", "json_object"));
         }
@@ -242,7 +241,7 @@ public final class LlmProviderManager {
         if (sys != null && !sys.isEmpty()) root.put("instructions", sys);
         root.put("input", usr);
         root.put("max_output_tokens", cfg.maxOutputTokens);
-        root.put("temperature", cfg.temperature);
+        applySampling(root, cfg, null);
         if (expectJson && cfg.supportsStructuredJson) {
             root.put("text", new JSONObject().put("format", new JSONObject().put("type", "json_object")));
         }
@@ -256,7 +255,7 @@ public final class LlmProviderManager {
         JSONObject root = new JSONObject();
         root.put("model", cfg.modelId);
         root.put("max_tokens", cfg.maxOutputTokens);
-        root.put("temperature", Math.min(1.0, cfg.temperature));
+        applySampling(root, cfg, null);
         if (sys != null && !sys.isEmpty()) root.put("system", sys);
         JSONArray msgs = new JSONArray();
         msgs.put(new JSONObject().put("role", "user").put("content", usr));
@@ -273,15 +272,23 @@ public final class LlmProviderManager {
         root.put("contents", new JSONArray().put(
                 new JSONObject().put("role", "user").put("parts",
                         new JSONArray().put(new JSONObject().put("text", usr)))));
-        JSONObject gen = new JSONObject()
-                .put("temperature", cfg.temperature)
-                .put("topP", cfg.topP)
-                .put("maxOutputTokens", cfg.maxOutputTokens);
+        JSONObject gen = new JSONObject().put("maxOutputTokens", cfg.maxOutputTokens);
+        applySampling(gen, cfg, "topP");
         if (expectJson && cfg.supportsStructuredJson) {
             gen.put("responseMimeType", "application/json");
         }
         root.put("generationConfig", gen);
         return root;
+    }
+
+    private static void applySampling(JSONObject payload, LlmProviderConfig config, String topPKey)
+            throws org.json.JSONException {
+        if (config.samplingMode == LlmProviderConfig.SamplingMode.SERVER_DEFAULT) return;
+        payload.put("temperature", config.requestTemperature());
+        if (config.samplingMode == LlmProviderConfig.SamplingMode.STANDARD && topPKey != null
+                && config.topP > 0 && config.topP < 1) {
+            payload.put(topPKey, config.topP);
+        }
     }
 
     private LlmResult executeSingleAttempt(
