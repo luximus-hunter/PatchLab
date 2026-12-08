@@ -4,10 +4,7 @@ import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -38,84 +35,35 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Native Android Spanish Music Mixer Console ("Mezclador DJ") presented as an expandable
- * bottom sheet.
+ * Native Android OLED Dark Studio Mixer Console ("Mezclador DJ").
  *
- * Hierarchy (top to bottom):
- * 1. Header: "Mezclador DJ", real engine state badge, Expand/Compact toggle, and "Ajustes" button.
- * 2. Error banner (only on real error) with exact cause + "Reintentar".
- * 3. "Sonando ahora": album artwork (or simple placeholder), title, artist, real live progress.
- * 4. "A continuación": player-confirmed next track, "Propuesta del DJ", or "Buscando la siguiente canción…".
- * 5. Wide primary action ("Iniciar sesión DJ" / "Preparando mezcla…" / "Pausar sesión" / "Reanudar sesión")
- *    and secondary action ("Terminar sesión").
- * 6. Row ("Hablar ahora" + "Siguiente") + two live sliders with percentage:
- *    "Volumen de la voz" and "Volumen de la música mientras habla el DJ".
- * 7. "Canciones de la sesión": ordered live-updating track list with active track marker (updates in-place
- *    without closing the panel, losing scroll position, or interrupting active user touches).
- * 8. Collapsible secondary section for advanced options, Custom AI prompt, 13 feedback controls, and diagnostics.
+ * Visual highlights:
+ * - Deep obsidian dark theme (#0A0D12) with elevated studio cards (#121720) & turquoise accents (#1DE9B6).
+ * - Signature DJ vinyl+headphones+equalizer logo in the header.
+ * - Dynamic "DJ EN EL AIRE" animated cover art + live script quote card whenever the DJ speaks,
+ *   seamlessly switching back to the track's real album artwork (or dark vinyl placeholder) afterward.
+ * - Pre-transition readiness indicator when the DJ's upcoming intro is already cached to play BEFORE
+ *   the next song starts.
+ * - In-place live updates that never close the sheet, reset scroll position, or interrupt slider drags.
  */
 public final class DjConsoleSheet {
 
-    private static final int BG_CHARCOAL = 0xFF111317;
-    private static final int CARD_SURFACE = 0xFF181C22;
-    private static final int CONTROL_SURFACE = 0xFF222833;
-    private static final int BORDER_SUBTLE = 0xFF2D3542;
-    private static final int TEXT_PRIMARY = 0xFFF2F5F8;
-    private static final int TEXT_SECONDARY = 0xFF9BA7B4;
-    private static final int ACCENT_TURQUOISE = 0xFF1DE9B6;
-    private static final int ACCENT_TURQUOISE_FILL = 0xFF00BFA5;
-    private static final int TEXT_ON_TURQUOISE = 0xFF061314;
-    private static final int ACCENT_PAUSED = 0xFFFFB74D;
+    private static final int BG_OBSIDIAN = DjBrandViews.OBSIDIAN_BG;
+    private static final int CARD_SURFACE = DjBrandViews.SURFACE_CARD;
+    private static final int CARD_ON_AIR = 0xFF0E1D21;
+    private static final int CONTROL_SURFACE = DjBrandViews.SURFACE_CONTROL;
+    private static final int BORDER_SUBTLE = DjBrandViews.BORDER_DARK;
+    private static final int TEXT_PRIMARY = DjBrandViews.TEXT_LIGHT;
+    private static final int TEXT_SECONDARY = DjBrandViews.TEXT_SLATE;
+    private static final int ACCENT_TURQUOISE = DjBrandViews.TURQUOISE;
+    private static final int ACCENT_TURQUOISE_DEEP = DjBrandViews.TURQUOISE_DEEP;
+    private static final int TEXT_ON_TURQUOISE = 0xFF041314;
+    private static final int ACCENT_PAUSED = DjBrandViews.AMBER_PAUSED;
     private static final int ACCENT_ERROR = 0xFFFF6E6E;
 
     private static WeakReference<Dialog> activeDialogRef = new WeakReference<>(null);
 
     private DjConsoleSheet() {}
-
-    /**
-     * Minimal clean placeholder drawn when album artwork is missing.
-     */
-    private static final class ArtworkPlaceholderView extends View {
-        private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint accentPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF rect = new RectF();
-
-        ArtworkPlaceholderView(Context ctx) {
-            super(ctx);
-            bgPaint.setColor(0xFF1E242E);
-            strokePaint.setStyle(Paint.Style.STROKE);
-            strokePaint.setColor(0xFF2F3947);
-            accentPaint.setColor(ACCENT_TURQUOISE);
-            accentPaint.setStyle(Paint.Style.FILL);
-        }
-
-        @Override
-        protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas);
-            float w = getWidth();
-            float h = getHeight();
-            if (w <= 0 || h <= 0) return;
-            float r = Math.min(w, h) * 0.18f;
-            rect.set(1f, 1f, w - 1f, h - 1f);
-            canvas.drawRoundRect(rect, r, r, bgPaint);
-            strokePaint.setStrokeWidth(Math.max(1.5f, w * 0.025f));
-            canvas.drawRoundRect(rect, r, r, strokePaint);
-
-            // Simple 3-bar equalizer emblem centered inside placeholder
-            float bw = w * 0.11f;
-            float gap = w * 0.08f;
-            float totalW = 3f * bw + 2f * gap;
-            float x0 = (w - totalW) * 0.5f;
-            float base = h * 0.72f;
-            float[] heights = new float[] { h * 0.24f, h * 0.44f, h * 0.32f };
-            for (int i = 0; i < 3; i++) {
-                float x = x0 + i * (bw + gap);
-                rect.set(x, base - heights[i], x + bw, base);
-                canvas.drawRoundRect(rect, bw * 0.5f, bw * 0.5f, accentPaint);
-            }
-        }
-    }
 
     public static void show(final Context ctx) {
         if (ctx == null) return;
@@ -138,43 +86,53 @@ public final class DjConsoleSheet {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setCanceledOnTouchOutside(true);
 
-        // Root sheet container
+        // Root OLED dark studio sheet container
         final LinearLayout sheet = new LinearLayout(ctx);
         sheet.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable sheetBg = new GradientDrawable();
-        sheetBg.setColor(BG_CHARCOAL);
-        float topRad = 22f * dp;
+        GradientDrawable sheetBg = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] { 0xFF0F141D, BG_OBSIDIAN }
+        );
+        float topRad = 24f * dp;
         sheetBg.setCornerRadii(new float[] { topRad, topRad, topRad, topRad, 0f, 0f, 0f, 0f });
+        sheetBg.setStroke((int) Math.max(1f, dp), 0xFF1F2B3A);
         sheet.setBackground(sheetBg);
 
         // Top drag handle bar
         View handle = new View(ctx);
         GradientDrawable handleBg = new GradientDrawable();
-        handleBg.setColor(0xFF3C4656);
+        handleBg.setColor(0xFF334155);
         handleBg.setCornerRadius(3f * dp);
         handle.setBackground(handleBg);
-        LinearLayout.LayoutParams handleLp = new LinearLayout.LayoutParams((int) (40 * dp), (int) (4 * dp));
+        LinearLayout.LayoutParams handleLp = new LinearLayout.LayoutParams((int) (42 * dp), (int) (4 * dp));
         handleLp.gravity = Gravity.CENTER_HORIZONTAL;
         handleLp.topMargin = (int) (10 * dp);
         handleLp.bottomMargin = (int) (6 * dp);
         handle.setLayoutParams(handleLp);
         sheet.addView(handle);
 
-        // 1. HEADER: "Mezclador DJ" + live status badge + Expand toggle + "Ajustes"
+        // 1. HEADER: Signature DJ Logo + "Mezclador DJ" + real state badge + Expand + "Ajustes"
         LinearLayout headerRow = new LinearLayout(ctx);
         headerRow.setOrientation(LinearLayout.HORIZONTAL);
         headerRow.setGravity(Gravity.CENTER_VERTICAL);
-        headerRow.setPadding((int) (16 * dp), (int) (4 * dp), (int) (12 * dp), (int) (10 * dp));
+        headerRow.setPadding((int) (16 * dp), (int) (4 * dp), (int) (12 * dp), (int) (12 * dp));
+
+        final DjBrandViews.DjSignatureLogoView headerLogo = new DjBrandViews.DjSignatureLogoView(ctx);
+        int hLogoPx = (int) (42 * dp);
+        LinearLayout.LayoutParams hLogoLp = new LinearLayout.LayoutParams(hLogoPx, hLogoPx);
+        hLogoLp.rightMargin = (int) (11 * dp);
+        headerLogo.setLayoutParams(hLogoLp);
+        headerLogo.setContentDescription("Logotipo de PatchLab AI DJ");
+        headerRow.addView(headerLogo);
 
         LinearLayout titleCol = new LinearLayout(ctx);
         titleCol.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams titleColLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        titleCol.setLayoutParams(titleColLp);
+        titleCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView titleTv = makeText(ctx, "Mezclador DJ", 19, TEXT_PRIMARY, true);
         titleCol.addView(titleTv);
 
-        final TextView stateBadge = makeText(ctx, "Inactiva", 12, TEXT_SECONDARY, true);
+        final TextView stateBadge = makeText(ctx, "Inactiva", 11, TEXT_SECONDARY, true);
         stateBadge.setPadding((int) (9 * dp), (int) (3 * dp), (int) (9 * dp), (int) (3 * dp));
         LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -198,65 +156,80 @@ public final class DjConsoleSheet {
 
         sheet.addView(headerRow);
 
-        // Subtle divider
+        // Subtle studio divider
         View divider = new View(ctx);
-        divider.setBackgroundColor(BORDER_SUBTLE);
+        divider.setBackgroundColor(0xFF1B2431);
         divider.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) Math.max(1f, dp)));
         sheet.addView(divider);
 
-        // Main ScrollView holding the entire console content (preserves scroll position on live updates!)
+        // Main ScrollView holding all console cards (preserves scroll position across live updates!)
         final ScrollView scroll = new ScrollView(ctx);
         scroll.setFillViewport(true);
-        LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-        scroll.setLayoutParams(scrollLp);
+        scroll.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         sheet.addView(scroll);
 
         final LinearLayout body = new LinearLayout(ctx);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding((int) (14 * dp), (int) (12 * dp), (int) (14 * dp), (int) (20 * dp));
+        body.setPadding((int) (14 * dp), (int) (12 * dp), (int) (14 * dp), (int) (22 * dp));
         scroll.addView(body);
 
         // Error Banner (hidden unless real error occurred)
-        final LinearLayout errorCard = makeCard(ctx, 0xFF28191B, ACCENT_ERROR, dp);
+        final LinearLayout errorCard = makeCard(ctx, 0xFF241316, ACCENT_ERROR, dp);
         errorCard.setVisibility(View.GONE);
         final TextView errorText = makeText(ctx, "", 13, 0xFFFFCDD2, false);
         errorCard.addView(errorText);
-        final Button errorRetryBtn = makeActionBtn(ctx, "Reintentar", ACCENT_ERROR, TEXT_ON_TURQUOISE, dp, 44);
+        final Button errorRetryBtn = makeSolidBtn(ctx, "Reintentar", ACCENT_ERROR, TEXT_ON_TURQUOISE, dp, 44);
         LinearLayout.LayoutParams errRetryLp = (LinearLayout.LayoutParams) errorRetryBtn.getLayoutParams();
         errRetryLp.topMargin = (int) (8 * dp);
         errorRetryBtn.setLayoutParams(errRetryLp);
         errorCard.addView(errorRetryBtn);
         body.addView(errorCard);
 
-        // 2. "SONANDO AHORA" CARD
-        LinearLayout nowCard = makeCard(ctx, CARD_SURFACE, BORDER_SUBTLE, dp);
-        nowCard.addView(makeKicker(ctx, "SONANDO AHORA", ACCENT_TURQUOISE));
+        // 2. "SONANDO AHORA" CARD (transforms into glowing DJ ON-AIR card + DJ artwork while DJ speaks!)
+        final LinearLayout nowCard = makeCard(ctx, CARD_SURFACE, BORDER_SUBTLE, dp);
+
+        LinearLayout nowTopRow = new LinearLayout(ctx);
+        nowTopRow.setOrientation(LinearLayout.HORIZONTAL);
+        nowTopRow.setGravity(Gravity.CENTER_VERTICAL);
+        final TextView nowKickerTv = makeKicker(ctx, "SONANDO AHORA", ACCENT_TURQUOISE);
+        nowKickerTv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        nowTopRow.addView(nowKickerTv);
+
+        final TextView onAirPill = makeText(ctx, "● EN EL AIRE", 10, TEXT_ON_TURQUOISE, true);
+        onAirPill.setPadding((int) (8 * dp), (int) (3 * dp), (int) (8 * dp), (int) (3 * dp));
+        GradientDrawable oaBg = new GradientDrawable();
+        oaBg.setColor(ACCENT_TURQUOISE);
+        oaBg.setCornerRadius(10f * dp);
+        onAirPill.setBackground(oaBg);
+        onAirPill.setVisibility(View.GONE);
+        nowTopRow.addView(onAirPill);
+        nowCard.addView(nowTopRow);
 
         LinearLayout nowRow = new LinearLayout(ctx);
         nowRow.setOrientation(LinearLayout.HORIZONTAL);
         nowRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams nowRowLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        nowRowLp.topMargin = (int) (8 * dp);
+        nowRowLp.topMargin = (int) (10 * dp);
         nowRow.setLayoutParams(nowRowLp);
 
-        int artSize = (int) (58 * dp);
+        int artSize = (int) (64 * dp);
         FrameLayout artBox = new FrameLayout(ctx);
         LinearLayout.LayoutParams artBoxLp = new LinearLayout.LayoutParams(artSize, artSize);
-        artBoxLp.rightMargin = (int) (12 * dp);
+        artBoxLp.rightMargin = (int) (13 * dp);
         artBox.setLayoutParams(artBoxLp);
 
-        final ArtworkPlaceholderView artPlaceholder = new ArtworkPlaceholderView(ctx);
-        artPlaceholder.setLayoutParams(new FrameLayout.LayoutParams(artSize, artSize));
-        artBox.addView(artPlaceholder);
+        // Dynamic DJ On-Air artwork / obsidian vinyl placeholder
+        final DjBrandViews.DjOnAirArtworkView djArtView = new DjBrandViews.DjOnAirArtworkView(ctx);
+        djArtView.setLayoutParams(new FrameLayout.LayoutParams(artSize, artSize));
+        artBox.addView(djArtView);
 
         final ImageView artImage = new ImageView(ctx);
         artImage.setLayoutParams(new FrameLayout.LayoutParams(artSize, artSize));
         artImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
         GradientDrawable artClipBg = new GradientDrawable();
-        artClipBg.setColor(0xFF1E242E);
-        artClipBg.setCornerRadius(10f * dp);
+        artClipBg.setColor(0xFF161D28);
+        artClipBg.setCornerRadius(12f * dp);
         artImage.setBackground(artClipBg);
         artImage.setClipToOutline(true);
         artImage.setVisibility(View.GONE);
@@ -273,12 +246,27 @@ public final class DjConsoleSheet {
         nowTitleTv.setEllipsize(TextUtils.TruncateAt.END);
         nowMeta.addView(nowTitleTv);
 
-        final TextView nowArtistTv = makeText(ctx, "Reproduce una pista o inicia sesión DJ", 13, TEXT_SECONDARY, false);
+        final TextView nowArtistTv = makeText(ctx, "Toca «Iniciar sesión DJ» o reproduce música", 13, TEXT_SECONDARY, false);
         nowArtistTv.setMaxLines(1);
         nowArtistTv.setEllipsize(TextUtils.TruncateAt.END);
         nowMeta.addView(nowArtistTv);
         nowRow.addView(nowMeta);
         nowCard.addView(nowRow);
+
+        // Live DJ Speaking Script Bubble (visible ONLY while DJ is speaking!)
+        final TextView djScriptQuoteTv = makeText(ctx, "", 12, 0xFFD9FFF5, false);
+        djScriptQuoteTv.setPadding((int) (10 * dp), (int) (8 * dp), (int) (10 * dp), (int) (8 * dp));
+        GradientDrawable quoteBg = new GradientDrawable();
+        quoteBg.setColor(0x221DE9B6);
+        quoteBg.setCornerRadius(10f * dp);
+        quoteBg.setStroke((int) Math.max(1f, dp), 0x661DE9B6);
+        djScriptQuoteTv.setBackground(quoteBg);
+        LinearLayout.LayoutParams qLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        qLp.topMargin = (int) (10 * dp);
+        djScriptQuoteTv.setLayoutParams(qLp);
+        djScriptQuoteTv.setVisibility(View.GONE);
+        nowCard.addView(djScriptQuoteTv);
 
         // Real progress bar + time labels
         final ProgressBar progressBar = new ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal);
@@ -287,7 +275,7 @@ public final class DjConsoleSheet {
         progressBar.getProgressDrawable().setColorFilter(ACCENT_TURQUOISE, android.graphics.PorterDuff.Mode.SRC_IN);
         LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, (int) (6 * dp));
-        pbLp.topMargin = (int) (10 * dp);
+        pbLp.topMargin = (int) (11 * dp);
         progressBar.setLayoutParams(pbLp);
         nowCard.addView(progressBar);
 
@@ -315,7 +303,7 @@ public final class DjConsoleSheet {
         nextHeaderRow.addView(nextKicker);
 
         final TextView nextSourceBadge = makeText(ctx, "", 11, ACCENT_TURQUOISE, true);
-        nextSourceBadge.setPadding((int) (8 * dp), (int) (2 * dp), (int) (8 * dp), (int) (2 * dp));
+        nextSourceBadge.setPadding((int) (8 * dp), (int) (3 * dp), (int) (8 * dp), (int) (3 * dp));
         nextSourceBadge.setVisibility(View.GONE);
         nextHeaderRow.addView(nextSourceBadge);
         nextCard.addView(nextHeaderRow);
@@ -333,10 +321,24 @@ public final class DjConsoleSheet {
         nextArtistTv.setMaxLines(1);
         nextArtistTv.setEllipsize(TextUtils.TruncateAt.END);
         nextCard.addView(nextArtistTv);
+
+        // Pre-transition voice ready chip (shows when DJ intro was prefetched early!)
+        final TextView prefetchReadyTv = makeText(ctx, "", 11, ACCENT_TURQUOISE, true);
+        prefetchReadyTv.setPadding((int) (8 * dp), (int) (4 * dp), (int) (8 * dp), (int) (4 * dp));
+        GradientDrawable pfBg = new GradientDrawable();
+        pfBg.setColor(0x1E1DE9B6);
+        pfBg.setCornerRadius(8f * dp);
+        prefetchReadyTv.setBackground(pfBg);
+        LinearLayout.LayoutParams pfLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pfLp.topMargin = (int) (7 * dp);
+        prefetchReadyTv.setLayoutParams(pfLp);
+        prefetchReadyTv.setVisibility(View.GONE);
+        nextCard.addView(prefetchReadyTv);
         body.addView(nextCard);
 
-        // 4. WIDE PRIMARY ACTION + SECONDARY "Terminar sesión"
-        final Button primaryBtn = makeActionBtn(ctx, "Iniciar sesión DJ", ACCENT_TURQUOISE_FILL, TEXT_ON_TURQUOISE, dp, 52);
+        // 4. WIDE PRIMARY ACTION (gradient turquoise) + SECONDARY "Terminar sesión"
+        final Button primaryBtn = makeGradientPrimaryBtn(ctx, "Iniciar sesión DJ", dp, 52);
         primaryBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         body.addView(primaryBtn);
 
@@ -344,26 +346,26 @@ public final class DjConsoleSheet {
         endSessionBtn.setVisibility(View.GONE);
         body.addView(endSessionBtn);
 
-        // 5. ROW "Hablar ahora" + "Siguiente" AND TWO LIVE SLIDERS
+        // 5. ROW "Hablar ahora" + "Siguiente" AND TWO TURQUOISE SLIDERS
         LinearLayout actionRow = new LinearLayout(ctx);
         actionRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        arLp.topMargin = (int) (6 * dp);
+        arLp.topMargin = (int) (4 * dp);
         actionRow.setLayoutParams(arLp);
 
-        final Button speakNowBtn = makeActionBtn(ctx, "Hablar ahora", CONTROL_SURFACE, TEXT_PRIMARY, dp, 48);
-        final Button nextBtn = makeActionBtn(ctx, "Siguiente", CONTROL_SURFACE, TEXT_PRIMARY, dp, 48);
+        final Button speakNowBtn = makeSolidBtn(ctx, "Hablar ahora", CONTROL_SURFACE, TEXT_PRIMARY, dp, 48);
+        final Button nextBtn = makeSolidBtn(ctx, "Siguiente", CONTROL_SURFACE, TEXT_PRIMARY, dp, 48);
         addWeighted(actionRow, speakNowBtn, dp);
         addWeighted(actionRow, nextBtn, dp);
         body.addView(actionRow);
 
         final TextView inlineFeedbackTv = makeText(ctx, "", 12, ACCENT_TURQUOISE, false);
         inlineFeedbackTv.setVisibility(View.GONE);
-        inlineFeedbackTv.setPadding((int) (4 * dp), (int) (4 * dp), (int) (4 * dp), (int) (2 * dp));
+        inlineFeedbackTv.setPadding((int) (4 * dp), (int) (4 * dp), (int) (4 * dp), (int) (4 * dp));
         body.addView(inlineFeedbackTv);
 
-        // Audio Mixing Sliders Card (Voice volume + Music volume while DJ speaks)
+        // Audio Mixing Sliders Card
         LinearLayout slidersCard = makeCard(ctx, CARD_SURFACE, BORDER_SUBTLE, dp);
 
         final boolean[] draggingVoice = new boolean[] { false };
@@ -417,7 +419,7 @@ public final class DjConsoleSheet {
         slidersCard.addView(duckSeek);
         body.addView(slidersCard);
 
-        // 6. "CANCIONES DE LA SESIÓN" SECTION (in-place live list!)
+        // 6. "CANCIONES DE LA SESIÓN" SECTION (in-place live list)
         LinearLayout queueCard = makeCard(ctx, CARD_SURFACE, BORDER_SUBTLE, dp);
         LinearLayout qHead = new LinearLayout(ctx);
         qHead.setOrientation(LinearLayout.HORIZONTAL);
@@ -438,7 +440,7 @@ public final class DjConsoleSheet {
         queueCard.addView(trackListContainer);
         body.addView(queueCard);
 
-        // 7. COLLAPSIBLE SECONDARY SECTION (Advanced options, Custom AI Session, 13 feedback buttons, Diagnostics)
+        // 7. COLLAPSIBLE SECONDARY SECTION (Advanced options, Custom AI Session, 13 feedback controls, Diagnostics)
         final boolean[] advancedOpen = new boolean[] { false };
         final Button advancedToggleBtn = makeOutlinedBtn(
                 ctx, "Opciones avanzadas, diagnóstico y feedback  ▾", BORDER_SUBTLE, TEXT_SECONDARY, dp, 48);
@@ -447,7 +449,6 @@ public final class DjConsoleSheet {
         final LinearLayout advancedContainer = makeCard(ctx, CARD_SURFACE, BORDER_SUBTLE, dp);
         advancedContainer.setVisibility(View.GONE);
 
-        // Custom AI Session prompt
         advancedContainer.addView(makeKicker(ctx, "SESIÓN AI PERSONALIZADA", ACCENT_TURQUOISE));
         final EditText promptInput = makeInput(ctx, "Ej: música nocturna relajada para programar", dp);
         promptInput.setText(DjSettings.getCustomSessionPrompt());
@@ -457,7 +458,7 @@ public final class DjConsoleSheet {
         promptInput.setLayoutParams(piLp);
         advancedContainer.addView(promptInput);
 
-        Button customSessionBtn = makeActionBtn(ctx, "Aplicar prompt a la sesión", CONTROL_SURFACE, TEXT_PRIMARY, dp, 44);
+        Button customSessionBtn = makeSolidBtn(ctx, "Aplicar prompt a la sesión", CONTROL_SURFACE, TEXT_PRIMARY, dp, 44);
         customSessionBtn.setOnClickListener(v -> {
             String p = promptInput.getText().toString().trim();
             showInlineStatus(inlineFeedbackTv, "Preparando sesión personalizada…");
@@ -468,7 +469,6 @@ public final class DjConsoleSheet {
         });
         advancedContainer.addView(customSessionBtn);
 
-        // All 13 immediate feedback controls
         TextView fbHeader = makeKicker(ctx, "FEEDBACK AL DJ (13 CONTROLES)", TEXT_SECONDARY);
         fbHeader.setPadding(0, (int) (12 * dp), 0, (int) (6 * dp));
         advancedContainer.addView(fbHeader);
@@ -478,14 +478,14 @@ public final class DjConsoleSheet {
             LinearLayout row = new LinearLayout(ctx);
             row.setOrientation(LinearLayout.HORIZONTAL);
             final FeedbackLearningEngine.Action a1 = actions[i];
-            Button b1 = makeActionBtn(ctx, a1.labelEs, CONTROL_SURFACE, TEXT_PRIMARY, dp, 42);
+            Button b1 = makeSolidBtn(ctx, a1.labelEs, CONTROL_SURFACE, TEXT_PRIMARY, dp, 42);
             b1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             b1.setOnClickListener(v -> handleFeedbackAction(ctx, core, a1, inlineFeedbackTv));
             addWeighted(row, b1, dp);
 
             if (i + 1 < actions.length) {
                 final FeedbackLearningEngine.Action a2 = actions[i + 1];
-                Button b2 = makeActionBtn(ctx, a2.labelEs, CONTROL_SURFACE, TEXT_PRIMARY, dp, 42);
+                Button b2 = makeSolidBtn(ctx, a2.labelEs, CONTROL_SURFACE, TEXT_PRIMARY, dp, 42);
                 b2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
                 b2.setOnClickListener(v -> handleFeedbackAction(ctx, core, a2, inlineFeedbackTv));
                 addWeighted(row, b2, dp);
@@ -493,7 +493,6 @@ public final class DjConsoleSheet {
             advancedContainer.addView(row);
         }
 
-        // Diagnostics live block
         TextView diagHeader = makeKicker(ctx, "DIAGNÓSTICO EN VIVO", TEXT_SECONDARY);
         diagHeader.setPadding(0, (int) (12 * dp), 0, (int) (4 * dp));
         advancedContainer.addView(diagHeader);
@@ -501,7 +500,7 @@ public final class DjConsoleSheet {
         final TextView diagSummaryTv = makeText(ctx, "", 11, TEXT_SECONDARY, false);
         advancedContainer.addView(diagSummaryTv);
 
-        final TextView diagEventsTv = makeText(ctx, "", 11, 0xFF7F8C9B, false);
+        final TextView diagEventsTv = makeText(ctx, "", 11, 0xFF708094, false);
         diagEventsTv.setPadding(0, (int) (6 * dp), 0, 0);
         advancedContainer.addView(diagEventsTv);
 
@@ -524,6 +523,7 @@ public final class DjConsoleSheet {
         // ---- Live State Renderer (in-place, scroll-preserving, drag-safe) ----
         final String[] lastQueueSignature = new String[] { "" };
         final Bitmap[] lastArtworkRef = new Bitmap[] { null };
+        final boolean[] lastSpeakingVisual = new boolean[] { false };
 
         final Runnable applyLiveUi = new Runnable() {
             @Override
@@ -532,27 +532,35 @@ public final class DjConsoleSheet {
                 DjOrchestrator.SessionSnapshot snap = orch != null ? orch.getSessionSnapshot() : null;
                 DjContextEngine.ContextSnapshot ctxSnap = snap != null ? snap.context : core.getContextEngine().snapshot();
                 DjOrchestrator.SessionStatus status = snap != null ? snap.status : DjOrchestrator.SessionStatus.INACTIVE;
+                boolean isSpeaking = status == DjOrchestrator.SessionStatus.SPEAKING
+                        || core.getStateMachine().isSpeakingOrDucking();
+                boolean isTransitioning = snap != null && snap.transitioning;
 
-                // 1. Header status badge
+                // 1. Header logo pulse & real status badge
+                headerLogo.setAccentColor(status == DjOrchestrator.SessionStatus.PAUSED
+                        ? ACCENT_PAUSED
+                        : (status == DjOrchestrator.SessionStatus.ERROR ? ACCENT_ERROR : ACCENT_TURQUOISE));
+                headerLogo.setLivePulse(isSpeaking || isTransitioning);
+
                 stateBadge.setText(status.labelEs);
                 GradientDrawable badgeBg = new GradientDrawable();
                 badgeBg.setCornerRadius(10f * dp);
                 if (status == DjOrchestrator.SessionStatus.LIVE
                         || status == DjOrchestrator.SessionStatus.SPEAKING
                         || status == DjOrchestrator.SessionStatus.PREPARING) {
-                    badgeBg.setColor(0x281DE9B6);
+                    badgeBg.setColor(0x241DE9B6);
                     badgeBg.setStroke((int) Math.max(1f, dp), ACCENT_TURQUOISE);
                     stateBadge.setTextColor(ACCENT_TURQUOISE);
                 } else if (status == DjOrchestrator.SessionStatus.PAUSED) {
-                    badgeBg.setColor(0x28FFB74D);
+                    badgeBg.setColor(0x24FFB74D);
                     badgeBg.setStroke((int) Math.max(1f, dp), ACCENT_PAUSED);
                     stateBadge.setTextColor(ACCENT_PAUSED);
                 } else if (status == DjOrchestrator.SessionStatus.ERROR) {
-                    badgeBg.setColor(0x28FF6E6E);
+                    badgeBg.setColor(0x24FF6E6E);
                     badgeBg.setStroke((int) Math.max(1f, dp), ACCENT_ERROR);
                     stateBadge.setTextColor(ACCENT_ERROR);
                 } else {
-                    badgeBg.setColor(0xFF1F252F);
+                    badgeBg.setColor(0xFF18202B);
                     badgeBg.setStroke((int) Math.max(1f, dp), BORDER_SUBTLE);
                     stateBadge.setTextColor(TEXT_SECONDARY);
                 }
@@ -567,7 +575,46 @@ public final class DjConsoleSheet {
                     errorCard.setVisibility(View.GONE);
                 }
 
-                // 3. "Sonando ahora"
+                // 3. "Sonando ahora" + dynamic DJ ON-AIR artwork when DJ speaks!
+                if (isSpeaking != lastSpeakingVisual[0]) {
+                    lastSpeakingVisual[0] = isSpeaking;
+                    styleCardDrawable(nowCard, isSpeaking ? CARD_ON_AIR : CARD_SURFACE,
+                            isSpeaking ? ACCENT_TURQUOISE : BORDER_SUBTLE, dp);
+                }
+                if (isSpeaking) {
+                    nowKickerTv.setText("DJ HABLANDO · " + DjSettings.getVoiceName().toUpperCase(Locale.ROOT));
+                    onAirPill.setVisibility(View.VISIBLE);
+                    djArtView.setOnAirMode(true);
+                    djArtView.setVisibility(View.VISIBLE);
+                    artImage.setVisibility(View.GONE);
+                    String scriptLine = snap != null ? snap.activeSpeechScript : "";
+                    if (!scriptLine.isEmpty()) {
+                        djScriptQuoteTv.setText("«" + scriptLine + "»");
+                        djScriptQuoteTv.setVisibility(View.VISIBLE);
+                    } else {
+                        djScriptQuoteTv.setVisibility(View.GONE);
+                    }
+                } else {
+                    nowKickerTv.setText("SONANDO AHORA");
+                    onAirPill.setVisibility(View.GONE);
+                    djArtView.setOnAirMode(false);
+                    djScriptQuoteTv.setVisibility(View.GONE);
+                    Bitmap art = ctxSnap != null ? ctxSnap.artwork : null;
+                    if (art != lastArtworkRef[0]) {
+                        lastArtworkRef[0] = art;
+                        if (art != null && !art.isRecycled()) {
+                            artImage.setImageBitmap(art);
+                        }
+                    }
+                    if (art != null && !art.isRecycled()) {
+                        artImage.setVisibility(View.VISIBLE);
+                        djArtView.setVisibility(View.GONE);
+                    } else {
+                        artImage.setVisibility(View.GONE);
+                        djArtView.setVisibility(View.VISIBLE);
+                    }
+                }
+
                 DjContextEngine.TrackInfo cur = ctxSnap != null ? ctxSnap.current : null;
                 if (cur != null && cur.isValid()) {
                     nowTitleTv.setText(cur.title);
@@ -591,20 +638,7 @@ public final class DjConsoleSheet {
                     progressBar.setProgress(0);
                 }
 
-                Bitmap art = ctxSnap != null ? ctxSnap.artwork : null;
-                if (art != lastArtworkRef[0]) {
-                    lastArtworkRef[0] = art;
-                    if (art != null && !art.isRecycled()) {
-                        artImage.setImageBitmap(art);
-                        artImage.setVisibility(View.VISIBLE);
-                        artPlaceholder.setVisibility(View.GONE);
-                    } else {
-                        artImage.setVisibility(View.GONE);
-                        artPlaceholder.setVisibility(View.VISIBLE);
-                    }
-                }
-
-                // 4. "A continuación"
+                // 4. "A continuación" + Pre-transition intro readiness badge
                 boolean preparing = snap != null && (snap.preparingNextBlock || status == DjOrchestrator.SessionStatus.PREPARING);
                 DjContextEngine.TrackInfo playerNext = ctxSnap != null ? ctxSnap.next : null;
                 PlaybackQueueController.SessionTrack djNext = snap != null ? snap.djNextTrack : null;
@@ -612,11 +646,11 @@ public final class DjConsoleSheet {
                 if (snap != null && snap.nextConfirmedByPlayer && playerNext != null && playerNext.isValid()) {
                     nextTitleTv.setText(playerNext.title);
                     nextArtistTv.setText(!playerNext.artist.isEmpty() ? playerNext.artist : "YouTube Music");
-                    stylePillBadge(nextSourceBadge, "Confirmada por el reproductor", 0x261DE9B6, ACCENT_TURQUOISE, dp);
+                    stylePillBadge(nextSourceBadge, "Confirmada por el reproductor", 0x241DE9B6, ACCENT_TURQUOISE, dp);
                 } else if (djNext != null && !djNext.title.isEmpty()) {
                     nextTitleTv.setText(djNext.title);
                     nextArtistTv.setText(!djNext.artist.isEmpty() ? djNext.artist : "YouTube Music");
-                    stylePillBadge(nextSourceBadge, "Propuesta del DJ", 0xFF232B38, ACCENT_TURQUOISE, dp);
+                    stylePillBadge(nextSourceBadge, "Propuesta del DJ", 0xFF1D2634, ACCENT_TURQUOISE, dp);
                 } else if (preparing) {
                     nextTitleTv.setText("Buscando la siguiente canción…");
                     nextArtistTv.setText("Verificando pistas reales para la mezcla");
@@ -624,33 +658,41 @@ public final class DjConsoleSheet {
                 } else if (playerNext != null && playerNext.isValid()) {
                     nextTitleTv.setText(playerNext.title);
                     nextArtistTv.setText(!playerNext.artist.isEmpty() ? playerNext.artist : "YouTube Music");
-                    stylePillBadge(nextSourceBadge, "Confirmada por el reproductor", 0x261DE9B6, ACCENT_TURQUOISE, dp);
+                    stylePillBadge(nextSourceBadge, "Confirmada por el reproductor", 0x241DE9B6, ACCENT_TURQUOISE, dp);
                 } else {
                     nextTitleTv.setText("Sin siguiente canción todavía");
                     nextArtistTv.setText("Inicia la sesión DJ para curar el bloque");
                     nextSourceBadge.setVisibility(View.GONE);
                 }
 
+                String pfTitle = snap != null ? snap.prefetchedNextTitle : "";
+                if (!pfTitle.isEmpty() && !isSpeaking) {
+                    prefetchReadyTv.setText("✦ Intro del DJ lista · entrará antes de empezar");
+                    prefetchReadyTv.setVisibility(View.VISIBLE);
+                } else {
+                    prefetchReadyTv.setVisibility(View.GONE);
+                }
+
                 // 5. Primary & Secondary Session Controls
                 if (status == DjOrchestrator.SessionStatus.PREPARING) {
-                    styleActionBtn(primaryBtn, "Preparando mezcla…", 0xFF1A3A36, ACCENT_TURQUOISE, dp);
+                    styleSolidBtn(primaryBtn, "Preparando mezcla…", 0xFF133330, ACCENT_TURQUOISE, dp);
                     primaryBtn.setEnabled(false);
                     endSessionBtn.setVisibility(View.VISIBLE);
                 } else if (status == DjOrchestrator.SessionStatus.LIVE
                         || status == DjOrchestrator.SessionStatus.SPEAKING) {
-                    styleActionBtn(primaryBtn, "Pausar sesión", ACCENT_TURQUOISE_FILL, TEXT_ON_TURQUOISE, dp);
+                    styleGradientPrimaryBtn(primaryBtn, "Pausar sesión", dp);
                     primaryBtn.setEnabled(true);
                     endSessionBtn.setVisibility(View.VISIBLE);
                 } else if (status == DjOrchestrator.SessionStatus.PAUSED) {
-                    styleActionBtn(primaryBtn, "Reanudar sesión", ACCENT_TURQUOISE_FILL, TEXT_ON_TURQUOISE, dp);
+                    styleGradientPrimaryBtn(primaryBtn, "Reanudar sesión", dp);
                     primaryBtn.setEnabled(true);
                     endSessionBtn.setVisibility(View.VISIBLE);
                 } else if (status == DjOrchestrator.SessionStatus.ERROR) {
-                    styleActionBtn(primaryBtn, "Reintentar", ACCENT_TURQUOISE_FILL, TEXT_ON_TURQUOISE, dp);
+                    styleGradientPrimaryBtn(primaryBtn, "Reintentar", dp);
                     primaryBtn.setEnabled(true);
                     endSessionBtn.setVisibility(View.GONE);
                 } else {
-                    styleActionBtn(primaryBtn, "Iniciar sesión DJ", ACCENT_TURQUOISE_FILL, TEXT_ON_TURQUOISE, dp);
+                    styleGradientPrimaryBtn(primaryBtn, "Iniciar sesión DJ", dp);
                     primaryBtn.setEnabled(true);
                     endSessionBtn.setVisibility(View.GONE);
                 }
@@ -671,7 +713,7 @@ public final class DjConsoleSheet {
                     }
                 }
 
-                // 7. "Canciones de la sesión" in-place update (only re-renders when list/status changed!)
+                // 7. "Canciones de la sesión" in-place update
                 List<PlaybackQueueController.SessionTrack> list = snap != null ? snap.sessionTracks : null;
                 String sig = buildTrackListSignature(list, preparing);
                 if (!sig.equals(lastQueueSignature[0])) {
@@ -732,11 +774,10 @@ public final class DjConsoleSheet {
             applyLiveUi.run();
         });
 
-        // Expand / Compact bottom sheet height
         final Runnable applySheetHeight = () -> {
             Window w = dialog.getWindow();
             if (w == null) return;
-            int targetH = (int) (dm.heightPixels * (expanded[0] ? 0.94f : 0.80f));
+            int targetH = (int) (dm.heightPixels * (expanded[0] ? 0.94f : 0.82f));
             WindowManager.LayoutParams wlp = w.getAttributes();
             wlp.width = WindowManager.LayoutParams.MATCH_PARENT;
             wlp.height = targetH;
@@ -750,13 +791,11 @@ public final class DjConsoleSheet {
             applySheetHeight.run();
         });
 
-        // Register live listeners (opening/closing sheet NEVER restarts session or repeats welcome!)
         final DjOrchestrator.SessionListener sessionListener = snapshot -> main.post(applyLiveUi);
         if (orch != null) {
             orch.addSessionListener(sessionListener);
         }
 
-        // 1-second progress ticker ONLY while dialog is visible
         final Runnable progressTicker = new Runnable() {
             @Override
             public void run() {
@@ -778,7 +817,7 @@ public final class DjConsoleSheet {
         Window w = dialog.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, (int) (dm.heightPixels * 0.80f));
+            w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, (int) (dm.heightPixels * 0.82f));
             w.setGravity(Gravity.BOTTOM);
         }
 
@@ -834,15 +873,15 @@ public final class DjConsoleSheet {
             row.setPadding((int) (10 * dp), (int) (9 * dp), (int) (10 * dp), (int) (9 * dp));
 
             GradientDrawable rowBg = new GradientDrawable();
-            rowBg.setCornerRadius(10f * dp);
+            rowBg.setCornerRadius(12f * dp);
             if (isPlaying) {
-                rowBg.setColor(0x221DE9B6);
+                rowBg.setColor(0x1E1DE9B6);
                 rowBg.setStroke((int) Math.max(1f, dp), ACCENT_TURQUOISE);
             } else if (isFailed) {
-                rowBg.setColor(0x1FFF6E6E);
+                rowBg.setColor(0x1DFF6E6E);
                 rowBg.setStroke((int) Math.max(1f, dp), 0x66FF6E6E);
             } else {
-                rowBg.setColor(0xFF1F252F);
+                rowBg.setColor(0xFF171E29);
             }
             row.setBackground(rowBg);
 
@@ -851,10 +890,9 @@ public final class DjConsoleSheet {
             rlp.bottomMargin = (int) (6 * dp);
             row.setLayoutParams(rlp);
 
-            // Track index or active marker
             TextView idxTv = makeText(ctx,
                     isPlaying ? "▶" : (isPlayed ? "✓" : String.valueOf(i + 1)),
-                    13,
+                    12,
                     isPlaying ? ACCENT_TURQUOISE : (isFailed ? ACCENT_ERROR : TEXT_SECONDARY),
                     true);
             idxTv.setGravity(Gravity.CENTER);
@@ -863,26 +901,24 @@ public final class DjConsoleSheet {
             idxTv.setLayoutParams(ilp);
             row.addView(idxTv);
 
-            // Title & artist
             LinearLayout meta = new LinearLayout(ctx);
             meta.setOrientation(LinearLayout.VERTICAL);
             meta.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             TextView tTv = makeText(ctx, t.title, 14,
-                    isPlaying ? TEXT_PRIMARY : (isPlayed ? 0xFF7D8896 : TEXT_PRIMARY), isPlaying);
+                    isPlaying ? TEXT_PRIMARY : (isPlayed ? 0xFF6B7888 : TEXT_PRIMARY), isPlaying);
             tTv.setMaxLines(1);
             tTv.setEllipsize(TextUtils.TruncateAt.END);
             meta.addView(tTv);
 
             String artistLine = !t.artist.isEmpty() ? t.artist : "YouTube Music";
             TextView aTv = makeText(ctx, artistLine, 12,
-                    isPlayed ? 0xFF677280 : TEXT_SECONDARY, false);
+                    isPlayed ? 0xFF566270 : TEXT_SECONDARY, false);
             aTv.setMaxLines(1);
             aTv.setEllipsize(TextUtils.TruncateAt.END);
             meta.addView(aTv);
             row.addView(meta);
 
-            // Right status chip
             String chip = isPlaying ? "Sonando"
                     : (isPending ? "Cargando…"
                     : (isFailed ? "Error"
@@ -951,12 +987,8 @@ public final class DjConsoleSheet {
     private static LinearLayout makeCard(Context ctx, int fillColor, int borderColor, float dp) {
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(fillColor);
-        bg.setCornerRadius(14f * dp);
-        bg.setStroke((int) Math.max(1f, dp), borderColor);
-        card.setBackground(bg);
-        int p = (int) (13 * dp);
+        styleCardDrawable(card, fillColor, borderColor, dp);
+        int p = (int) (14 * dp);
         card.setPadding(p, p, p, p);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -965,9 +997,17 @@ public final class DjConsoleSheet {
         return card;
     }
 
+    private static void styleCardDrawable(View v, int fillColor, int borderColor, float dp) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(fillColor);
+        bg.setCornerRadius(16f * dp);
+        bg.setStroke((int) Math.max(1f, dp), borderColor);
+        v.setBackground(bg);
+    }
+
     private static TextView makeKicker(Context ctx, String text, int color) {
         TextView tv = makeText(ctx, text, 11, color, true);
-        tv.setLetterSpacing(0.06f);
+        tv.setLetterSpacing(0.07f);
         return tv;
     }
 
@@ -1000,7 +1040,35 @@ public final class DjConsoleSheet {
         return b;
     }
 
-    private static Button makeActionBtn(Context ctx, String label, int bgColor, int textColor, float dp, int minHeightDp) {
+    private static Button makeGradientPrimaryBtn(Context ctx, String label, float dp, int minHeightDp) {
+        Button b = new Button(ctx);
+        b.setAllCaps(false);
+        b.setSingleLine(false);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        b.setMinimumHeight((int) (minHeightDp * dp));
+        b.setMinHeight((int) (minHeightDp * dp));
+        b.setPadding((int) (14 * dp), (int) (11 * dp), (int) (14 * dp), (int) (11 * dp));
+        styleGradientPrimaryBtn(b, label, dp);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = (int) (8 * dp);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private static void styleGradientPrimaryBtn(Button b, String label, float dp) {
+        b.setText(label);
+        b.setTextColor(TEXT_ON_TURQUOISE);
+        GradientDrawable bg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] { ACCENT_TURQUOISE, ACCENT_TURQUOISE_DEEP }
+        );
+        bg.setCornerRadius(14f * dp);
+        b.setBackground(bg);
+    }
+
+    private static Button makeSolidBtn(Context ctx, String label, int bgColor, int textColor, float dp, int minHeightDp) {
         Button b = new Button(ctx);
         b.setAllCaps(false);
         b.setSingleLine(false);
@@ -1009,7 +1077,7 @@ public final class DjConsoleSheet {
         b.setMinimumHeight((int) (minHeightDp * dp));
         b.setMinHeight((int) (minHeightDp * dp));
         b.setPadding((int) (12 * dp), (int) (10 * dp), (int) (12 * dp), (int) (10 * dp));
-        styleActionBtn(b, label, bgColor, textColor, dp);
+        styleSolidBtn(b, label, bgColor, textColor, dp);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = (int) (8 * dp);
@@ -1017,12 +1085,13 @@ public final class DjConsoleSheet {
         return b;
     }
 
-    private static void styleActionBtn(Button b, String label, int bgColor, int textColor, float dp) {
+    private static void styleSolidBtn(Button b, String label, int bgColor, int textColor, float dp) {
         b.setText(label);
         b.setTextColor(textColor);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(bgColor);
-        bg.setCornerRadius(12f * dp);
+        bg.setCornerRadius(13f * dp);
+        bg.setStroke((int) Math.max(1f, dp), BORDER_SUBTLE);
         b.setBackground(bg);
     }
 
@@ -1038,7 +1107,7 @@ public final class DjConsoleSheet {
         b.setPadding((int) (12 * dp), (int) (8 * dp), (int) (12 * dp), (int) (8 * dp));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(Color.TRANSPARENT);
-        bg.setCornerRadius(12f * dp);
+        bg.setCornerRadius(13f * dp);
         bg.setStroke((int) Math.max(1f, dp), strokeColor);
         b.setBackground(bg);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -1051,12 +1120,12 @@ public final class DjConsoleSheet {
     private static EditText makeInput(Context ctx, String hint, float dp) {
         EditText et = new EditText(ctx);
         et.setHint(hint);
-        et.setHintTextColor(0xFF707C8B);
+        et.setHintTextColor(0xFF67768A);
         et.setTextColor(TEXT_PRIMARY);
         et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(BG_CHARCOAL);
+        bg.setColor(BG_OBSIDIAN);
         bg.setCornerRadius(10f * dp);
         bg.setStroke((int) Math.max(1f, dp), BORDER_SUBTLE);
         et.setBackground(bg);
