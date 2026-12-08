@@ -1,3 +1,9 @@
+## [0.26.0](https://github.com/stivencop-lab/PatchLab/compare/v0.25.0...v0.26.0) (2026-12-08)
+
+### ✨ New Features
+
+* **ai-dj:** improve mixes and add Deepgram voice fallback ([d0a3818](https://github.com/stivencop-lab/PatchLab/commit/d0a3818afc412e82c681b06a7a4e55fa0ce4f734))
+
 ## [0.25.0](https://github.com/stivencop-lab/PatchLab/compare/v0.24.0...v0.25.0) (2026-12-08)
 
 ### ✨ New Features
