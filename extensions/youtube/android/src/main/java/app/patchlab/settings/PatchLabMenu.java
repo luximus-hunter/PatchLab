@@ -33,7 +33,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import app.patchlab.youtube.ai.AiVideoAssistant;
 import app.patchlab.youtube.audio.AudioEngine;
 import app.patchlab.youtube.diag.PatchLabDiagnostics;
 import app.patchlab.youtube.feed.SmartFeedEngine;
@@ -49,7 +48,7 @@ import app.patchlab.youtube.ryd.RydEngine;
  * - Roboto typography, #1D1D1D dark / #000000 AMOLED / #FFFFFF light surface
  * - Rounded #252930 section headers with #A8C7FA (or custom) accent
  * - Consistent vector iconography via PatchLabIcons
- * - Live accent-insensitive search bar across all 15 categories
+ * - Live accent-insensitive search bar across all 14 categories
  * - Shows only options belonging to installed patches
  * - Complete subdialogs + About PatchLab & Diagnostics screen
  */
@@ -580,11 +579,11 @@ public final class PatchLabMenu {
                         "Activado: 125.482 · Desactivado: formato abreviado 125,5 K",
                         "ryd_full_numbers", true)
                 .toggle("ryd", "thumbs", "Mostrar porcentaje de aprobación",
-                        "Calcula la relación estimada likes / (likes + dislikes)",
-                        "ryd_show_percent", true)
+                        "Añade el porcentaje estimado junto al contador de No me gusta",
+                        "ryd_show_percent", false)
                 .toggle("ryd", "thumbs", "Mostrar barra de valoraciones",
-                        "Barra visual sutil de proporción bajo los contadores",
-                        "ryd_show_ratio_bar", true)
+                        "Línea sutil de proporción en el borde inferior del botón",
+                        "ryd_show_ratio_bar", false)
                 .action("ryd", "backup", "Configurar TTL de caché RYD",
                         "TTL actual: " + PatchLabPrefs.getRydCacheTtlMin() + " min · En memoria: "
                                 + RydEngine.getCacheSize() + " videos",
@@ -623,26 +622,7 @@ public final class PatchLabMenu {
                         "sb_toast", true)
         );
 
-        // 11. Asistente de video (IA)
-        groups.add(new SettingGroup(PatchLabPrefs.tr("Asistente de video"), "ai")
-                .action("ai_assistant", "ai", "Abrir Asistente de Video IA",
-                        "Resúmenes, preguntas, capítulos, apuntes, traducción y cuestionarios",
-                        new Runnable() { @Override public void run() { AiVideoAssistant.openAssistantDialog(ctx); } })
-                .action("ai_assistant", "advanced", "Configurar proveedor y API Key",
-                        AiVideoAssistant.getStatusSummary(ctx),
-                        new Runnable() { @Override public void run() { AiVideoAssistant.openConfigDialog(ctx); } })
-                .toggle("ai_assistant", "privacy", "Permitir HTTP en servidores locales/LAN",
-                        "Solo para endpoints autoalojados (localhost / 192.168.x); HTTPS por defecto",
-                        "ai_allow_local_http", false)
-                .action("ai_assistant", "repeat", "Limpiar caché e historial del asistente",
-                        "Elimina resultados en caché e historial local de consultas IA",
-                        new Runnable() { @Override public void run() {
-                            AiVideoAssistant.clearCacheAndHistory(ctx);
-                            Toast.makeText(ctx, "Historial y caché del asistente limpiados", Toast.LENGTH_SHORT).show();
-                        } })
-        );
-
-        // 12. Privacidad
+        // 11. Privacidad
         groups.add(new SettingGroup(PatchLabPrefs.tr("Privacidad"), "privacy")
                 .toggle("privacy", "privacy", "Limpiar enlaces al compartir",
                         "Elimina parámetros de rastreo (?si=...) de URLs compartidas",
