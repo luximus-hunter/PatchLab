@@ -12,8 +12,6 @@ import java.util.List;
 import java.util.Locale;
 
 import app.patchlab.settings.PatchLabPrefs;
-import app.patchlab.youtube.ai.AiSecurity;
-import app.patchlab.youtube.ai.AiVideoAssistant;
 import app.patchlab.youtube.audio.AudioEngine;
 import app.patchlab.youtube.feed.SmartFeedEngine;
 import app.patchlab.youtube.perf.PerformanceEngine;
@@ -79,7 +77,6 @@ public final class PatchLabDiagnostics {
         if (stack.contains("app.patchlab.youtube.player")) return "Advanced Player";
         if (stack.contains("app.patchlab.youtube.audio")) return "Advanced Audio Engine";
         if (stack.contains("app.patchlab.youtube.feed")) return "Smart Feed";
-        if (stack.contains("app.patchlab.youtube.ai")) return "AI Video Assistant";
         if (stack.contains("app.patchlab.settings")) return "PatchLab Settings";
         if (stack.contains("app.patchlab.sponsorblock")) return "SponsorBlock";
         if (stack.contains("app.patchlab.spoof")) return "Spoof Video Streams";
@@ -88,7 +85,10 @@ public final class PatchLabDiagnostics {
 
     public static String sanitize(String input) {
         if (input == null) return "";
-        String s = AiSecurity.redactSecrets(input);
+        String s = input;
+        s = s.replaceAll("(?i)(bearer\\s+)[A-Za-z0-9._\\-+/=]{8,}", "$1[REDACTED]");
+        s = s.replaceAll("(?i)(api[_-]?key\\s*[:=]\\s*)[A-Za-z0-9._\\-]{8,}", "$1[REDACTED]");
+        s = s.replaceAll("(?i)(AIza[0-9A-Za-z_\\-]{20,}|sk-[A-Za-z0-9_\\-]{16,})", "[REDACTED_KEY]");
         s = s.replaceAll("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "[REDACTED_EMAIL]");
         return s;
     }
@@ -117,7 +117,6 @@ public final class PatchLabDiagnostics {
         sb.append("Audio: ").append(AudioEngine.getAudioRouteSummary(ctx)).append('\n');
         sb.append("RYD caché: ").append(RydEngine.getCacheSize()).append(" videos\n");
         sb.append("Smart Feed filtrados: ").append(SmartFeedEngine.getFilteredCount()).append('\n');
-        sb.append("Asistente IA: ").append(AiVideoAssistant.getStatusSummary(ctx)).append('\n');
         sb.append("Parches activos (").append(patches.size()).append("): ").append(patches.toString()).append('\n');
         sb.append("Crashes registrados: ").append(crashes).append(" | Último módulo: ").append(lastMod).append('\n');
         return sb.toString();
