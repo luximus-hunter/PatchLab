@@ -38,8 +38,10 @@ public final class DjContextEngine {
         }
 
         public String identityKey() {
-            if (!mediaId.isEmpty()) return mediaId;
-            return (title + "|" + artist).toLowerCase(Locale.ROOT);
+            String t = title.toLowerCase(Locale.ROOT).trim();
+            String a = artist.toLowerCase(Locale.ROOT).trim();
+            if (!t.isEmpty()) return t + "|" + a;
+            return mediaId;
         }
 
         @Override
@@ -104,7 +106,16 @@ public final class DjContextEngine {
     public boolean onMetadataChanged(MediaMetadata metadata) {
         if (metadata == null) return false;
         String title = DjSecurity.sanitizeMetadata(metadata.getString(MediaMetadata.METADATA_KEY_TITLE), 120);
+        if (title.isEmpty()) {
+            title = DjSecurity.sanitizeMetadata(metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE), 120);
+        }
         String artist = DjSecurity.sanitizeMetadata(metadata.getString(MediaMetadata.METADATA_KEY_ARTIST), 100);
+        if (artist.isEmpty()) {
+            artist = DjSecurity.sanitizeMetadata(metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE), 100);
+        }
+        if (artist.isEmpty()) {
+            artist = DjSecurity.sanitizeMetadata(metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST), 100);
+        }
         String album = DjSecurity.sanitizeMetadata(metadata.getString(MediaMetadata.METADATA_KEY_ALBUM), 100);
         String mediaId = DjSecurity.sanitizeMetadata(metadata.getString(MediaMetadata.METADATA_KEY_MEDIA_ID), 64);
         long duration = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION);
@@ -117,14 +128,24 @@ public final class DjContextEngine {
     public boolean updateTrack(TrackInfo incoming) {
         if (incoming == null || !incoming.isValid()) return false;
         synchronized (lock) {
-            if (currentTrack != null && currentTrack.identityKey().equals(incoming.identityKey())) {
-                if (currentTrack.durationMs <= 0 && incoming.durationMs > 0) {
-                    currentTrack = incoming;
+            if (currentTrack != null) {
+                boolean sameTitle = currentTrack.title.equalsIgnoreCase(incoming.title);
+                boolean sameKey = currentTrack.identityKey().equals(incoming.identityKey());
+                // Also avoid duplicate trigger when artist/duration arrives 200ms after title-only metadata
+                boolean metadataEnrichment = sameTitle && (currentTrack.artist.isEmpty() || incoming.artist.isEmpty()
+                        || currentTrack.artist.equalsIgnoreCase(incoming.artist));
+                if (sameKey || metadataEnrichment) {
+                    String mergedArtist = !incoming.artist.isEmpty() ? incoming.artist : currentTrack.artist;
+                    String mergedAlbum = !incoming.album.isEmpty() ? incoming.album : currentTrack.album;
+                    String mergedId = !incoming.mediaId.isEmpty() ? incoming.mediaId : currentTrack.mediaId;
+                    long mergedDur = incoming.durationMs > 0 ? incoming.durationMs : currentTrack.durationMs;
+                    currentTrack = new TrackInfo(mergedId, incoming.title, mergedArtist, mergedAlbum, mergedDur);
+                    return false;
                 }
-                return false;
             }
             long now = System.currentTimeMillis();
-            if (lastTrackChangeMs > 0 && (now - lastTrackChangeMs) < 12_000L) {
+            // Only count true frantic skips (< 3.5s apart) so normal manual song switching still triggers DJ
+            if (lastTrackChangeMs > 0 && (now - lastTrackChangeMs) < 3_500L) {
                 rapidSkipCount++;
             } else {
                 rapidSkipCount = 0;
@@ -205,6 +226,19 @@ public final class DjContextEngine {
     public boolean isPlaying() {
         synchronized (lock) {
             return playbackState == PlaybackState.STATE_PLAYING;
+        }
+    }
+
+    /**
+     * Returns true ONLY when the user explicitly paused/stopped playback or playback errored.
+     * Transient streaming states (STATE_BUFFERING, STATE_CONNECTING, STATE_SKIPPING_TO_NEXT)
+     * MUST NOT cancel an active or pending AI DJ intervention!
+     */
+    public boolean isExplicitlyPausedOrStopped() {
+        synchronized (lock) {
+            return playbackState == PlaybackState.STATE_PAUSED
+                    || playbackState == PlaybackState.STATE_STOPPED
+                    || playbackState == PlaybackState.STATE_ERROR;
         }
     }
 

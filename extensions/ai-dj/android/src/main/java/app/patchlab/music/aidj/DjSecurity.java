@@ -224,6 +224,7 @@ public final class DjSecurity {
         if (text == null) return "";
         return text
                 .replaceAll("(?i)(AIza[A-Za-z0-9_\\-]{16,})", "[REDACTED_GEMINI_KEY]")
+                .replaceAll("(?i)(AQ\\.[A-Za-z0-9_\\-]{16,})", "[REDACTED_GOOGLE_KEY]")
                 .replaceAll("(?i)(sk-ant-[A-Za-z0-9_\\-]{12,})", "[REDACTED_ANTHROPIC_KEY]")
                 .replaceAll("(?i)(sk-[A-Za-z0-9_\\-]{12,})", "[REDACTED_API_KEY]")
                 .replaceAll("(?i)(gsk_[A-Za-z0-9_\\-]{12,})", "[REDACTED_GROQ_KEY]")

@@ -137,9 +137,12 @@ public final class DjFeedbackDialog {
             root.addView(makeText(ctx, sb.toString().trim(), 12, TEXT_SECONDARY, false));
         }
 
+        root.addView(makeSectionTitle(ctx, "Actividad en vivo", dp));
+        root.addView(makeText(ctx, DjDiagnostics.getRecentEventsText(6), 11, TEXT_SECONDARY, false));
+
         AlertDialog dialog = new AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setView(scroll)
-                .setPositiveButton("Ajustes AI DJ 2.0", (d, w) -> DjSettingsDialog.show(ctx))
+                .setPositiveButton("Ajustes PatchLab", (d, w) -> DjSettingsDialog.show(ctx))
                 .setNegativeButton("Cerrar", null)
                 .create();
         dialog.show();

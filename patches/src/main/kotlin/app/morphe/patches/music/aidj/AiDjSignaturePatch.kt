@@ -328,10 +328,15 @@ val aiDjSignaturePatch = patch(
             """
                 if-eqz p1, :patchlab_aidj_continue
                 iget-object v0, p1, $PREFERENCE_DESCRIPTOR->${prefKeyField.name}:Ljava/lang/String;
+                const-string v1, "patchlab_music_settings"
+                invoke-virtual { v1, v0 }, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+                move-result v1
+                if-nez v1, :patchlab_aidj_open
                 const-string v1, "patchlab_ai_dj_settings"
                 invoke-virtual { v1, v0 }, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
                 move-result v0
                 if-eqz v0, :patchlab_aidj_continue
+                :patchlab_aidj_open
                 iget-object v0, p1, $PREFERENCE_DESCRIPTOR->${prefContextField.name}:Landroid/content/Context;
                 if-eqz v0, :patchlab_aidj_continue
                 invoke-static/range { v0 .. v0 }, $DJ_SETTINGS_DIALOG_DESCRIPTOR->show(Landroid/content/Context;)V
@@ -344,25 +349,28 @@ val aiDjSignaturePatch = patch(
 
         document(SETTINGS_HEADERS_XML).use { xml ->
             val root = xml.documentElement
-            val pref = xml.createElement("Preference")
-            pref.setAttributeNS(ANDROID_NS, "android:persistent", "false")
-            pref.setAttributeNS(ANDROID_NS, "android:title", "AI DJ — Signature Experience")
-            pref.setAttributeNS(ANDROID_NS, "android:summary", "Gemini 3.8 Flash TTS · Voz Charon · Mezcla y ducking")
-            pref.setAttributeNS(ANDROID_NS, "android:key", "patchlab_ai_dj_settings")
-            pref.setAttributeNS(APP_NS, "app:allowDividerAbove", "false")
-            pref.setAttributeNS(APP_NS, "app:allowDividerBelow", "true")
-
             val children = (0 until root.childNodes.length).map { root.childNodes.item(it) }.filterIsInstance<Element>()
             val patchLabNode = children.firstOrNull {
                 it.getAttributeNS(ANDROID_NS, "key") == "patchlab_music_settings" ||
                     it.getAttribute("android:key") == "patchlab_music_settings"
             }
-            if (patchLabNode != null && patchLabNode.nextSibling != null) {
-                root.insertBefore(pref, patchLabNode.nextSibling)
-            } else if (children.isNotEmpty()) {
-                root.insertBefore(pref, children.first())
+            if (patchLabNode != null) {
+                // Unified single entry: reuse the existing PatchLab header seamlessly!
+                patchLabNode.setAttributeNS(ANDROID_NS, "android:title", "PatchLab")
+                patchLabNode.setAttributeNS(ANDROID_NS, "android:summary", "AI DJ, sin anuncios, sin Premium y ajustes")
             } else {
-                root.appendChild(pref)
+                val pref = xml.createElement("Preference")
+                pref.setAttributeNS(ANDROID_NS, "android:persistent", "false")
+                pref.setAttributeNS(ANDROID_NS, "android:title", "PatchLab AI DJ")
+                pref.setAttributeNS(ANDROID_NS, "android:summary", "AI DJ · Cerebro multiproveedor · Voz Charon V4.1")
+                pref.setAttributeNS(ANDROID_NS, "android:key", "patchlab_ai_dj_settings")
+                pref.setAttributeNS(APP_NS, "app:allowDividerAbove", "false")
+                pref.setAttributeNS(APP_NS, "app:allowDividerBelow", "true")
+                if (children.isNotEmpty()) {
+                    root.insertBefore(pref, children.first())
+                } else {
+                    root.appendChild(pref)
+                }
             }
         }
     }

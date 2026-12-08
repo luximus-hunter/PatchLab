@@ -36,7 +36,7 @@ public final class LlmProviderConfig {
         OPENAI_RESPONSES("OpenAI (Responses API)", Protocol.OPENAI_RESPONSES, "https://api.openai.com", "/v1/responses", "gpt-4.1-mini", true, true, false),
         ANTHROPIC("Anthropic Claude", Protocol.ANTHROPIC_MESSAGES, "https://api.anthropic.com", "/v1/messages", "claude-3-7-sonnet-latest", true, false, false),
         DEEPSEEK("DeepSeek", Protocol.OPENAI_COMPATIBLE, "https://api.deepseek.com", "/v1/chat/completions", "deepseek-chat", true, true, false),
-        OPENROUTER("OpenRouter", Protocol.OPENAI_COMPATIBLE, "https://openrouter.ai/api", "/v1/chat/completions", "google/gemini-2.5-flash", true, true, false),
+        OPENROUTER("OpenRouter", Protocol.OPENAI_COMPATIBLE, "https://openrouter.ai/api", "/v1/chat/completions", "openrouter/free", true, false, false),
         GROQ("Groq", Protocol.OPENAI_COMPATIBLE, "https://api.groq.com/openai", "/v1/chat/completions", "llama-3.3-70b-versatile", true, true, false),
         MISTRAL("Mistral AI", Protocol.OPENAI_COMPATIBLE, "https://api.mistral.ai", "/v1/chat/completions", "mistral-small-latest", true, true, false),
         TOGETHER("Together AI", Protocol.OPENAI_COMPATIBLE, "https://api.together.xyz", "/v1/chat/completions", "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo", true, true, false),
@@ -75,7 +75,7 @@ public final class LlmProviderConfig {
     public String extraHeadersJson = "{}";
     public double temperature = 0.75;
     public double topP = 0.95;
-    public int maxOutputTokens = 420;
+    public int maxOutputTokens = 1500;
     public int contextWindow = 32768;
     public String reasoningEffort = ""; // "", "low", "medium", "high"
     public boolean streaming = false;
@@ -165,7 +165,7 @@ public final class LlmProviderConfig {
             c.extraHeadersJson = o.optString("extraHeadersJson", "{}");
             c.temperature = Math.max(0.0, Math.min(2.0, o.optDouble("temperature", 0.75)));
             c.topP = Math.max(0.05, Math.min(1.0, o.optDouble("topP", 0.95)));
-            c.maxOutputTokens = Math.max(64, Math.min(4096, o.optInt("maxOutputTokens", 420)));
+            c.maxOutputTokens = Math.max(64, Math.min(4096, o.optInt("maxOutputTokens", 1500)));
             c.contextWindow = Math.max(2048, o.optInt("contextWindow", 32768));
             c.reasoningEffort = o.optString("reasoningEffort", "");
             c.streaming = o.optBoolean("streaming", false);

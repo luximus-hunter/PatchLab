@@ -1,5 +1,8 @@
 package app.patchlab.music.aidj;
 
+import android.app.Activity;
+import android.app.Application;
+import android.os.Bundle;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -66,6 +69,15 @@ public final class DjCore {
     public static void init(Context ctx) {
         if (ctx == null) return;
         INSTANCE.initInternal(ctx.getApplicationContext());
+        if (ctx instanceof Activity && ctx.getClass().getName().endsWith("MusicActivity")) {
+            DjUiController.attachFloatingPill((Activity) ctx);
+        }
+    }
+
+    public static void onActivityAttached(Activity activity) {
+        if (activity == null) return;
+        INSTANCE.initInternal(activity.getApplicationContext());
+        DjUiController.attachFloatingPill(activity);
     }
 
     private synchronized void initInternal(Context ctx) {
@@ -91,6 +103,21 @@ public final class DjCore {
             );
             if (DjSettings.isEnabled()) {
                 registerNoisyReceiver(ctx);
+            }
+            if (ctx instanceof Application) {
+                ((Application) ctx).registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+                    @Override public void onActivityCreated(Activity a, Bundle b) {}
+                    @Override public void onActivityStarted(Activity a) {}
+                    @Override public void onActivityResumed(Activity a) {
+                        if (a != null && a.getClass().getName().endsWith("MusicActivity")) {
+                            DjUiController.attachFloatingPill(a);
+                        }
+                    }
+                    @Override public void onActivityPaused(Activity a) {}
+                    @Override public void onActivityStopped(Activity a) {}
+                    @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
+                    @Override public void onActivityDestroyed(Activity a) {}
+                });
             }
             initialized = true;
             Log.i(TAG, "PatchLab AI DJ Intelligence 2.0 initialized (enabled=" + DjSettings.isEnabled()

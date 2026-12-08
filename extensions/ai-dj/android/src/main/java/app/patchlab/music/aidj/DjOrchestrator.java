@@ -3,26 +3,52 @@ package app.patchlab.music.aidj;
 import android.content.Context;
 import android.util.Log;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Central AI DJ Intelligence 2.0 Agentic Orchestrator.
- * Executes the complete loop:
- *   OBSERVE -> ANALYZE -> PLAN -> DECIDE -> VALIDATE -> EXECUTE -> LEARN
- * Keeps heavy LLM/InnerTube/TTS work strictly off the Android main thread,
- * uses cooperative token cancellation, and spawns zero threads while disabled.
+ * Central AI DJ Intelligence 2.1 Agentic Orchestrator.
+ * - Latest-wins execution (never silently drops new track transitions while a previous call is finishing)
+ * - 650ms track-change debounce to absorb partial metadata bursts & rapid skips cleanly
+ * - Non-blocking InnerTube candidate retrieval on a separate background pool (never stalls speech)
+ * - Buffering-safe playback state handling (only cancels on explicit PAUSED / STOPPED / ERROR)
+ * - Anticipated pre-generation (~26s before track end) into an instant zero-latency transition slot
  */
 public final class DjOrchestrator {
 
     private static final String TAG = "PatchLabAIDJ.Orch";
+    private static final long TRACK_DEBOUNCE_MS = 650L;
+    private static final long PREFETCH_LEAD_MS = 26_000L;
+
+    private static final class PrefetchedClip {
+        final String targetTrackKey;
+        final String script;
+        final byte[] audioBytes;
+        final String mimeType;
+        final DjBrainContract.BrainDecision decision;
+        final long createdMs;
+
+        PrefetchedClip(String targetTrackKey, String script, byte[] audioBytes, String mimeType, DjBrainContract.BrainDecision decision) {
+            this.targetTrackKey = targetTrackKey;
+            this.script = script;
+            this.audioBytes = audioBytes;
+            this.mimeType = mimeType;
+            this.decision = decision;
+            this.createdMs = System.currentTimeMillis();
+        }
+
+        boolean isFreshFor(String trackKey) {
+            return trackKey != null && trackKey.equals(targetTrackKey)
+                    && audioBytes != null && audioBytes.length > 64
+                    && (System.currentTimeMillis() - createdMs) < 5 * 60_000L;
+        }
+    }
 
     private final Context appContext;
     private final DjStateMachine stateMachine;
@@ -39,11 +65,17 @@ public final class DjOrchestrator {
     private final DjAudioEngine audioEngine;
     private final DjAudioMixer audioMixer;
 
-    private ExecutorService workerPool;
+    private ExecutorService speechPool;
+    private ExecutorService backgroundPool;
     private ScheduledExecutorService timerPool;
+    private volatile ScheduledFuture<?> pendingDebounceTask;
     private volatile ScheduledFuture<?> pendingSpeakTask;
+    private volatile ScheduledFuture<?> pendingPrefetchTimer;
+
     private final AtomicLong activeRunToken = new AtomicLong(0L);
-    private final AtomicBoolean cycleInFlight = new AtomicBoolean(false);
+    private final AtomicReference<PrefetchedClip> prefetchedNext = new AtomicReference<>(null);
+    private volatile String lastPrefetchedForKey = "";
+    private volatile String activeSpeechTrackKey = "";
 
     public DjOrchestrator(
             Context appContext,
@@ -77,15 +109,26 @@ public final class DjOrchestrator {
         this.audioMixer = audioMixer;
     }
 
-    private synchronized ExecutorService ensureWorkerPool() {
-        if (workerPool == null || workerPool.isShutdown()) {
-            workerPool = Executors.newSingleThreadExecutor(r -> {
-                Thread t = new Thread(r, "PatchLabAIDJ-Orchestrator");
+    private synchronized ExecutorService ensureSpeechPool() {
+        if (speechPool == null || speechPool.isShutdown()) {
+            speechPool = Executors.newFixedThreadPool(2, r -> {
+                Thread t = new Thread(r, "PatchLabAIDJ-Speech");
                 t.setDaemon(true);
                 return t;
             });
         }
-        return workerPool;
+        return speechPool;
+    }
+
+    private synchronized ExecutorService ensureBackgroundPool() {
+        if (backgroundPool == null || backgroundPool.isShutdown()) {
+            backgroundPool = Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "PatchLabAIDJ-Bg");
+                t.setDaemon(true);
+                return t;
+            });
+        }
+        return backgroundPool;
     }
 
     private synchronized ScheduledExecutorService ensureTimerPool() {
@@ -101,42 +144,165 @@ public final class DjOrchestrator {
 
     public void runDiagnosticAsync(Runnable task) {
         if (task == null) return;
-        ensureWorkerPool().execute(task);
+        ensureBackgroundPool().execute(task);
     }
 
     public void onTrackChanged(DjContextEngine.ContextSnapshot snap) {
         if (!DjSettings.isEnabled() || snap == null || snap.current == null) return;
+        String incomingKey = snap.current.identityKey();
+        if (incomingKey.equals(activeSpeechTrackKey) && stateMachine.isSpeakingOrDucking()) {
+            return;
+        }
+        DjDiagnostics.recordMetadataEvent(snap.current.toString());
+
         cancelSpeechNow();
+        activeSpeechTrackKey = incomingKey;
         decisionEngine.onTrackStarted(snap.current);
         memoryEngine.recordTrackPlayed(snap.current, false);
 
+        scheduleNextTrackPrefetch(snap);
+
         boolean speechAllowed = decisionEngine.isSpeechAllowedNow(snap, contextEngine.getRapidSkipCount(), false);
+        String gateReason = decisionEngine.getLastGateReason();
         boolean needsReplan = decisionEngine.shouldReplanQueue(queueController.size(), false);
-        if (!speechAllowed && !needsReplan) {
+
+        if (needsReplan) {
+            runReplanBackgroundAsync("auto_replan", null);
+        }
+
+        if (!speechAllowed) {
+            DjDiagnostics.logEvent("En silencio (" + gateReason + ")");
             stateMachine.transition(DjStateMachine.State.IDLE, "music_flow_silent");
             return;
         }
-        runCycleAsync("track_changed", speechAllowed, false, null, null);
+
+        PrefetchedClip ready = prefetchedNext.get();
+        if (ready != null && ready.isFreshFor(incomingKey)) {
+            prefetchedNext.set(null);
+            DjDiagnostics.recordPrefetchHit();
+            DjDiagnostics.logEvent("Transición pre-generada lista (0 ms)");
+            final long token = activeRunToken.incrementAndGet();
+            scheduleAudioPlayback(token, ready.script, ready.audioBytes, ready.mimeType, ready.decision, snap, 250L);
+            return;
+        }
+
+        final long token = activeRunToken.incrementAndGet();
+        final boolean mustSpeak = decisionEngine.shouldStronglySpeak("track_changed");
+        final String trigger = mustSpeak ? "track_changed_speak" : "track_changed";
+        ScheduledFuture<?> prevDeb = pendingDebounceTask;
+        if (prevDeb != null) prevDeb.cancel(false);
+
+        pendingDebounceTask = ensureTimerPool().schedule(() -> {
+            if (activeRunToken.get() != token || !DjSettings.isEnabled()) return;
+            ensureSpeechPool().execute(() -> {
+                try {
+                    executeSpeechCycle(token, trigger, true, null, null);
+                } catch (Throwable t) {
+                    Log.w(TAG, "Speech cycle error: " + t.getClass().getSimpleName());
+                    DjDiagnostics.recordError("Orchestrator: " + t.getClass().getSimpleName());
+                }
+            });
+        }, TRACK_DEBOUNCE_MS, TimeUnit.MILLISECONDS);
     }
 
     public void onPlaybackStateChanged(DjContextEngine.ContextSnapshot snap) {
         if (!DjSettings.isEnabled() || snap == null) return;
-        if (!contextEngine.isPlaying() && stateMachine.isSpeakingOrDucking()) {
+        if (contextEngine.isExplicitlyPausedOrStopped() && stateMachine.isSpeakingOrDucking()) {
+            DjDiagnostics.logEvent("Reproducción pausada — restaurando volumen");
             cancelSpeechNow();
+            return;
         }
+        if (contextEngine.isPlaying() && snap.current != null && snap.next != null && snap.current.durationMs >= 35_000L) {
+            long remaining = snap.current.durationMs - snap.positionMs;
+            if (remaining > 5_000L && remaining <= PREFETCH_LEAD_MS) {
+                triggerPrefetchForNextTrack(snap);
+            }
+        }
+    }
+
+    private void scheduleNextTrackPrefetch(DjContextEngine.ContextSnapshot snap) {
+        ScheduledFuture<?> prev = pendingPrefetchTimer;
+        if (prev != null) prev.cancel(false);
+        if (snap == null || snap.current == null || snap.next == null) return;
+        if (snap.current.durationMs < 40_000L) return;
+        long waitMs = Math.max(5_000L, snap.current.durationMs - PREFETCH_LEAD_MS);
+        final String expectedCurrentKey = snap.current.identityKey();
+        pendingPrefetchTimer = ensureTimerPool().schedule(() -> {
+            if (!DjSettings.isEnabled()) return;
+            DjContextEngine.ContextSnapshot liveSnap = contextEngine.snapshot();
+            if (liveSnap != null && liveSnap.current != null
+                    && expectedCurrentKey.equals(liveSnap.current.identityKey())
+                    && liveSnap.next != null && contextEngine.isPlaying()) {
+                triggerPrefetchForNextTrack(liveSnap);
+            }
+        }, waitMs, TimeUnit.MILLISECONDS);
+    }
+
+    private void triggerPrefetchForNextTrack(DjContextEngine.ContextSnapshot snap) {
+        if (snap == null || snap.next == null || !snap.next.isValid()) return;
+        final String nextKey = snap.next.identityKey();
+        if (nextKey.equals(lastPrefetchedForKey)) return;
+        if (!ResourceCostManager.canConsumeBrainRequest()) return;
+        if (!hasBrainOrVoiceConfigured()) return;
+        lastPrefetchedForKey = nextKey;
+
+        ensureBackgroundPool().execute(() -> {
+            try {
+                DjDiagnostics.logEvent("Pre-generando transición para: " + snap.next.title);
+                String sysPrompt = DjBrainContract.resolveSystemPrompt(true);
+                String userPrompt = DjBrainContract.buildUserContextPrompt(
+                        snap, profileEngine, memoryEngine, feedbackEngine, null,
+                        "prefetch_next", true, DjSettings.getCustomSessionPrompt()
+                );
+                LlmProviderManager.LlmResult llmRes = llmManager.completeWithFallback(
+                        sysPrompt, userPrompt, true, () -> !DjSettings.isEnabled()
+                );
+                DjDiagnostics.recordBrainCall(llmRes.providerUsed, llmRes.latencyMs, llmRes.ok, false);
+                if (!llmRes.ok) return;
+
+                DjBrainContract.BrainDecision dec = DjBrainContract.parseAndValidate(
+                        llmRes.text, null, memoryEngine.hasGreetedInSession()
+                );
+                if (!dec.valid || dec.script.isEmpty()) return;
+
+                List<String> recent = memoryEngine.getRecentScripts(16);
+                if (!SemanticRepetitionDetector.evaluate(dec.script, recent).accepted) return;
+
+                GeminiTtsClient.TtsResult tts = voiceManager.synthesize(
+                        dec.script,
+                        DjPersonalityEngine.resolveSpeechMetadataStyle(),
+                        DjPersonalityEngine.getActiveVoice(),
+                        () -> !DjSettings.isEnabled()
+                );
+                if (!tts.ok || tts.audioBytes == null || tts.audioBytes.length <= 64) return;
+                String mime = tts.mimeType != null ? tts.mimeType : "audio/wav";
+                prefetchedNext.set(new PrefetchedClip(nextKey, dec.script, tts.audioBytes, mime, dec));
+                DjDiagnostics.recordGenerated(tts.latencyMs, tts.audioBytes.length, dec.script);
+                DjDiagnostics.logEvent("Pre-generación lista (" + tts.latencyMs + " ms) para " + snap.next.title);
+            } catch (Throwable ignored) {}
+        });
     }
 
     public void requestReplanAsync(String triggerReason) {
         if (!DjSettings.isEnabled()) return;
-        runCycleAsync(triggerReason, false, true, null, null);
+        runReplanBackgroundAsync(triggerReason, null);
     }
 
     public void triggerOnDemandIntervention(DjCore.TextCallback cb) {
         if (!DjSettings.isEnabled()) {
-            if (cb != null) cb.onResult(false, "Activa AI DJ primero.");
-            return;
+            DjCore.get().setEnabled(true);
         }
-        runCycleAsync("on_demand", true, false, null, cb);
+        cancelSpeechNow();
+        final long token = activeRunToken.incrementAndGet();
+        ensureSpeechPool().execute(() -> {
+            try {
+                executeSpeechCycle(token, "on_demand", true, null, cb);
+            } catch (Throwable t) {
+                Log.w(TAG, "On-demand error: " + t.getClass().getSimpleName());
+                DjDiagnostics.recordError("OnDemand: " + t.getClass().getSimpleName());
+                if (cb != null) cb.onResult(false, "Error del agente: " + t.getClass().getSimpleName());
+            }
+        });
     }
 
     public void startCustomAiSession(String prompt, DjCore.TextCallback cb) {
@@ -145,15 +311,34 @@ public final class DjOrchestrator {
             if (cb != null) cb.onResult(false, "Escribe una descripción para la sesión.");
             return;
         }
+        if (!DjSettings.isEnabled()) {
+            DjCore.get().setEnabled(true);
+        }
         DjSettings.setMusicMode(DjSettings.MusicMode.CUSTOM_AI_SESSION);
         DjSettings.setCustomSessionPrompt(clean);
         memoryEngine.recordMoodShift("custom:" + clean.substring(0, Math.min(32, clean.length())));
-        runCycleAsync("custom_ai_session", DjSettings.getFrequency() != DjSettings.Frequency.SILENT, true, clean, cb);
+        runReplanBackgroundAsync("custom_ai_session", clean);
+        if (DjSettings.getFrequency() != DjSettings.Frequency.SILENT) {
+            cancelSpeechNow();
+            final long token = activeRunToken.incrementAndGet();
+            ensureSpeechPool().execute(() -> {
+                try {
+                    executeSpeechCycle(token, "on_demand", true, clean, cb);
+                } catch (Throwable t) {
+                    if (cb != null) cb.onResult(false, "Error: " + t.getClass().getSimpleName());
+                }
+            });
+        } else if (cb != null) {
+            cb.onResult(true, "Sesión AI guardada y curando cola en segundo plano.");
+        }
     }
 
     public void cancelSpeechNow() {
         long token = activeRunToken.incrementAndGet();
         stateMachine.bumpToken();
+        ScheduledFuture<?> deb = pendingDebounceTask;
+        pendingDebounceTask = null;
+        if (deb != null) deb.cancel(false);
         ScheduledFuture<?> f = pendingSpeakTask;
         pendingSpeakTask = null;
         if (f != null) f.cancel(true);
@@ -167,6 +352,9 @@ public final class DjOrchestrator {
 
     public void resetSession() {
         cancelSpeechNow();
+        prefetchedNext.set(null);
+        lastPrefetchedForKey = "";
+        activeSpeechTrackKey = "";
         decisionEngine.resetSession();
         queueController.clear();
         feedbackEngine.resetSessionFeedback();
@@ -175,9 +363,16 @@ public final class DjOrchestrator {
 
     public synchronized void shutdown() {
         cancelSpeechNow();
-        if (workerPool != null) {
-            workerPool.shutdownNow();
-            workerPool = null;
+        ScheduledFuture<?> pf = pendingPrefetchTimer;
+        pendingPrefetchTimer = null;
+        if (pf != null) pf.cancel(false);
+        if (speechPool != null) {
+            speechPool.shutdownNow();
+            speechPool = null;
+        }
+        if (backgroundPool != null) {
+            backgroundPool.shutdownNow();
+            backgroundPool = null;
         }
         if (timerPool != null) {
             timerPool.shutdownNow();
@@ -186,142 +381,135 @@ public final class DjOrchestrator {
         stateMachine.transition(DjStateMachine.State.DISABLED, "disabled");
     }
 
-    private void runCycleAsync(
-            String triggerReason,
-            boolean speechAllowed,
-            boolean forceReplan,
-            String customPrompt,
-            DjCore.TextCallback callback
-    ) {
-        if (!cycleInFlight.compareAndSet(false, true)) {
-            if (callback != null) callback.onResult(false, "Ya hay una evaluación del AI DJ en curso.");
-            return;
-        }
-        final long token = activeRunToken.incrementAndGet();
-        ensureWorkerPool().execute(() -> {
+    private boolean hasBrainOrVoiceConfigured() {
+        LlmProviderConfig primary = DjSettings.getBrainPrimaryConfig();
+        String primaryKey = DjSecurity.resolveBrainApiKey(primary, false);
+        String voiceFallbackKey = DjSecurity.getSecretInternal(DjSecurity.SLOT_VOICE_KEY);
+        return !primary.requiresApiKey
+                || (primaryKey != null && !primaryKey.isEmpty())
+                || (voiceFallbackKey != null && !voiceFallbackKey.isEmpty());
+    }
+
+    private void runReplanBackgroundAsync(final String triggerReason, final String customPrompt) {
+        ensureBackgroundPool().execute(() -> {
             try {
-                executeAgenticCycle(token, triggerReason, speechAllowed, forceReplan, customPrompt, callback);
-            } catch (Throwable t) {
-                Log.w(TAG, "Cycle error: " + t.getClass().getSimpleName());
-                DjDiagnostics.recordError("Orchestrator: " + t.getClass().getSimpleName());
-                if (callback != null) callback.onResult(false, "Error del agente: " + t.getClass().getSimpleName());
-            } finally {
-                cycleInFlight.set(false);
-            }
+                DjContextEngine.ContextSnapshot snap = contextEngine.snapshot();
+                DjSettings.MusicMode mode = DjSettings.getMusicMode();
+                DjSettings.Mood mood = DjSettings.getSessionMood();
+                String activePrompt = (customPrompt != null && !customPrompt.isEmpty())
+                        ? customPrompt : DjSettings.getCustomSessionPrompt();
+                List<MusicCandidateRetrieval.CandidateTrack> pool = recommendationEngine.buildVerifiedCandidatePool(
+                        snap, mode, mood, activePrompt, feedbackEngine.getSessionSteeringHint()
+                );
+                if (!pool.isEmpty()) {
+                    List<MusicCandidateRetrieval.CandidateTrack> block = recommendationEngine.recommendLocally(pool, mode, 6);
+                    if (!block.isEmpty()) {
+                        queueController.replacePlannedBlock(block);
+                        decisionEngine.recordReplanCompleted();
+                        DjDiagnostics.logEvent("Cola curada: " + block.size() + " pistas reales");
+                    }
+                }
+            } catch (Throwable ignored) {}
         });
     }
 
-    private void executeAgenticCycle(
+    private void executeSpeechCycle(
             long token,
             String triggerReason,
             boolean speechAllowed,
-            boolean forceReplan,
             String customPrompt,
             DjCore.TextCallback callback
     ) {
-        // 1. OBSERVE
+        if (activeRunToken.get() != token) return;
         DjContextEngine.ContextSnapshot snap = contextEngine.snapshot();
-        DjSettings.MusicMode mode = DjSettings.getMusicMode();
-        DjSettings.Mood mood = DjSettings.getSessionMood();
         String activePrompt = (customPrompt != null && !customPrompt.isEmpty())
                 ? customPrompt : DjSettings.getCustomSessionPrompt();
 
-        // 2. RETRIEVE VERIFIED CANDIDATES (zero hallucinations)
-        List<MusicCandidateRetrieval.CandidateTrack> pool = new ArrayList<>();
-        if (forceReplan || decisionEngine.shouldReplanQueue(queueController.size(), false)
-                || mode == DjSettings.MusicMode.CUSTOM_AI_SESSION) {
-            pool = recommendationEngine.buildVerifiedCandidatePool(
-                    snap, mode, mood, activePrompt,
-                    feedbackEngine.getSessionSteeringHint()
-            );
-        }
-        if (activeRunToken.get() != token) return;
-
-        // 3. ANALYZE + PLAN + DECIDE via AI DJ Brain (with automatic fallback)
         LlmProviderConfig primary = DjSettings.getBrainPrimaryConfig();
-        String primaryKey = DjSecurity.resolveBrainApiKey(primary, false);
         LlmProviderConfig fallback = DjSettings.isBrainFallbackEnabled() ? DjSettings.getBrainFallbackConfig() : null;
-        String fallbackKey = fallback != null ? DjSecurity.resolveBrainApiKey(fallback, true) : "";
+        boolean brainConfigured = hasBrainOrVoiceConfigured();
 
-        DjBrainContract.BrainDecision brainDecision = null;
-        boolean usedBrain = false;
+        if (!brainConfigured) {
+            stateMachine.transition(DjStateMachine.State.IDLE, "no_api_key");
+            if (callback != null) callback.onResult(false, "Guarda tu API Key en Cerebro y Voz para activar el AI DJ.");
+            return;
+        }
+        if (!ResourceCostManager.canConsumeBrainRequest()) {
+            stateMachine.transition(DjStateMachine.State.IDLE, "budget_reached");
+            if (callback != null) callback.onResult(false, "Límite diario/horario alcanzado.");
+            return;
+        }
 
-        boolean brainConfigured = !primary.requiresApiKey || (primaryKey != null && !primaryKey.isEmpty());
-        if (brainConfigured && ResourceCostManager.canConsumeBrainRequest()) {
-            stateMachine.transition(DjStateMachine.State.GENERATING_SCRIPT, "brain:" + primary.name);
-            String sysPrompt = DjBrainContract.resolveSystemPrompt();
-            String userPrompt = DjBrainContract.buildUserContextPrompt(
-                    snap, profileEngine, memoryEngine, feedbackEngine, pool,
-                    triggerReason, speechAllowed, activePrompt
-            );
+        stateMachine.transition(DjStateMachine.State.GENERATING_SCRIPT, "brain:" + primary.name);
+        DjDiagnostics.logEvent("Cerebro pensando (" + triggerReason + ")...");
 
-            LlmProviderManager.LlmResult llmRes = llmManager.completeWithFallback(
-                    sysPrompt, userPrompt, true, () -> activeRunToken.get() != token
-            );
-            DjDiagnostics.recordBrainCall(llmRes.providerUsed, llmRes.latencyMs, llmRes.ok,
-                    fallback != null && fallback.name.equals(llmRes.providerUsed));
+        boolean mustSpeak = "on_demand".equals(triggerReason) || "track_changed_speak".equals(triggerReason);
+        String sysPrompt = DjBrainContract.resolveSystemPrompt(mustSpeak);
+        String userPrompt = DjBrainContract.buildUserContextPrompt(
+                snap, profileEngine, memoryEngine, feedbackEngine, null,
+                triggerReason, speechAllowed, activePrompt
+        );
 
-            if (llmRes.ok && activeRunToken.get() == token) {
-                usedBrain = true;
-                brainDecision = DjBrainContract.parseAndValidate(
-                        llmRes.text, pool, memoryEngine.hasGreetedInSession()
-                );
+        LlmProviderManager.LlmResult llmRes = llmManager.completeWithFallback(
+                sysPrompt, userPrompt, true, () -> activeRunToken.get() != token
+        );
+        DjDiagnostics.recordBrainCall(llmRes.providerUsed, llmRes.latencyMs, llmRes.ok,
+                fallback != null && fallback.name.equals(llmRes.providerUsed));
 
-                // Bounded 1-shot JSON repair if invalid
-                if (!brainDecision.valid) {
-                    String repairPrompt = DjBrainContract.buildRepairPrompt(llmRes.text, brainDecision.error, pool);
-                    LlmProviderManager.LlmResult repRes = llmManager.completeWithFallback(
-                            sysPrompt, repairPrompt, true, () -> activeRunToken.get() != token
-                    );
-                    if (repRes.ok) {
-                        brainDecision = DjBrainContract.parseAndValidate(
-                                repRes.text, pool, memoryEngine.hasGreetedInSession()
-                        );
-                    }
-                }
-            } else if (!llmRes.ok) {
-                DjDiagnostics.recordError("Brain " + llmRes.providerUsed + ": " + llmRes.errorMessage);
+        if (activeRunToken.get() != token) return;
+        if (!llmRes.ok) {
+            DjDiagnostics.recordError("Brain " + llmRes.providerUsed + ": " + llmRes.errorMessage);
+            stateMachine.transition(DjStateMachine.State.IDLE, "brain_failed");
+            if (callback != null) callback.onResult(false, "El Cerebro no respondió: " + llmRes.errorMessage);
+            return;
+        }
+
+        DjBrainContract.BrainDecision brainDecision = DjBrainContract.parseAndValidate(
+                llmRes.text, null, memoryEngine.hasGreetedInSession()
+        );
+        if (!brainDecision.valid && mustSpeak) {
+            DjBrainContract.BrainDecision salvaged = DjBrainContract.salvagePlainTextScript(llmRes.text);
+            if (salvaged.valid) {
+                brainDecision = salvaged;
             }
         }
-
+        if (!brainDecision.valid) {
+            String repairPrompt = DjBrainContract.buildRepairPrompt(llmRes.text, brainDecision.error, null);
+            LlmProviderManager.LlmResult repRes = llmManager.completeWithFallback(
+                    sysPrompt, repairPrompt, true, () -> activeRunToken.get() != token
+            );
+            if (repRes.ok) {
+                brainDecision = DjBrainContract.parseAndValidate(
+                        repRes.text, null, memoryEngine.hasGreetedInSession()
+                );
+                if (!brainDecision.valid && mustSpeak) {
+                    DjBrainContract.BrainDecision salvaged = DjBrainContract.salvagePlainTextScript(repRes.text);
+                    if (salvaged.valid) brainDecision = salvaged;
+                }
+            }
+        }
         if (activeRunToken.get() != token) return;
-
-        // 4. VALIDATE QUEUE CANDIDATES & UPDATE PLANNED BLOCK (never invent tracks!)
-        List<MusicCandidateRetrieval.CandidateTrack> validatedBlock = new ArrayList<>();
-        if (brainDecision != null && brainDecision.valid && !brainDecision.queueCandidateIds.isEmpty()) {
-            validatedBlock = recommendationEngine.validateSelectedCandidates(brainDecision.queueCandidateIds, pool);
-        }
-        if (validatedBlock.isEmpty() && !pool.isEmpty()) {
-            // Deterministic local hybrid fallback when LLM was skipped/unavailable/empty
-            validatedBlock = recommendationEngine.recommendLocally(pool, mode, 6);
-        }
-        if (!validatedBlock.isEmpty()) {
-            queueController.replacePlannedBlock(validatedBlock);
-            decisionEngine.recordReplanCompleted();
-        }
-
-        // 5. VALIDATE SPEECH WITH SEMANTIC ANTI-REPETITION DETECTOR
         boolean willSpeak = speechAllowed && brainDecision != null && brainDecision.valid
-                && brainDecision.shouldSpeak && !brainDecision.script.isEmpty();
+                && !brainDecision.script.isEmpty() && (brainDecision.shouldSpeak || mustSpeak);
         String finalScript = willSpeak ? brainDecision.script : "";
 
         if (willSpeak) {
+            DjDiagnostics.logEvent("Cerebro OK (" + llmRes.latencyMs + " ms · " + llmRes.providerUsed + ")");
             List<String> recentScripts = memoryEngine.getRecentScripts(16);
             SemanticRepetitionDetector.Evaluation repEval = SemanticRepetitionDetector.evaluate(finalScript, recentScripts);
             if (!repEval.accepted) {
                 DjDiagnostics.recordRepetitionBlocked(repEval.reason);
-                // Allow at most 1 regeneration; if still repetitive, stay silent!
                 String regenPrompt = DjBrainContract.buildAntiRepetitionRegenPrompt(finalScript, repEval.reason, recentScripts);
                 LlmProviderManager.LlmResult regenRes = llmManager.completeWithFallback(
-                        DjBrainContract.resolveSystemPrompt(), regenPrompt, true, () -> activeRunToken.get() != token
+                        sysPrompt, regenPrompt, true, () -> activeRunToken.get() != token
                 );
                 willSpeak = false;
                 finalScript = "";
                 if (regenRes.ok) {
                     DjBrainContract.BrainDecision regenDec = DjBrainContract.parseAndValidate(
-                            regenRes.text, pool, memoryEngine.hasGreetedInSession()
+                            regenRes.text, null, memoryEngine.hasGreetedInSession()
                     );
-                    if (regenDec.valid && regenDec.shouldSpeak && !regenDec.script.isEmpty()) {
+                    if (regenDec.valid && !regenDec.script.isEmpty() && (regenDec.shouldSpeak || mustSpeak)) {
                         SemanticRepetitionDetector.Evaluation ev2 = SemanticRepetitionDetector.evaluate(regenDec.script, recentScripts);
                         if (ev2.accepted) {
                             willSpeak = true;
@@ -337,22 +525,21 @@ public final class DjOrchestrator {
 
         if (activeRunToken.get() != token) return;
 
-        // 6. EXECUTE: Synthesize via Motor B (Voice Engine) & Mix with Smooth Ducking
         if (willSpeak && !finalScript.isEmpty()) {
-            boolean played = synthesizeAndScheduleSpeech(token, finalScript, brainDecision, snap);
+            boolean ok = synthesizeAndScheduleSpeech(token, finalScript, brainDecision, snap);
             if (callback != null) {
-                callback.onResult(played, played
-                        ? "AI DJ en vivo (" + queueController.size() + " pistas verificadas en bloque)"
-                        : "Bloque musical listo (" + queueController.size() + " pistas), voz no reproducida");
+                callback.onResult(ok, ok
+                        ? "Hablando (" + DjSettings.getVoiceName() + "): " + finalScript.substring(0, Math.min(72, finalScript.length()))
+                        : "Error en Motor de Voz: " + DjDiagnostics.getLastError());
             }
         } else {
-            stateMachine.transition(DjStateMachine.State.IDLE, usedBrain ? "brain_chose_silence" : "local_plan_ready");
+            String why = (brainDecision == null) ? "null"
+                    : (!brainDecision.valid ? ("json_err=" + brainDecision.error)
+                    : ("dec=" + brainDecision.decision + ",scriptLen=" + brainDecision.script.length()));
+            DjDiagnostics.logEvent("Cerebro eligió silencio (" + llmRes.providerUsed + " " + llmRes.latencyMs + "ms · " + why + ")");
+            stateMachine.transition(DjStateMachine.State.IDLE, "brain_chose_silence");
             if (callback != null) {
-                String msg = !validatedBlock.isEmpty()
-                        ? "Sesión curada: " + validatedBlock.size() + " pistas reales verificadas"
-                        : (usedBrain ? "El AI DJ decidió mantener el flujo musical en silencio"
-                                : "Configura tu proveedor AI Brain para generar intervenciones inteligentes");
-                callback.onResult(true, msg);
+                callback.onResult(true, "El AI DJ dejó correr la música en silencio.");
             }
         }
     }
@@ -376,6 +563,7 @@ public final class DjOrchestrator {
         String mimeType = "audio/wav";
         if (audioBytes != null && audioBytes.length > 64) {
             DjDiagnostics.recordCacheHit();
+            DjDiagnostics.logEvent("Audio desde caché listo");
         } else {
             GeminiTtsClient.TtsResult tts = voiceManager.synthesize(
                     script,
@@ -393,22 +581,35 @@ public final class DjOrchestrator {
             cacheManager.put(cacheKey, audioBytes);
             DjDiagnostics.recordGenerated(tts.latencyMs, audioBytes.length, script);
             ResourceCostManager.recordTtsAudioSeconds(decision.estimatedDurationSeconds);
+            DjDiagnostics.logEvent("Voz " + DjSettings.getVoiceName() + " OK (" + tts.latencyMs + " ms, " + (audioBytes.length / 1024) + " KB)");
         }
 
         if (activeRunToken.get() != token) return false;
-        stateMachine.transition(DjStateMachine.State.AUDIO_READY, "prefetched");
+        long delayMs = computeTransitionDelayMs(snap);
+        scheduleAudioPlayback(token, script, audioBytes, mimeType, decision, snap, delayMs);
+        return true;
+    }
 
-        final byte[] finalAudio = audioBytes;
-        final String finalMime = mimeType;
-        final float duckLevel = (float) Math.min(DjSettings.getMusicDuckLevel(), decision.duckingLevel);
+    private void scheduleAudioPlayback(
+            final long token,
+            final String script,
+            final byte[] finalAudio,
+            final String finalMime,
+            final DjBrainContract.BrainDecision decision,
+            final DjContextEngine.ContextSnapshot snap,
+            long delayMs
+    ) {
+        stateMachine.transition(DjStateMachine.State.AUDIO_READY, "prefetched");
+        final float duckLevel = (float) Math.min(DjSettings.getMusicDuckLevel(),
+                (decision != null && !Double.isNaN(decision.duckingLevel)) ? decision.duckingLevel : DjSettings.getMusicDuckLevel());
         final String artistMentioned = (snap != null && snap.current != null) ? snap.current.artist : "";
         final boolean isGreeting = !memoryEngine.hasGreetedInSession() && DjBrainContract.looksLikeGreeting(script);
 
-        // Schedule cleanly at brief intro window (or immediately if on-demand)
-        long delayMs = computeTransitionDelayMs(snap);
         pendingSpeakTask = ensureTimerPool().schedule(() -> {
             if (activeRunToken.get() != token || !DjSettings.isEnabled()) return;
             try {
+                int linked = audioMixer.getActiveTrackCount();
+                DjDiagnostics.logEvent("Mezclando: duck " + Math.round(duckLevel * 100) + "% (pistas: " + linked + ")");
                 stateMachine.transition(DjStateMachine.State.DUCKING, "fade_in");
                 audioMixer.duckForSpeech(duckLevel, DjSettings.getDuckFadeInMs(), () -> activeRunToken.get() != token);
                 if (activeRunToken.get() != token) {
@@ -420,9 +621,13 @@ public final class DjOrchestrator {
                         () -> activeRunToken.get() != token);
                 if (ok) {
                     DjDiagnostics.recordPlayed();
-                    decisionEngine.recordInterventionPlayed(decision.nextMinTracks, decision.nextMinMinutes);
-                    memoryEngine.recordIntervention(script, decision.sessionMood, artistMentioned, isGreeting);
-                    if (decision.sessionMood != null && !decision.sessionMood.isEmpty()) {
+                    DjDiagnostics.logEvent("Intervención completada — restaurando 100%");
+                    decisionEngine.recordInterventionPlayed(
+                            decision != null ? decision.nextMinTracks : 2,
+                            decision != null ? decision.nextMinMinutes : 1
+                    );
+                    memoryEngine.recordIntervention(script, decision != null ? decision.sessionMood : "", artistMentioned, isGreeting);
+                    if (decision != null && decision.sessionMood != null && !decision.sessionMood.isEmpty()) {
                         memoryEngine.recordMoodShift(decision.sessionMood);
                     }
                 }
@@ -434,15 +639,14 @@ public final class DjOrchestrator {
                 }
             }
         }, delayMs, TimeUnit.MILLISECONDS);
-        return true;
     }
 
     private static long computeTransitionDelayMs(DjContextEngine.ContextSnapshot snap) {
-        if (snap == null || snap.current == null) return 300L;
+        if (snap == null || snap.current == null) return 200L;
         DjSettings.TransitionMode tm = DjSettings.getTransitionMode();
         if (tm == DjSettings.TransitionMode.SOFT_OVERLAY) {
-            return snap.positionMs < 5_000L ? 400L : 150L;
+            return snap.positionMs < 4_000L ? 300L : 150L;
         }
-        return 300L;
+        return 200L;
     }
 }

@@ -603,6 +603,28 @@ private val SMALI_CLASS_3 = """
     return-void
     :cond_0
     invoke-static {p0}, Lapp/patchlab/music/PatchLabMusicPrefs;->init(Landroid/content/Context;)V
+    :try_start_aidj
+    const-string v0, "app.patchlab.music.aidj.DjSettingsDialog"
+    invoke-static {v0}, Ljava/lang/Class;->forName(Ljava/lang/String;)Ljava/lang/Class;
+    move-result-object v0
+    const/4 v1, 0x1
+    new-array v2, v1, [Ljava/lang/Class;
+    const-class v3, Landroid/content/Context;
+    const/4 v1, 0x0
+    aput-object v3, v2, v1
+    const-string v3, "show"
+    invoke-virtual {v0, v3, v2}, Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
+    move-result-object v0
+    const/4 v2, 0x1
+    new-array v2, v2, [Ljava/lang/Object;
+    aput-object p0, v2, v1
+    const/4 v1, 0x0
+    invoke-virtual {v0, v1, v2}, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
+    return-void
+    :try_end_aidj
+    .catchall {:try_start_aidj .. :try_end_aidj} :catch_aidj
+    :catch_aidj
+    move-exception v0
     sget-object v0, Lapp/patchlab/music/PatchLabMusicMenu;->KEYS:[Ljava/lang/String;
     array-length v0, v0
     new-array v0, v0, [Z
@@ -751,106 +773,185 @@ private val SMALI_CLASS_5 = """
 .field private static volatile sAppContext:Landroid/content/Context;
 .field private static volatile sLoggedInit:Z
 .field private static volatile sPrefs:Landroid/content/SharedPreferences;
+.field private static volatile sLastPivotTabId:Ljava/lang/String;
 .method static constructor <clinit>()V
-    .locals 12
-    const/16 v0, 0x1c
+    .locals 3
+    const/16 v0, 0x2d
     new-array v0, v0, [Ljava/lang/String;
     const-string v1, "alert_banner_promo.e"
-    const/4 v2, 0x0
+    const/16 v2, 0x0
     aput-object v1, v0, v2
     const-string v1, "music_paid_content_overlay.e"
-    const/4 v3, 0x1
-    aput-object v1, v0, v3
+    const/16 v2, 0x1
+    aput-object v1, v0, v2
     const-string v1, "statement_banner"
-    const/4 v4, 0x2
-    aput-object v1, v0, v4
-    const/4 v1, 0x3
-    const-string v5, "premium_upsell"
-    aput-object v5, v0, v1
-    const/4 v6, 0x4
-    const-string v7, "mealbar_promo"
-    aput-object v7, v0, v6
-    const-string v8, "ads_video_with_context"
-    const/4 v9, 0x5
-    aput-object v8, v0, v9
-    const-string v8, "ads_with_context"
-    const/4 v10, 0x6
-    aput-object v8, v0, v10
-    const/4 v8, 0x7
-    const-string v11, "carousel_ad"
-    aput-object v11, v0, v8
-    const/16 v8, 0x8
-    const-string v11, "in_feed_ad"
-    aput-object v11, v0, v8
-    const/16 v8, 0x9
-    const-string v11, "feed_ad"
-    aput-object v11, v0, v8
-    const/16 v8, 0xa
-    const-string v11, "_ad_slot"
-    aput-object v11, v0, v8
-    const/16 v8, 0xb
-    const-string v11, "ad_card"
-    aput-object v11, v0, v8
-    const/16 v8, 0xc
-    const-string v11, "ad_lockup"
-    aput-object v11, v0, v8
-    const/16 v8, 0xd
-    const-string v11, "promoted_"
-    aput-object v11, v0, v8
-    const/16 v8, 0xe
-    const-string v11, "compact_promoted_"
-    aput-object v11, v0, v8
-    const/16 v8, 0xf
-    const-string v11, "compact_ypc_offer"
-    aput-object v11, v0, v8
-    const/16 v8, 0x10
-    const-string v11, "offer_module_root"
-    aput-object v11, v0, v8
-    const/16 v8, 0x11
-    const-string v11, "paid_content_overlay"
-    aput-object v11, v0, v8
-    const/16 v8, 0x12
-    const-string v11, "banner_text_icon"
-    aput-object v11, v0, v8
-    const/16 v8, 0x13
-    const-string v11, "sponsored_badge"
-    aput-object v11, v0, v8
-    const/16 v8, 0x14
-    const-string v11, "_ad_badge"
-    aput-object v11, v0, v8
-    const/16 v8, 0x15
-    const-string v11, "sparkles_ad"
-    aput-object v11, v0, v8
-    const/16 v8, 0x16
-    const-string v11, "masthead"
-    aput-object v11, v0, v8
-    const/16 v8, 0x17
-    const-string v11, "inline_injection_entrypoint_layout"
-    aput-object v11, v0, v8
-    const/16 v8, 0x18
-    const-string v11, "active_view_display_container"
-    aput-object v11, v0, v8
-    const/16 v8, 0x19
-    const-string v11, "ad_companion"
-    aput-object v11, v0, v8
-    const/16 v8, 0x1a
-    const-string v11, "companion_ad"
-    aput-object v11, v0, v8
-    const/16 v8, 0x1b
-    const-string v11, "music_compact_banner.e"
-    aput-object v11, v0, v8
+    const/16 v2, 0x2
+    aput-object v1, v0, v2
+    const-string v1, "premium_upsell"
+    const/16 v2, 0x3
+    aput-object v1, v0, v2
+    const-string v1, "mealbar_promo"
+    const/16 v2, 0x4
+    aput-object v1, v0, v2
+    const-string v1, "ads_video_with_context"
+    const/16 v2, 0x5
+    aput-object v1, v0, v2
+    const-string v1, "ads_with_context"
+    const/16 v2, 0x6
+    aput-object v1, v0, v2
+    const-string v1, "carousel_ad"
+    const/16 v2, 0x7
+    aput-object v1, v0, v2
+    const-string v1, "in_feed_ad"
+    const/16 v2, 0x8
+    aput-object v1, v0, v2
+    const-string v1, "feed_ad"
+    const/16 v2, 0x9
+    aput-object v1, v0, v2
+    const-string v1, "_ad_slot"
+    const/16 v2, 0xa
+    aput-object v1, v0, v2
+    const-string v1, "ad_card"
+    const/16 v2, 0xb
+    aput-object v1, v0, v2
+    const-string v1, "ad_lockup"
+    const/16 v2, 0xc
+    aput-object v1, v0, v2
+    const-string v1, "promoted_"
+    const/16 v2, 0xd
+    aput-object v1, v0, v2
+    const-string v1, "compact_promoted_"
+    const/16 v2, 0xe
+    aput-object v1, v0, v2
+    const-string v1, "compact_ypc_offer"
+    const/16 v2, 0xf
+    aput-object v1, v0, v2
+    const-string v1, "offer_module_root"
+    const/16 v2, 0x10
+    aput-object v1, v0, v2
+    const-string v1, "paid_content_overlay"
+    const/16 v2, 0x11
+    aput-object v1, v0, v2
+    const-string v1, "banner_text_icon"
+    const/16 v2, 0x12
+    aput-object v1, v0, v2
+    const-string v1, "sponsored_badge"
+    const/16 v2, 0x13
+    aput-object v1, v0, v2
+    const-string v1, "_ad_badge"
+    const/16 v2, 0x14
+    aput-object v1, v0, v2
+    const-string v1, "sparkles_ad"
+    const/16 v2, 0x15
+    aput-object v1, v0, v2
+    const-string v1, "masthead"
+    const/16 v2, 0x16
+    aput-object v1, v0, v2
+    const-string v1, "inline_injection_entrypoint_layout"
+    const/16 v2, 0x17
+    aput-object v1, v0, v2
+    const-string v1, "active_view_display_container"
+    const/16 v2, 0x18
+    aput-object v1, v0, v2
+    const-string v1, "ad_companion"
+    const/16 v2, 0x19
+    aput-object v1, v0, v2
+    const-string v1, "companion_ad"
+    const/16 v2, 0x1a
+    aput-object v1, v0, v2
+    const-string v1, "music_compact_banner.e"
+    const/16 v2, 0x1b
+    aput-object v1, v0, v2
+    const-string v1, "music_premium"
+    const/16 v2, 0x1c
+    aput-object v1, v0, v2
+    const-string v1, "get_premium"
+    const/16 v2, 0x1d
+    aput-object v1, v0, v2
+    const-string v1, "upgrade_button"
+    const/16 v2, 0x1e
+    aput-object v1, v0, v2
+    const-string v1, "unlimited_page"
+    const/16 v2, 0x1f
+    aput-object v1, v0, v2
+    const-string v1, "unlimited_offer"
+    const/16 v2, 0x20
+    aput-object v1, v0, v2
+    const-string v1, "promo_banner"
+    const/16 v2, 0x21
+    aput-object v1, v0, v2
+    const-string v1, "upsell_card"
+    const/16 v2, 0x22
+    aput-object v1, v0, v2
+    const-string v1, "upsell_banner"
+    const/16 v2, 0x23
+    aput-object v1, v0, v2
+    const-string v1, "free_trial"
+    const/16 v2, 0x24
+    aput-object v1, v0, v2
+    const-string v1, "paid_membership"
+    const/16 v2, 0x25
+    aput-object v1, v0, v2
+    const-string v1, "music_pass"
+    const/16 v2, 0x26
+    aput-object v1, v0, v2
+    const-string v1, "offer_banner"
+    const/16 v2, 0x27
+    aput-object v1, v0, v2
+    const-string v1, "ypc_offer"
+    const/16 v2, 0x28
+    aput-object v1, v0, v2
+    const-string v1, "background_promo"
+    const/16 v2, 0x29
+    aput-object v1, v0, v2
+    const-string v1, "offline_promo"
+    const/16 v2, 0x2a
+    aput-object v1, v0, v2
+    const-string v1, "taste_builder_promo"
+    const/16 v2, 0x2b
+    aput-object v1, v0, v2
+    const-string v1, "membership_offer"
+    const/16 v2, 0x2c
+    aput-object v1, v0, v2
     sput-object v0, Lapp/patchlab/music/PatchLabMusicPrefs;->AD_LITHO_PATTERNS:[Ljava/lang/String;
-    new-array v0, v10, [Ljava/lang/String;
-    const-string v8, "_interstitial"
-    aput-object v8, v0, v2
-    const-string v2, "music_premium"
-    aput-object v2, v0, v3
-    aput-object v5, v0, v4
-    const-string v2, "premium_promo"
-    aput-object v2, v0, v1
-    aput-object v7, v0, v6
+    const/16 v0, 0xc
+    new-array v0, v0, [Ljava/lang/String;
+    const-string v1, "_interstitial"
+    const/16 v2, 0x0
+    aput-object v1, v0, v2
+    const-string v1, "music_premium"
+    const/16 v2, 0x1
+    aput-object v1, v0, v2
+    const-string v1, "premium_upsell"
+    const/16 v2, 0x2
+    aput-object v1, v0, v2
+    const-string v1, "premium_promo"
+    const/16 v2, 0x3
+    aput-object v1, v0, v2
+    const-string v1, "mealbar_promo"
+    const/16 v2, 0x4
+    aput-object v1, v0, v2
     const-string v1, "upsell_dialog"
-    aput-object v1, v0, v9
+    const/16 v2, 0x5
+    aput-object v1, v0, v2
+    const-string v1, "get_music_premium"
+    const/16 v2, 0x6
+    aput-object v1, v0, v2
+    const-string v1, "unlimited_offer"
+    const/16 v2, 0x7
+    aput-object v1, v0, v2
+    const-string v1, "free_trial"
+    const/16 v2, 0x8
+    aput-object v1, v0, v2
+    const-string v1, "paid_membership"
+    const/16 v2, 0x9
+    aput-object v1, v0, v2
+    const-string v1, "music_pass"
+    const/16 v2, 0xa
+    aput-object v1, v0, v2
+    const-string v1, "ypc_get_offers"
+    const/16 v2, 0xb
+    aput-object v1, v0, v2
     sput-object v0, Lapp/patchlab/music/PatchLabMusicPrefs;->FULLSCREEN_PROMO_TOKENS:[Ljava/lang/String;
     return-void
 .end method
@@ -1676,6 +1777,116 @@ private val SMALI_CLASS_5 = """
     :goto_0
     nop
     :cond_0
+    return-void
+.end method
+.method public static recordPivotTabId(Ljava/lang/String;)V
+    .locals 0
+    sput-object p0, Lapp/patchlab/music/PatchLabMusicPrefs;->sLastPivotTabId:Ljava/lang/String;
+    return-void
+.end method
+.method private static isUpgradeToken(Ljava/lang/String;)Z
+    .locals 2
+    const/4 v0, 0x0
+    if-nez p0, :cond_0
+    return v0
+    :cond_0
+    sget-object v1, Ljava/util/Locale;->US:Ljava/util/Locale;
+    invoke-virtual {p0, v1}, Ljava/lang/String;->toLowerCase(Ljava/util/Locale;)Ljava/lang/String;
+    move-result-object p0
+    const-string v1, "unlimited"
+    invoke-virtual {p0, v1}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v1
+    if-nez v1, :cond_1
+    const-string v1, "upgrade"
+    invoke-virtual {p0, v1}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v1
+    if-nez v1, :cond_1
+    const-string v1, "actualizar"
+    invoke-virtual {p0, v1}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v1
+    if-nez v1, :cond_1
+    const-string v1, "premium"
+    invoke-virtual {p0, v1}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v1
+    if-nez v1, :cond_1
+    const-string v1, "mejorar"
+    invoke-virtual {p0, v1}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v1
+    if-eqz v1, :cond_2
+    :cond_1
+    const/4 v0, 0x1
+    :cond_2
+    return v0
+.end method
+.method private static viewContainsUpgradeLabel(Landroid/view/View;)Z
+    .locals 4
+    const/4 v0, 0x0
+    if-nez p0, :cond_0
+    return v0
+    :cond_0
+    instance-of v1, p0, Landroid/widget/TextView;
+    if-eqz v1, :cond_1
+    move-object v1, p0
+    check-cast v1, Landroid/widget/TextView;
+    invoke-virtual {v1}, Landroid/widget/TextView;->getText()Ljava/lang/CharSequence;
+    move-result-object v1
+    if-eqz v1, :cond_1
+    invoke-interface {v1}, Ljava/lang/CharSequence;->toString()Ljava/lang/String;
+    move-result-object v1
+    invoke-static {v1}, Lapp/patchlab/music/PatchLabMusicPrefs;->isUpgradeToken(Ljava/lang/String;)Z
+    move-result v1
+    if-eqz v1, :cond_1
+    const/4 v0, 0x1
+    return v0
+    :cond_1
+    instance-of v1, p0, Landroid/view/ViewGroup;
+    if-eqz v1, :cond_3
+    check-cast p0, Landroid/view/ViewGroup;
+    invoke-virtual {p0}, Landroid/view/ViewGroup;->getChildCount()I
+    move-result v1
+    const/4 v2, 0x0
+    :goto_0
+    if-ge v2, v1, :cond_3
+    invoke-virtual {p0, v2}, Landroid/view/ViewGroup;->getChildAt(I)Landroid/view/View;
+    move-result-object v3
+    invoke-static {v3}, Lapp/patchlab/music/PatchLabMusicPrefs;->viewContainsUpgradeLabel(Landroid/view/View;)Z
+    move-result v3
+    if-eqz v3, :cond_2
+    const/4 v0, 0x1
+    return v0
+    :cond_2
+    add-int/lit8 v2, v2, 0x1
+    goto :goto_0
+    :cond_3
+    return v0
+.end method
+.method public static hideUpgradePivotTab(Landroid/view/View;)V
+    .locals 2
+    sget-object v0, Lapp/patchlab/music/PatchLabMusicPrefs;->sLastPivotTabId:Ljava/lang/String;
+    const/4 v1, 0x0
+    sput-object v1, Lapp/patchlab/music/PatchLabMusicPrefs;->sLastPivotTabId:Ljava/lang/String;
+    if-nez p0, :cond_0
+    return-void
+    :cond_0
+    :try_start_0
+    invoke-static {}, Lapp/patchlab/music/PatchLabMusicPrefs;->isHideMealbarPromos()Z
+    move-result v1
+    if-nez v1, :cond_1
+    return-void
+    :cond_1
+    invoke-static {v0}, Lapp/patchlab/music/PatchLabMusicPrefs;->isUpgradeToken(Ljava/lang/String;)Z
+    move-result v0
+    if-nez v0, :cond_2
+    invoke-static {p0}, Lapp/patchlab/music/PatchLabMusicPrefs;->viewContainsUpgradeLabel(Landroid/view/View;)Z
+    move-result v0
+    if-eqz v0, :cond_3
+    :cond_2
+    const/16 v0, 0x8
+    invoke-virtual {p0, v0}, Landroid/view/View;->setVisibility(I)V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+    :catchall_0
+    :cond_3
     return-void
 .end method
 .method public static unwrapRedirectUri(Landroid/net/Uri;)Landroid/net/Uri;

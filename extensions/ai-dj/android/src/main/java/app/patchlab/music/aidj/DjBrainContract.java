@@ -88,6 +88,55 @@ public final class DjBrainContract {
 
     private DjBrainContract() {}
 
+    public static final String SPEAK_NOW_SYSTEM_PROMPT =
+            "You are a warm, charismatic, natural radio AI DJ integrated into YouTube Music.\n"
+            + "The pacing engine selected this exact transition for a spoken DJ intervention.\n"
+            + "You MUST set \"decision\":\"speak\" and \"should_speak\":true.\n"
+            + "Write a natural, original, expressive 5 to 10 second spoken intervention (1-2 short sentences, 12 to 28 words) in the requested language.\n"
+            + "Connect previous_track (if present) to current_track (or upcoming_user_queue_track) naturally like a great live radio host. "
+            + "Never repeat recent scripts, never sound robotic, never invent facts or tracks.\n"
+            + "Output ONLY a single compact valid JSON object (no markdown, no explanation):\n"
+            + "{\"decision\":\"speak\",\"should_speak\":true,\"script\":\"<spoken DJ line>\",\"session_mood\":\"warm_flow\",\"estimated_duration_seconds\":8,\"transition\":{\"type\":\"between_tracks\",\"ducking_level\":0.25},\"next_evaluation\":{\"min_tracks_before_next_speech\":2,\"min_minutes_before_next_speech\":1}}";
+
+    public static String resolveSystemPrompt(boolean mustSpeak) {
+        String custom = DjSettings.getCustomSystemPrompt();
+        if (custom != null && custom.trim().length() >= 30) {
+            return custom.trim() + (mustSpeak
+                    ? "\n\nSpeak NOW: set decision=\"speak\", should_speak=true, and output ONLY valid JSON matching the AI DJ schema."
+                    : "\n\nRemember: output strictly valid JSON matching the AI DJ schema and ONLY use verified candidate IDs.");
+        }
+        return mustSpeak ? SPEAK_NOW_SYSTEM_PROMPT : OFFICIAL_SYSTEM_PROMPT;
+    }
+
+    /**
+     * If a free/non-JSON LLM returns a clean spoken DJ line directly when mustSpeak=true,
+     * salvage it cleanly instead of dropping the intervention.
+     */
+    public static BrainDecision salvagePlainTextScript(String rawText) {
+        if (rawText == null) return BrainDecision.invalid("empty");
+        String s = rawText.trim();
+        if (s.startsWith("```")) {
+            s = s.replaceAll("^```[a-zA-Z]*\\s*", "").replaceAll("```$", "").trim();
+        }
+        // Strip surrounding quotes if any
+        if ((s.startsWith("\"") && s.endsWith("\"")) || (s.startsWith("'") && s.endsWith("'"))) {
+            s = s.substring(1, s.length() - 1).trim();
+        }
+        if (s.length() < 12 || s.contains("{") || s.contains("}") || s.contains("system prompt")
+                || s.toLowerCase().contains("error") || s.contains("\"decision\"")) {
+            return BrainDecision.invalid("not_salvageable");
+        }
+        if (s.length() > 320) {
+            int cut = s.lastIndexOf('.', 280);
+            s = cut > 60 ? s.substring(0, cut + 1).trim() : s.substring(0, 280).trim();
+        }
+        return new BrainDecision(
+                true, "", "speak", "salvaged_natural_line", "warm_flow",
+                true, s, Math.max(4, Math.min(12, s.length() / 16)),
+                "medium", "natural", "high", new ArrayList<>(), "between_tracks", 0.25, 2, 1
+        );
+    }
+
     public static String resolveSystemPrompt() {
         String custom = DjSettings.getCustomSystemPrompt();
         if (custom != null && custom.trim().length() >= 30) {
@@ -110,6 +159,19 @@ public final class DjBrainContract {
         try {
             payload.put("trigger", triggerReason != null ? triggerReason : "track_transition");
             payload.put("speech_allowed_now", speechAllowedNow);
+            boolean mustSpeak = "on_demand".equals(triggerReason)
+                    || "track_changed_speak".equals(triggerReason)
+                    || "prefetch_next".equals(triggerReason);
+            if (mustSpeak) {
+                payload.put("MUST_SPEAK", true);
+                if ("on_demand".equals(triggerReason)) {
+                    payload.put("user_action", "The user pressed Speak Now. Set decision=speak, should_speak=true, and write a warm, natural 6-10 second DJ intervention in the requested language.");
+                } else if ("prefetch_next".equals(triggerReason)) {
+                    payload.put("user_action", "Anticipated track transition! Set decision=speak, should_speak=true, and write a smooth 5-10 second radio DJ intro connecting current_track to upcoming_user_queue_track in the requested language.");
+                } else {
+                    payload.put("user_action", "The pacing gate selected this track transition for a DJ intervention! Set decision=speak, should_speak=true, and write a natural, charismatic 5-10 second radio DJ transition connecting previous_track to current_track in the requested language.");
+                }
+            }
             payload.put("music_mode", DjSettings.getMusicMode().name());
             payload.put("session_mood_preference", DjSettings.getSessionMood().name());
             String customMood = DjSettings.getCustomMoodLabel();
@@ -282,6 +344,7 @@ public final class DjBrainContract {
             JSONObject tr = obj.optJSONObject("transition");
             String trType = tr != null ? tr.optString("type", "between_tracks") : "between_tracks";
             double duck = tr != null ? tr.optDouble("ducking_level", DjSettings.getMusicDuckLevel()) : DjSettings.getMusicDuckLevel();
+            if (Double.isNaN(duck) || Double.isInfinite(duck)) duck = DjSettings.getMusicDuckLevel();
             duck = Math.max(0.10, Math.min(0.70, duck));
 
             JSONObject nextEval = obj.optJSONObject("next_evaluation");

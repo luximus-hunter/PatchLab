@@ -8,6 +8,7 @@ import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefByOrNull
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resourceLiteral
@@ -30,6 +31,7 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
@@ -159,6 +161,43 @@ internal object AdCountdownTextViewCtorFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
     returnType = "V",
     parameters = listOf("Landroid/content/Context;", "Landroid/util/AttributeSet;"),
+)
+
+internal object MusicPivotTabBuilderFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("Ljava/lang/Object;"),
+    filters = listOf(
+        resourceLiteral(ResourceType.LAYOUT, "image_with_text_tab"),
+        methodCall(
+            definingClass = "Lcom/google/android/material/tabs/TabLayout;",
+            returnType = "V",
+        ),
+    ),
+)
+
+internal object MusicAccountUnlimitedPanelFingerprint : Fingerprint(
+    name = "onCreateView",
+    returnType = "Landroid/view/View;",
+    filters = listOf(
+        resourceLiteral(ResourceType.ID, "unlimited_panel"),
+        resourceLiteral(ResourceType.ID, "upgrade_unlimited_button"),
+    ),
+)
+
+internal object MusicUpgradeButtonCardFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
+    returnType = "V",
+    filters = listOf(
+        resourceLiteral(ResourceType.ID, "upgrade_button"),
+    ),
+)
+
+internal object MusicUpgradeDialogFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.CONSTRUCTOR),
+    returnType = "V",
+    filters = listOf(
+        resourceLiteral(ResourceType.LAYOUT, "upgrade_dialog"),
+    ),
 )
 
 internal object MusicMealbarOnFinishInflateFingerprint : Fingerprint(
@@ -381,6 +420,120 @@ val hideMusicAdsAndPromoUiPatch = patch(
                 retIdx,
                 "invoke-static/range { p0 .. p0 }, $PATCHLAB_MUSIC_PREFS_DESCRIPTOR->hideMealbarView(Landroid/view/View;)V",
             )
+        }
+
+        // 10. Hide bottom navigation bar "Upgrade / Actualizar" tab (SPunlimited) cleanly.
+        MusicPivotTabBuilderFingerprint.methodOrNull?.apply {
+            val insns = instructions.toList()
+            val addTabIdx = insns.indexOfFirst { insn ->
+                val ref = insn.getReference<MethodReference>()
+                ref != null && ref.definingClass == "Lcom/google/android/material/tabs/TabLayout;" &&
+                    ref.parameterTypes.size == 3 && ref.parameterTypes[1].toString() == "I" &&
+                    ref.parameterTypes[2].toString() == "Z"
+            }
+            if (addTabIdx >= 0) {
+                val tabIdIdx = ((addTabIdx + 1) until minOf(insns.size, addTabIdx + 10)).firstOrNull { i ->
+                    insns[i].opcode == Opcode.IGET_OBJECT &&
+                        insns[i].getReference<FieldReference>()?.type == "Ljava/lang/String;"
+                }
+                val tabViewGetIdx = ((addTabIdx + 1) until minOf(insns.size, addTabIdx + 24)).firstOrNull { i ->
+                    insns[i].opcode == Opcode.IGET_OBJECT &&
+                        i + 2 < insns.size &&
+                        insns[i + 1].opcode == Opcode.IF_EQZ &&
+                        insns[i + 2].getReference<MethodReference>()?.name == "getVisibility"
+                }
+                if (tabViewGetIdx != null) {
+                    val viewReg = (insns[tabViewGetIdx] as TwoRegisterInstruction).registerA
+                    addInstructions(
+                        tabViewGetIdx + 2,
+                        "invoke-static/range { v$viewReg .. v$viewReg }, $PATCHLAB_MUSIC_PREFS_DESCRIPTOR->hideUpgradePivotTab(Landroid/view/View;)V",
+                    )
+                }
+                if (tabIdIdx != null) {
+                    val idReg = (insns[tabIdIdx] as TwoRegisterInstruction).registerA
+                    addInstructions(
+                        tabIdIdx + 1,
+                        "invoke-static/range { v$idReg .. v$idReg }, $PATCHLAB_MUSIC_PREFS_DESCRIPTOR->recordPivotTabId(Ljava/lang/String;)V",
+                    )
+                }
+            }
+        }
+
+        // 11. Hide Account Menu "Get Music Premium / Obtener Music Premium" panel (id/unlimited_panel).
+        MusicAccountUnlimitedPanelFingerprint.let { match ->
+            val onCreateView = match.method
+            val insns = onCreateView.instructions.toList()
+            val panelConstIdx = match.instructionMatches.first().index
+            val panelField = ((panelConstIdx + 1) until minOf(insns.size, panelConstIdx + 8))
+                .firstNotNullOfOrNull { i ->
+                    if (insns[i].opcode == Opcode.IPUT_OBJECT) {
+                        insns[i].getReference<FieldReference>()?.takeIf {
+                            it.definingClass == match.classDef.type && it.type == "Landroid/view/View;"
+                        }
+                    } else null
+                }
+            if (panelField != null) {
+                val panelPutIdx = ((panelConstIdx + 1) until minOf(insns.size, panelConstIdx + 8))
+                    .firstOrNull { i ->
+                        insns[i].opcode == Opcode.IPUT_OBJECT &&
+                            insns[i].getReference<FieldReference>()?.name == panelField.name
+                    }
+                if (panelPutIdx != null) {
+                    val putReg = (insns[panelPutIdx] as TwoRegisterInstruction).registerA
+                    onCreateView.addInstructions(
+                        panelPutIdx + 1,
+                        "invoke-static/range { v$putReg .. v$putReg }, $PATCHLAB_MUSIC_PREFS_DESCRIPTOR->hideMealbarView(Landroid/view/View;)V",
+                    )
+                }
+                val accountCls = mutableClassDefBy(match.classDef.type)
+                accountCls.methods.forEach { m ->
+                    val mInsns = m.instructions.toList()
+                    val hookSites = mutableListOf<Pair<Int, Int>>()
+                    for (i in 0 until mInsns.size - 1) {
+                        if (mInsns[i].opcode == Opcode.IGET_OBJECT &&
+                            mInsns[i].getReference<FieldReference>()?.let {
+                                it.definingClass == match.classDef.type && it.name == panelField.name
+                            } == true
+                        ) {
+                            val vReg = (mInsns[i] as TwoRegisterInstruction).registerA
+                            for (j in (i + 1) until minOf(mInsns.size, i + 6)) {
+                                val ref = mInsns[j].getReference<MethodReference>()
+                                if (ref != null && ref.definingClass == "Landroid/view/View;" && ref.name == "setVisibility") {
+                                    hookSites += (j + 1) to vReg
+                                    break
+                                }
+                            }
+                        }
+                    }
+                    hookSites.sortedByDescending { it.first }.forEach { (idx, reg) ->
+                        m.addInstructions(
+                            idx,
+                            "invoke-static/range { v$reg .. v$reg }, $PATCHLAB_MUSIC_PREFS_DESCRIPTOR->hideMealbarView(Landroid/view/View;)V",
+                        )
+                    }
+                }
+            }
+        }
+
+        // 12. Hide Upgrade cards (id/upgrade_button) and Upgrade dialogs (layout/upgrade_dialog).
+        listOf(
+            MusicUpgradeButtonCardFingerprint,
+            MusicUpgradeDialogFingerprint,
+        ).forEach { fp ->
+            val clsDef = fp.classDefOrNull ?: return@forEach
+            val mutableCls = mutableClassDefBy(clsDef.type)
+            val rootViewMethod = mutableCls.methods.firstOrNull {
+                it.returnType == "Landroid/view/View;" && it.parameterTypes.isEmpty()
+            } ?: return@forEach
+            val insns = rootViewMethod.instructions.toList()
+            val retIdx = insns.indexOfLast { it.opcode == Opcode.RETURN_OBJECT }
+            if (retIdx >= 0) {
+                val retReg = (insns[retIdx] as OneRegisterInstruction).registerA
+                rootViewMethod.addInstructions(
+                    retIdx,
+                    "invoke-static/range { v$retReg .. v$retReg }, $PATCHLAB_MUSIC_PREFS_DESCRIPTOR->hideMealbarView(Landroid/view/View;)V",
+                )
+            }
         }
     }
 }

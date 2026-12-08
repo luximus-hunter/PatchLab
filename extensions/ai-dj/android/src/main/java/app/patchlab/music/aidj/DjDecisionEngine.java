@@ -2,7 +2,7 @@ package app.patchlab.music.aidj;
 
 /**
  * Deterministic safety and pacing gatekeeper for AI DJ interventions.
- * Enforces configured frequency modes (default SMART: ~3-6 tracks, min 12 min),
+ * Enforces configured frequency modes (default VERY_FREQUENT: every ~2 tracks, or EVERY_TRACK),
  * rapid-skip backoff, silence mode, and ResourceCostManager budgets.
  */
 public final class DjDecisionEngine {
@@ -11,8 +11,13 @@ public final class DjDecisionEngine {
     private int tracksSinceLastIntervention = 0;
     private int tracksSinceLastReplan = 0;
     private int dynamicMinTracks = 3;
-    private long dynamicMinIntervalMs = 12 * 60_000L;
+    private long dynamicMinIntervalMs = 8 * 60_000L;
     private String lastEvaluatedTrackKey = "";
+    private String lastGateReason = "";
+
+    public synchronized String getLastGateReason() {
+        return lastGateReason;
+    }
 
     public synchronized void onTrackStarted(DjContextEngine.TrackInfo track) {
         if (track == null || !track.isValid()) return;
@@ -43,8 +48,9 @@ public final class DjDecisionEngine {
         tracksSinceLastIntervention = 0;
         tracksSinceLastReplan = 0;
         dynamicMinTracks = 3;
-        dynamicMinIntervalMs = 12 * 60_000L;
+        dynamicMinIntervalMs = 8 * 60_000L;
         lastEvaluatedTrackKey = "";
+        lastGateReason = "";
     }
 
     public synchronized boolean shouldReplanQueue(int currentPlannedSize, boolean forced) {
@@ -52,25 +58,29 @@ public final class DjDecisionEngine {
         return currentPlannedSize <= 1 && tracksSinceLastReplan >= 2;
     }
 
-    /**
-     * Evaluates whether the AI DJ is allowed to speak right now.
-     * Note: even when true, the AI DJ Brain may still wisely choose silence!
-     */
     public synchronized boolean isSpeechAllowedNow(DjContextEngine.ContextSnapshot snap, int rapidSkipCount, boolean forcedOnDemand) {
-        if (!DjSettings.isEnabled()) return false;
-        if (snap == null || snap.current == null || !snap.current.isValid()) return false;
+        if (!DjSettings.isEnabled()) { lastGateReason = "disabled"; return false; }
+        if (snap == null || snap.current == null || !snap.current.isValid()) { lastGateReason = "no_track"; return false; }
 
         DjSettings.Frequency freq = DjSettings.getFrequency();
-        if (freq == DjSettings.Frequency.SILENT) return false;
-        if (forcedOnDemand) return true;
-        if (freq == DjSettings.Frequency.ON_DEMAND) return false;
+        if (freq == DjSettings.Frequency.SILENT) { lastGateReason = "silent_mode"; return false; }
+        if (forcedOnDemand) { lastGateReason = "on_demand"; return true; }
+        if (freq == DjSettings.Frequency.ON_DEMAND) { lastGateReason = "manual_only"; return false; }
 
-        // Avoid interrupting short tracks or active skimmers
-        if (snap.current.durationMs > 0 && snap.current.durationMs < 45_000L) return false;
-        if (rapidSkipCount >= 2) return false;
+        // Avoid interrupting ultra-short clips (<15s) or frantic spamming (>=4 skips <3.5s apart)
+        if (snap.current.durationMs > 0 && snap.current.durationMs < 15_000L) {
+            lastGateReason = "short_track";
+            return false;
+        }
+        if (rapidSkipCount >= 4) {
+            lastGateReason = "rapid_skip(" + rapidSkipCount + ")";
+            return false;
+        }
 
-        // Respect hourly/daily request & token budgets
-        if (!ResourceCostManager.canConsumeBrainRequest()) return false;
+        if (!ResourceCostManager.canConsumeBrainRequest()) {
+            lastGateReason = "budget_limit";
+            return false;
+        }
 
         long now = System.currentTimeMillis();
         long elapsed = lastInterventionCompletedMs == 0L ? Long.MAX_VALUE : (now - lastInterventionCompletedMs);
@@ -78,22 +88,47 @@ public final class DjDecisionEngine {
         int requiredTracks;
         long requiredIntervalMs;
         if (freq == DjSettings.Frequency.CUSTOM) {
-            requiredTracks = 2;
+            requiredTracks = 1;
             requiredIntervalMs = DjSettings.getCustomIntervalMinutes() * 60_000L;
         } else if (freq == DjSettings.Frequency.SMART) {
-            // Default SMART: ~3-6 tracks, minimum 12 minutes
             requiredTracks = Math.max(3, Math.min(6, dynamicMinTracks));
-            requiredIntervalMs = Math.max(12 * 60_000L, dynamicMinIntervalMs);
+            requiredIntervalMs = Math.max(5 * 60_000L, dynamicMinIntervalMs);
         } else {
             requiredTracks = freq.defaultMinTracks;
             requiredIntervalMs = freq.defaultMinIntervalMs;
         }
 
-        // Allow first warm greeting smoothly on track 1 (or track 2) of a fresh session
+        // First track of a session always gets a warm welcome!
         if (lastInterventionCompletedMs == 0L && snap.tracksPlayedInSession >= 1) {
+            lastGateReason = "first_track_welcome";
             return true;
         }
 
-        return tracksSinceLastIntervention >= requiredTracks && elapsed >= requiredIntervalMs;
+        // In EVERY_TRACK mode, speak on every genuinely new track (just guard 8s min gap)
+        if (freq == DjSettings.Frequency.EVERY_TRACK) {
+            boolean ok = elapsed >= 3_000L;
+            lastGateReason = ok ? "every_track_ok" : "cooldown_3s";
+            return ok;
+        }
+
+        boolean ok = tracksSinceLastIntervention >= requiredTracks && elapsed >= requiredIntervalMs;
+        lastGateReason = ok
+                ? ("allowed(" + tracksSinceLastIntervention + "/" + requiredTracks + ")")
+                : ("wait(" + tracksSinceLastIntervention + "/" + requiredTracks + ", " + (elapsed / 1000) + "s/" + (requiredIntervalMs / 1000) + "s)");
+        return ok;
+    }
+
+    /**
+     * Returns true when the Brain should be strongly instructed to speak on this transition
+     * instead of defaulting to silence.
+     */
+    public synchronized boolean shouldStronglySpeak(String triggerReason) {
+        if ("on_demand".equals(triggerReason) || "prefetch_next".equals(triggerReason)) return true;
+        if (lastInterventionCompletedMs == 0L) return true;
+        DjSettings.Frequency f = DjSettings.getFrequency();
+        return f == DjSettings.Frequency.EVERY_TRACK
+                || f == DjSettings.Frequency.VERY_FREQUENT
+                || f == DjSettings.Frequency.FREQUENT
+                || f == DjSettings.Frequency.CUSTOM;
     }
 }

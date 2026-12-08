@@ -32,14 +32,16 @@ public final class DjSettings {
             "Make it feel like a real conversation between friends, not a scripted performance.";
 
     public enum Frequency {
-        ON_DEMAND("Solo bajo solicitud", 999, Long.MAX_VALUE),
-        VERY_OCCASIONAL("Muy ocasional (~8–10 canciones)", 8, 1_500_000L),
-        OCCASIONAL("Ocasional (~5–7 canciones)", 5, 1_080_000L),
-        SMART("Inteligente (3–6 canciones · mín 12 min)", 3, 720_000L),
-        MODERATE("Moderado (~3 canciones · mín 6 min)", 3, 360_000L),
-        FREQUENT("Frecuente (~2 canciones · mín 3 min)", 2, 180_000L),
-        CUSTOM("Intervalo personalizado", 3, 720_000L),
-        SILENT("Modo silencioso (solo curaduría musical)", 999, Long.MAX_VALUE);
+        EVERY_TRACK("Cada canción (muy seguido)", 1, 15_000L),
+        VERY_FREQUENT("Cada 2 canciones (~1 min · recomendado)", 2, 60_000L),
+        FREQUENT("Cada 3 canciones (~2 min)", 3, 120_000L),
+        MODERATE("Cada 4 canciones (~4 min)", 4, 240_000L),
+        SMART("Inteligente (3–6 canciones · ~8 min)", 3, 480_000L),
+        OCCASIONAL("Ocasional (~6 canciones · ~12 min)", 6, 720_000L),
+        VERY_OCCASIONAL("Muy ocasional (~10 canciones)", 10, 1_200_000L),
+        CUSTOM("Intervalo personalizado", 2, 120_000L),
+        ON_DEMAND("Solo cuando yo toque Hablar", 999, Long.MAX_VALUE),
+        SILENT("Silencio (solo curaduría musical)", 999, Long.MAX_VALUE);
 
         public final String labelEs;
         public final int defaultMinTracks;
@@ -57,7 +59,7 @@ public final class DjSettings {
                     if (f.name().equalsIgnoreCase(name)) return f;
                 }
             }
-            return SMART;
+            return VERY_FREQUENT;
         }
     }
 
@@ -184,6 +186,10 @@ public final class DjSettings {
 
     public static boolean isShowPlayerButton() { return getBool("show_player_button", true); }
     public static void setShowPlayerButton(boolean v) { putBool("show_player_button", v); }
+    public static int getPillPosX() { return getInt("pill_pos_x", -1); }
+    public static void setPillPosX(int v) { putInt("pill_pos_x", v); }
+    public static int getPillPosY() { return getInt("pill_pos_y", -1); }
+    public static void setPillPosY(int v) { putInt("pill_pos_y", v); }
 
     public static boolean isMemoryEnabled() { return getBool("memory_enabled", true); }
     public static void setMemoryEnabled(boolean v) { putBool("memory_enabled", v); }
@@ -206,11 +212,11 @@ public final class DjSettings {
     public static String getListenerName() { return DjSecurity.sanitizeMetadata(getStr("listener_name", ""), 32); }
     public static void setListenerName(String n) { putStr("listener_name", DjSecurity.sanitizeMetadata(n, 32)); }
 
-    public static Frequency getFrequency() { return Frequency.fromName(getStr("frequency", Frequency.SMART.name())); }
+    public static Frequency getFrequency() { return Frequency.fromName(getStr("frequency", Frequency.VERY_FREQUENT.name())); }
     public static void setFrequency(Frequency f) { if (f != null) putStr("frequency", f.name()); }
 
-    public static int getCustomIntervalMinutes() { return clamp(getInt("custom_interval_min", 12), 2, 60); }
-    public static void setCustomIntervalMinutes(int m) { putInt("custom_interval_min", clamp(m, 2, 60)); }
+    public static int getCustomIntervalMinutes() { return clamp(getInt("custom_interval_min", 3), 1, 60); }
+    public static void setCustomIntervalMinutes(int m) { putInt("custom_interval_min", clamp(m, 1, 60)); }
 
     public static int getMaxSpeechSeconds() { return clamp(getInt("max_speech_sec", 15), 5, 25); }
     public static void setMaxSpeechSeconds(int s) { putInt("max_speech_sec", clamp(s, 5, 25)); }
@@ -331,11 +337,11 @@ public final class DjSettings {
     public static int getCacheMaxMb() { return clamp(getInt("cache_max_mb", 25), 5, 150); }
     public static void setCacheMaxMb(int mb) { putInt("cache_max_mb", clamp(mb, 5, 150)); }
 
-    public static int getHourlyRequestLimit() { return clamp(getInt("hourly_req_limit", 12), 2, 100); }
-    public static void setHourlyRequestLimit(int limit) { putInt("hourly_req_limit", clamp(limit, 2, 100)); }
+    public static int getHourlyRequestLimit() { return clamp(getInt("hourly_req_limit", 30), 2, 150); }
+    public static void setHourlyRequestLimit(int limit) { putInt("hourly_req_limit", clamp(limit, 2, 150)); }
 
-    public static int getDailyRequestLimit() { return clamp(getInt("daily_req_limit", 60), 5, 500); }
-    public static void setDailyRequestLimit(int limit) { putInt("daily_req_limit", clamp(limit, 5, 500)); }
+    public static int getDailyRequestLimit() { return clamp(getInt("daily_req_limit", 150), 5, 1000); }
+    public static void setDailyRequestLimit(int limit) { putInt("daily_req_limit", clamp(limit, 5, 1000)); }
 
     public static long getDailyTokenBudget() { return Math.max(10_000L, Math.min(2_000_000L, getLong("daily_tok_budget", 150_000L))); }
     public static void setDailyTokenBudget(long budget) { putLong("daily_tok_budget", Math.max(10_000L, Math.min(2_000_000L, budget))); }

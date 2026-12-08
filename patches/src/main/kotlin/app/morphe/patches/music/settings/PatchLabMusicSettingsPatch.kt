@@ -125,13 +125,29 @@ val patchLabMusicSettingsPatch = patch(
             """.trimIndent(),
         )
 
-        // 4. Insert the PatchLab Music entry at the top of YouTube Music's settings_headers.xml.
+        // 4. Insert ONE unified "PatchLab" entry at the top of YouTube Music's settings_headers.xml
+        //    and remove any standalone AI DJ duplicate or Paid Memberships / Premium upgrade entry.
         document(SETTINGS_HEADERS_XML).use { xml ->
             val root = xml.documentElement
+            val toRemove = mutableListOf<Element>()
+            for (i in 0 until root.childNodes.length) {
+                val node = root.childNodes.item(i) as? Element ?: continue
+                val key = node.getAttributeNS(ANDROID_NS, "key").ifEmpty { node.getAttribute("android:key") }
+                val lowerKey = key.lowercase()
+                if (key == "patchlab_ai_dj_settings" || key == "patchlab_music_settings"
+                    || lowerKey.contains("unlimited") || lowerKey.contains("paid_membership")
+                    || lowerKey.contains("premium") || lowerKey.contains("upgrade")
+                    || lowerKey.contains("music_pass") || lowerKey.contains("subscription")
+                ) {
+                    toRemove.add(node)
+                }
+            }
+            toRemove.forEach { root.removeChild(it) }
+
             val pref = xml.createElement("Preference")
             pref.setAttributeNS(ANDROID_NS, "android:persistent", "false")
-            pref.setAttributeNS(ANDROID_NS, "android:title", "PatchLab Music")
-            pref.setAttributeNS(ANDROID_NS, "android:summary", "RAM, batería, red, privacidad, audio y AI DJ")
+            pref.setAttributeNS(ANDROID_NS, "android:title", "PatchLab")
+            pref.setAttributeNS(ANDROID_NS, "android:summary", "AI DJ, sin anuncios, sin Premium y ajustes")
             pref.setAttributeNS(ANDROID_NS, "android:key", "patchlab_music_settings")
             pref.setAttributeNS(APP_NS, "app:allowDividerAbove", "false")
             pref.setAttributeNS(APP_NS, "app:allowDividerBelow", "true")

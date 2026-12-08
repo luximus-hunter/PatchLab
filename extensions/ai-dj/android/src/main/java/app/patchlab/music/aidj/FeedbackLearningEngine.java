@@ -128,19 +128,21 @@ public final class FeedbackLearningEngine {
 
     private static void stepFrequencyLess() {
         DjSettings.Frequency f = DjSettings.getFrequency();
-        if (f == DjSettings.Frequency.FREQUENT) DjSettings.setFrequency(DjSettings.Frequency.MODERATE);
+        if (f == DjSettings.Frequency.EVERY_TRACK) DjSettings.setFrequency(DjSettings.Frequency.VERY_FREQUENT);
+        else if (f == DjSettings.Frequency.VERY_FREQUENT) DjSettings.setFrequency(DjSettings.Frequency.FREQUENT);
+        else if (f == DjSettings.Frequency.FREQUENT) DjSettings.setFrequency(DjSettings.Frequency.MODERATE);
         else if (f == DjSettings.Frequency.MODERATE) DjSettings.setFrequency(DjSettings.Frequency.SMART);
         else if (f == DjSettings.Frequency.SMART || f == DjSettings.Frequency.CUSTOM) DjSettings.setFrequency(DjSettings.Frequency.OCCASIONAL);
-        else if (f == DjSettings.Frequency.OCCASIONAL) DjSettings.setFrequency(DjSettings.Frequency.VERY_OCCASIONAL);
         else DjSettings.setFrequency(DjSettings.Frequency.ON_DEMAND);
     }
 
     private static void stepFrequencyMore() {
         DjSettings.Frequency f = DjSettings.getFrequency();
-        if (f == DjSettings.Frequency.SILENT || f == DjSettings.Frequency.ON_DEMAND) DjSettings.setFrequency(DjSettings.Frequency.VERY_OCCASIONAL);
-        else if (f == DjSettings.Frequency.VERY_OCCASIONAL) DjSettings.setFrequency(DjSettings.Frequency.OCCASIONAL);
-        else if (f == DjSettings.Frequency.OCCASIONAL) DjSettings.setFrequency(DjSettings.Frequency.SMART);
+        if (f == DjSettings.Frequency.SILENT || f == DjSettings.Frequency.ON_DEMAND) DjSettings.setFrequency(DjSettings.Frequency.OCCASIONAL);
+        else if (f == DjSettings.Frequency.OCCASIONAL || f == DjSettings.Frequency.VERY_OCCASIONAL) DjSettings.setFrequency(DjSettings.Frequency.SMART);
         else if (f == DjSettings.Frequency.SMART || f == DjSettings.Frequency.CUSTOM) DjSettings.setFrequency(DjSettings.Frequency.MODERATE);
-        else DjSettings.setFrequency(DjSettings.Frequency.FREQUENT);
+        else if (f == DjSettings.Frequency.MODERATE) DjSettings.setFrequency(DjSettings.Frequency.FREQUENT);
+        else if (f == DjSettings.Frequency.FREQUENT) DjSettings.setFrequency(DjSettings.Frequency.VERY_FREQUENT);
+        else DjSettings.setFrequency(DjSettings.Frequency.EVERY_TRACK);
     }
 }

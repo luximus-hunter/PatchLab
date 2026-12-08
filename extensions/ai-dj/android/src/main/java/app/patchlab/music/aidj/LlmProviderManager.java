@@ -91,8 +91,23 @@ public final class LlmProviderManager {
             LlmProviderConfig fb = DjSettings.getBrainFallbackConfig();
             String fbKey = DjSecurity.resolveBrainApiKey(fb, true);
             LlmResult r2 = complete(fb, fbKey, systemPrompt, userPrompt, expectJson, isCancelled);
-            if (r2.ok) ResourceCostManager.recordBrainUsage(r2.promptTokens, r2.completionTokens);
-            return r2;
+            if (r2.ok) {
+                ResourceCostManager.recordBrainUsage(r2.promptTokens, r2.completionTokens);
+                return r2;
+            }
+        }
+        // Smart zero-config resilience: if Primary failed and user has a Gemini Voice key saved,
+        // automatically fall back to Google Gemini (gemini-2.5-flash) so the DJ keeps working!
+        String voiceKey = DjSecurity.getSecretInternal(DjSecurity.SLOT_VOICE_KEY);
+        if (voiceKey != null && !voiceKey.isEmpty()
+                && primary.protocol != LlmProviderConfig.Protocol.GOOGLE_GEMINI) {
+            LlmProviderConfig gemFb = LlmProviderConfig.fromPreset(LlmProviderConfig.Preset.GEMINI);
+            gemFb.name = "Gemini Fallback (Auto)";
+            LlmResult rGem = complete(gemFb, voiceKey, systemPrompt, userPrompt, expectJson, isCancelled);
+            if (rGem.ok) {
+                ResourceCostManager.recordBrainUsage(rGem.promptTokens, rGem.completionTokens);
+                return rGem;
+            }
         }
         return r1;
     }
@@ -120,7 +135,23 @@ public final class LlmProviderManager {
             }
             last = executeSingleAttempt(cfg, apiKey, systemPrompt, userPrompt, expectJson, isCancelled);
             if (last.ok) return last;
-            // Retry only on transient 5xx / 429 / timeout
+            // If HTTP 400 with response_format=json_object (common on Gemma/free/local models), retry without it!
+            if (last.httpCode == 400 && expectJson && cfg.supportsStructuredJson) {
+                LlmResult plain = executeSingleAttempt(cfg, apiKey, systemPrompt, userPrompt, false, isCancelled);
+                if (plain.ok) return plain;
+                last = plain;
+            }
+            // If OpenRouter :free model hits upstream 429, auto-route via openrouter/free!
+            if (last.httpCode == 429 && cfg.baseUrl != null && cfg.baseUrl.contains("openrouter.ai")
+                    && cfg.modelId != null && cfg.modelId.endsWith(":free")
+                    && !"openrouter/free".equals(cfg.modelId)) {
+                LlmProviderConfig orAuto = LlmProviderConfig.fromJson(cfg.toJson().toString());
+                orAuto.modelId = "openrouter/free";
+                orAuto.name = "OpenRouter (Auto Free)";
+                orAuto.supportsStructuredJson = false;
+                LlmResult routed = executeSingleAttempt(orAuto, apiKey, systemPrompt, userPrompt, false, isCancelled);
+                if (routed.ok) return routed;
+            }
             if (last.httpCode == 400 || last.httpCode == 401 || last.httpCode == 403 || last.httpCode == 404) {
                 return last;
             }
@@ -236,7 +267,14 @@ public final class LlmProviderManager {
         msgs.put(new JSONObject().put("role", "user").put("content", usr));
         root.put("messages", msgs);
         root.put("temperature", cfg.temperature);
-        root.put("max_tokens", cfg.maxOutputTokens);
+        int maxTok = cfg.maxOutputTokens;
+        if (cfg.baseUrl != null && cfg.baseUrl.toLowerCase(java.util.Locale.ROOT).contains("openrouter.ai")) {
+            maxTok = Math.max(1200, maxTok);
+            if (cfg.reasoningEffort == null || cfg.reasoningEffort.isEmpty()) {
+                root.put("reasoning", new JSONObject().put("effort", "low"));
+            }
+        }
+        root.put("max_tokens", maxTok);
         if (cfg.topP > 0 && cfg.topP < 1.0) root.put("top_p", cfg.topP);
         if (expectJson && cfg.supportsStructuredJson) {
             root.put("response_format", new JSONObject().put("type", "json_object"));
@@ -415,6 +453,12 @@ public final class LlmProviderManager {
                     JSONObject msg = choices.getJSONObject(0).optJSONObject("message");
                     if (msg != null) {
                         text = msg.optString("content", "");
+                        if ((text == null || text.trim().isEmpty()) && msg.has("reasoning")) {
+                            text = msg.optString("reasoning", "");
+                        }
+                        if ((text == null || text.trim().isEmpty()) && msg.has("reasoning_content")) {
+                            text = msg.optString("reasoning_content", "");
+                        }
                     }
                 }
                 JSONObject u = root.optJSONObject("usage");
@@ -446,6 +490,10 @@ public final class LlmProviderManager {
             }
         } else if (cfg.protocol == LlmProviderConfig.Protocol.ANTHROPIC_MESSAGES) {
             conn.setRequestProperty("anthropic-version", "2023-06-01");
+        }
+        if (cfg.baseUrl != null && cfg.baseUrl.toLowerCase(java.util.Locale.ROOT).contains("openrouter.ai")) {
+            conn.setRequestProperty("HTTP-Referer", "https://patchlab.app");
+            conn.setRequestProperty("X-Title", "PatchLab AI DJ");
         }
         if (cfg.extraHeadersJson != null && !cfg.extraHeadersJson.trim().isEmpty() && !"{}".equals(cfg.extraHeadersJson.trim())) {
             try {
