@@ -38,8 +38,7 @@ public final class DjCore {
     private final DjAudioMixer audioMixer = new DjAudioMixer();
     private final DjAudioEngine audioEngine = new DjAudioEngine();
     private final DjContextEngine contextEngine = new DjContextEngine();
-    private final GeminiTtsClient geminiTtsClient = new GeminiTtsClient();
-    private final VoiceProviderManager voiceManager = new VoiceProviderManager(geminiTtsClient);
+    private final VoiceProviderManager voiceManager = new VoiceProviderManager();
     private final LlmProviderManager llmManager = new LlmProviderManager();
     private final MusicCandidateRetrieval candidateRetrieval = new MusicCandidateRetrieval();
     private final PlaybackQueueController queueController = new PlaybackQueueController();
@@ -86,6 +85,7 @@ public final class DjCore {
         this.appContext = ctx;
         try {
             DjSettings.init(ctx);
+            voiceManager.init(ctx);
             DjSecurity.init(ctx);
             ResourceCostManager.init(ctx);
             this.cacheManager = new DjCacheManager(ctx);
@@ -123,7 +123,7 @@ public final class DjCore {
             initialized = true;
             Log.i(TAG, "PatchLab AI DJ Intelligence 2.0 initialized (enabled=" + DjSettings.isEnabled()
                     + ", brain=" + DjSettings.getBrainPrimaryConfig().name
-                    + ", voice=" + DjSettings.getTtsModel() + "/" + DjSettings.getVoiceName() + ")");
+                    + ", voice=" + DjSettings.getVoiceProvider().labelEs + ")");
         } catch (Throwable t) {
             Log.w(TAG, "init failed safely: " + t.getClass().getSimpleName());
         }
@@ -373,19 +373,21 @@ public final class DjCore {
         });
     }
 
-    public void testVoiceCharonAsync(TextCallback cb) {
+    public void testVoiceAsync(boolean deepgramOnly, TextCallback cb) {
         if (orchestrator == null) {
             if (cb != null) cb.onResult(false, "Motor no inicializado");
             return;
         }
         orchestrator.runDiagnosticAsync(() -> {
-            String sample = DjSettings.getLanguage() == DjSettings.Language.EN
-                    ? "PatchLab AI DJ Intelligence is live <short pause> mixing Charon right over your music."
-                    : "PatchLab AI DJ en vivo <short pause> probando la voz Charon con estilo Signature V4.1 sobre tu música.";
-            GeminiTtsClient.TtsResult res = voiceManager.synthesize(
-                    sample, DjPersonalityEngine.resolveSpeechMetadataStyle(),
-                    DjPersonalityEngine.getActiveVoice(), () -> false
-            );
+            boolean english = DjSettings.getLanguage() == DjSettings.Language.EN;
+            String sample = english ? "This is your PatchLab DJ. The music continues."
+                    : "Aquí está tu DJ de PatchLab. La música sigue.";
+            String language = english ? "en" : "es";
+            GeminiTtsClient.TtsResult res = deepgramOnly
+                    ? voiceManager.synthesizeDeepgram(sample, language, () -> false)
+                    : voiceManager.synthesize(sample, language, () -> false);
+            String provider = deepgramOnly ? "Deepgram" : res.fallbackProvider.isEmpty()
+                    ? DjSettings.getVoiceProvider().labelEs : res.fallbackProvider;
             if (!res.ok) {
                 DjDiagnostics.recordError(res.errorMessage);
                 if (cb != null) cb.onResult(false, res.errorMessage);
@@ -398,7 +400,7 @@ public final class DjCore {
                 if (ok) DjDiagnostics.recordPlayed();
                 if (cb != null) cb.onResult(ok, ok
                         ? "Voz OK (" + res.latencyMs + " ms, " + (res.audioBytes.length / 1024) + " KB · "
-                                + DjSettings.getVoiceName() + ")"
+                                + provider + ")"
                         : "Audio recibido pero fallo en AudioTrack");
             } finally {
                 audioMixer.restoreAfterSpeech(DjSettings.getDuckFadeOutMs());

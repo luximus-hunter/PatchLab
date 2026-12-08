@@ -1,12 +1,13 @@
 package app.patchlab.music.aidj;
 
+import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
 import android.media.MediaDescription;
 import android.media.session.MediaController;
 import android.media.session.MediaSession;
 import android.net.Uri;
-import android.os.Bundle;
+import android.media.session.PlaybackState;
 import android.util.Log;
 
 import java.lang.ref.WeakReference;
@@ -85,8 +86,9 @@ public final class PlaybackQueueController {
 
         public boolean matchesPlayerTrack(DjContextEngine.TrackInfo info) {
             if (info == null) return false;
-            if (queueId >= 0 && info.queueId >= 0 && queueId == info.queueId) return true;
-            if (MusicCandidateRetrieval.isValidVideoId(videoId) && videoId.equals(info.mediaId)) return true;
+            if (MusicCandidateRetrieval.isValidVideoId(videoId)
+                    && MusicCandidateRetrieval.isValidVideoId(info.mediaId)) return videoId.equals(info.mediaId);
+            if (queueId >= 0 && queueId == info.queueId && title.equalsIgnoreCase(info.title)) return true;
             return info.matchesTrack(videoId, title, artist);
         }
 
@@ -272,7 +274,11 @@ public final class PlaybackQueueController {
     /**
      * Backward-compatible replan entrypoint: preserves PLAYING/PLAYED history and replaces only UP_NEXT items.
      */
-    public synchronized void replacePlannedBlock(List<MusicCandidateRetrieval.CandidateTrack> validated) {
+    public synchronized int replacePlannedBlock(List<SessionTrack> tracks) {
+        if (tracks == null || tracks.isEmpty()) return 0;
+        List<SessionTrack> replacement = new ArrayList<>(tracks);
+        replacement.removeIf(track -> isAlreadyPlanned(track, true));
+        if (replacement.isEmpty()) return 0;
         List<SessionTrack> kept = new ArrayList<>();
         seenKeys.clear();
         for (SessionTrack t : sessionTracks) {
@@ -285,7 +291,20 @@ public final class PlaybackQueueController {
         }
         sessionTracks.clear();
         sessionTracks.addAll(kept);
-        appendCandidates(validated);
+        return appendSessionTracksLocked(replacement);
+    }
+
+    synchronized boolean isAlreadyPlanned(SessionTrack candidate, boolean replacing) {
+        String key = candidate.dedupKey();
+        String recording = titleArtistKey(candidate.title, candidate.artist);
+        if (!replacing) return seenKeys.contains(key) || seenKeys.contains(recording);
+        for (SessionTrack track : sessionTracks) {
+            if (track.status == TrackStatus.UP_NEXT || track.status == TrackStatus.FAILED) continue;
+            if (key.equals(track.dedupKey()) || recording.equals(titleArtistKey(track.title, track.artist))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public synchronized void clear() {
@@ -368,6 +387,9 @@ public final class PlaybackQueueController {
         if (!DjSettings.isAllowQueueAutomation()) {
             return new AdvanceResult(false, null, "blocked", "Automatización de cola desactivada en Ajustes");
         }
+        if (pendingAdvanceTrack != null) {
+            return new AdvanceResult(false, pendingAdvanceTrack, "pending", "Ya se está cargando una canción");
+        }
         SessionTrack next = null;
         int nextIdx = -1;
         for (int i = 0; i < sessionTracks.size(); i++) {
@@ -390,7 +412,7 @@ public final class PlaybackQueueController {
 
         AdvanceResult dispatch = dispatchTrackToPlayer(ctx, pending, allowForegroundFallback);
         if (!dispatch.dispatched) {
-            sessionTracks.set(nextIdx, next.withStatus(TrackStatus.FAILED));
+            sessionTracks.set(nextIdx, "deferred".equals(dispatch.methodUsed) ? next : next.withStatus(TrackStatus.FAILED));
             pendingAdvanceTrack = null;
             pendingAdvanceRequestedAtMs = 0L;
         }
@@ -402,53 +424,40 @@ public final class PlaybackQueueController {
         if (mc != null) {
             try {
                 MediaController.TransportControls tc = mc.getTransportControls();
-                // 1. Direct MediaSession queue item jump (100% background & lockscreen safe, zero Activity)
-                if (track.queueId >= 0) {
-                    tc.skipToQueueItem(track.queueId);
-                    Log.i(TAG, "Dispatched via skipToQueueItem(" + track.queueId + "): " + track.title);
-                    return new AdvanceResult(true, track, "skipToQueueItem", "");
-                }
-                // 2. Match against live MediaSession queue (if track is already queued in YTM)
+                // Resolve queue IDs against the live player queue, since IDs can change after opening another mix.
                 List<DjContextEngine.TrackInfo> liveQueue = readLiveMediaSessionQueue();
-                for (int i = 0; i < liveQueue.size(); i++) {
-                    DjContextEngine.TrackInfo qi = liveQueue.get(i);
-                    if (track.matchesPlayerTrack(qi) && qi.queueId >= 0) {
-                        tc.skipToQueueItem(qi.queueId);
-                        Log.i(TAG, "Dispatched via matched queue item(" + qi.queueId + "): " + track.title);
-                        return new AdvanceResult(true, track, "skipToQueueItem_matched", "");
+                for (DjContextEngine.TrackInfo item : liveQueue) {
+                    if (track.matchesPlayerTrack(item) && item.queueId >= 0) {
+                        tc.skipToQueueItem(item.queueId);
+                        return new AdvanceResult(true, track, "skipToQueueItem", "");
                     }
                 }
-                // 3. Verified YouTube Music URI via MusicMediaSessionCallback.onPlayFromUri (background-safe!)
-                if (MusicCandidateRetrieval.isValidVideoId(track.videoId)) {
-                    Uri uri = Uri.parse("https://music.youtube.com/watch?v=" + track.videoId);
-                    Bundle extras = new Bundle();
-                    extras.putBoolean("skip_entitlement_check", true);
-                    tc.playFromUri(uri, extras);
-                    Log.i(TAG, "Dispatched via MediaSession.playFromUri: " + track.title + " (" + track.videoId + ")");
+                PlaybackState state = mc.getPlaybackState();
+                if (MusicCandidateRetrieval.isValidVideoId(track.videoId) && state != null
+                        && (state.getActions() & PlaybackState.ACTION_PLAY_FROM_URI) != 0) {
+                    tc.playFromUri(Uri.parse("https://music.youtube.com/watch?v=" + track.videoId), null);
                     return new AdvanceResult(true, track, "playFromUri", "");
-                }
-                // 4. If this is a player_queue track without queueId, skipToNext
-                if ("player_queue".equals(track.source)) {
-                    tc.skipToNext();
-                    Log.i(TAG, "Dispatched via MediaSession.skipToNext: " + track.title);
-                    return new AdvanceResult(true, track, "skipToNext", "");
                 }
             } catch (Throwable t) {
                 Log.w(TAG, "MediaController dispatch error: " + t.getClass().getSimpleName());
             }
         }
 
-        // 5. Cold-start foreground bootstrap ONLY when explicitly allowed (never in background/lockscreen!)
-        if (allowForegroundFallback && ctx != null && MusicCandidateRetrieval.isValidVideoId(track.videoId)) {
+        // Open the URI in YouTube Music only while its activity can accept foreground launches.
+        ActivityManager.RunningAppProcessInfo process = new ActivityManager.RunningAppProcessInfo();
+        ActivityManager.getMyMemoryState(process);
+        if (process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+                && ctx != null && MusicCandidateRetrieval.isValidVideoId(track.videoId)) {
             if (launchVideoIdInYtm(ctx, track.videoId)) {
                 Log.i(TAG, "Cold-start foreground handoff via ACTION_VIEW: " + track.title);
                 return new AdvanceResult(true, track, "action_view_bootstrap", "");
             }
         }
-        return new AdvanceResult(false, track, "none",
-                mc == null
-                        ? "El reproductor de YouTube Music todavía no ha creado una sesión activa"
-                        : "No se pudo enviar la pista al reproductor");
+        if (!allowForegroundFallback) {
+            return new AdvanceResult(false, track, "deferred",
+                    "Abre YouTube Music para continuar con la mezcla del DJ");
+        }
+        return new AdvanceResult(false, track, "none", "No se pudo abrir la canción en YouTube Music");
     }
 
     /**
@@ -459,7 +468,9 @@ public final class PlaybackQueueController {
     public synchronized boolean confirmPlayerTrackStarted(DjContextEngine.TrackInfo started) {
         if (started == null || !started.isValid()) return false;
 
-        boolean matchedPending = pendingAdvanceTrack != null && pendingAdvanceTrack.matchesPlayerTrack(started);
+        SessionTrack active = getActiveTrack();
+        if (active != null && active.matchesPlayerTrack(started)) return true;
+
         pendingAdvanceTrack = null;
         pendingAdvanceRequestedAtMs = 0L;
 
@@ -468,10 +479,6 @@ public final class PlaybackQueueController {
         for (int i = 0; i < sessionTracks.size(); i++) {
             SessionTrack t = sessionTracks.get(i);
             if (t.status == TrackStatus.PLAYING) {
-                if (t.matchesPlayerTrack(started)) {
-                    // Already active
-                    return true;
-                }
                 sessionTracks.set(i, t.withStatus(TrackStatus.PLAYED));
             } else if (t.status == TrackStatus.PENDING_CONFIRMATION) {
                 if (t.matchesPlayerTrack(started)) {
@@ -501,7 +508,7 @@ public final class PlaybackQueueController {
             seenKeys.add(updated.dedupKey());
             String tak = titleArtistKey(updated.title, updated.artist);
             if (!tak.isEmpty()) seenKeys.add(tak);
-            return matchedPending || true;
+            return true;
         }
 
         // External / user-selected track (e.g. notification skip to another song):

@@ -70,46 +70,14 @@ public final class LlmProviderManager {
         }
     }
 
-    /**
-     * Calls Primary Brain provider and automatically falls back to Secondary Brain provider
-     * when fallback is enabled and Primary fails (HTTP error, timeout, quota, network).
-     */
-    public LlmResult completeWithFallback(
-            String systemPrompt,
-            String userPrompt,
-            boolean expectJson,
-            BooleanSupplier isCancelled
+    public LlmResult completeConfiguredBrain(
+            String systemPrompt, String userPrompt, boolean expectJson, BooleanSupplier isCancelled
     ) {
-        LlmProviderConfig primary = DjSettings.getBrainPrimaryConfig();
-        String primaryKey = DjSecurity.resolveBrainApiKey(primary, false);
-        LlmResult r1 = complete(primary, primaryKey, systemPrompt, userPrompt, expectJson, isCancelled);
-        if (r1.ok || (isCancelled != null && isCancelled.getAsBoolean())) {
-            if (r1.ok) ResourceCostManager.recordBrainUsage(r1.promptTokens, r1.completionTokens);
-            return r1;
-        }
-        if (DjSettings.isBrainFallbackEnabled()) {
-            LlmProviderConfig fb = DjSettings.getBrainFallbackConfig();
-            String fbKey = DjSecurity.resolveBrainApiKey(fb, true);
-            LlmResult r2 = complete(fb, fbKey, systemPrompt, userPrompt, expectJson, isCancelled);
-            if (r2.ok) {
-                ResourceCostManager.recordBrainUsage(r2.promptTokens, r2.completionTokens);
-                return r2;
-            }
-        }
-        // Smart zero-config resilience: if Primary failed and user has a Gemini Voice key saved,
-        // automatically fall back to Google Gemini (gemini-2.5-flash) so the DJ keeps working!
-        String voiceKey = DjSecurity.getSecretInternal(DjSecurity.SLOT_VOICE_KEY);
-        if (voiceKey != null && !voiceKey.isEmpty()
-                && primary.protocol != LlmProviderConfig.Protocol.GOOGLE_GEMINI) {
-            LlmProviderConfig gemFb = LlmProviderConfig.fromPreset(LlmProviderConfig.Preset.GEMINI);
-            gemFb.name = "Gemini Fallback (Auto)";
-            LlmResult rGem = complete(gemFb, voiceKey, systemPrompt, userPrompt, expectJson, isCancelled);
-            if (rGem.ok) {
-                ResourceCostManager.recordBrainUsage(rGem.promptTokens, rGem.completionTokens);
-                return rGem;
-            }
-        }
-        return r1;
+        LlmProviderConfig config = DjSettings.getBrainPrimaryConfig();
+        LlmResult result = complete(config, DjSecurity.resolveBrainApiKey(config, false),
+                systemPrompt, userPrompt, expectJson, isCancelled);
+        if (result.ok) ResourceCostManager.recordBrainUsage(result.promptTokens, result.completionTokens);
+        return result;
     }
 
     public LlmResult complete(
@@ -141,17 +109,6 @@ public final class LlmProviderManager {
                 if (plain.ok) return plain;
                 last = plain;
             }
-            // If OpenRouter :free model hits upstream 429, auto-route via openrouter/free!
-            if (last.httpCode == 429 && cfg.baseUrl != null && cfg.baseUrl.contains("openrouter.ai")
-                    && cfg.modelId != null && cfg.modelId.endsWith(":free")
-                    && !"openrouter/free".equals(cfg.modelId)) {
-                LlmProviderConfig orAuto = LlmProviderConfig.fromJson(cfg.toJson().toString());
-                orAuto.modelId = "openrouter/free";
-                orAuto.name = "OpenRouter (Auto Free)";
-                orAuto.supportsStructuredJson = false;
-                LlmResult routed = executeSingleAttempt(orAuto, apiKey, systemPrompt, userPrompt, false, isCancelled);
-                if (routed.ok) return routed;
-            }
             if (last.httpCode == 400 || last.httpCode == 401 || last.httpCode == 403 || last.httpCode == 404) {
                 return last;
             }
@@ -174,6 +131,7 @@ public final class LlmProviderManager {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(urlStr).openConnection();
+            conn.setInstanceFollowRedirects(false);
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(Math.min(8000, cfg.timeoutMs));
             conn.setReadTimeout(Math.min(10000, cfg.timeoutMs));
@@ -267,14 +225,7 @@ public final class LlmProviderManager {
         msgs.put(new JSONObject().put("role", "user").put("content", usr));
         root.put("messages", msgs);
         root.put("temperature", cfg.temperature);
-        int maxTok = cfg.maxOutputTokens;
-        if (cfg.baseUrl != null && cfg.baseUrl.toLowerCase(java.util.Locale.ROOT).contains("openrouter.ai")) {
-            maxTok = Math.max(1200, maxTok);
-            if (cfg.reasoningEffort == null || cfg.reasoningEffort.isEmpty()) {
-                root.put("reasoning", new JSONObject().put("effort", "low"));
-            }
-        }
-        root.put("max_tokens", maxTok);
+        root.put("max_tokens", cfg.maxOutputTokens);
         if (cfg.topP > 0 && cfg.topP < 1.0) root.put("top_p", cfg.topP);
         if (expectJson && cfg.supportsStructuredJson) {
             root.put("response_format", new JSONObject().put("type", "json_object"));
@@ -346,6 +297,7 @@ public final class LlmProviderManager {
         try {
             JSONObject payload = buildRequestPayload(cfg, systemPrompt, userPrompt, expectJson);
             conn = (HttpURLConnection) new URL(cfg.resolvedEndpointUrl()).openConnection();
+            conn.setInstanceFollowRedirects(false);
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(Math.min(10_000, cfg.timeoutMs));
             conn.setReadTimeout(cfg.timeoutMs);
@@ -490,10 +442,6 @@ public final class LlmProviderManager {
             }
         } else if (cfg.protocol == LlmProviderConfig.Protocol.ANTHROPIC_MESSAGES) {
             conn.setRequestProperty("anthropic-version", "2023-06-01");
-        }
-        if (cfg.baseUrl != null && cfg.baseUrl.toLowerCase(java.util.Locale.ROOT).contains("openrouter.ai")) {
-            conn.setRequestProperty("HTTP-Referer", "https://patchlab.app");
-            conn.setRequestProperty("X-Title", "PatchLab AI DJ");
         }
         if (cfg.extraHeadersJson != null && !cfg.extraHeadersJson.trim().isEmpty() && !"{}".equals(cfg.extraHeadersJson.trim())) {
             try {

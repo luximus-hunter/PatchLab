@@ -337,6 +337,16 @@ public final class DjConsoleSheet {
         nextCard.addView(prefetchReadyTv);
         body.addView(nextCard);
 
+        final LinearLayout mixCard = makeCard(ctx, CARD_SURFACE, BORDER_SUBTLE, dp);
+        final Button mixModeBtn = makeOutlinedBtn(ctx, "", BORDER_SUBTLE, TEXT_PRIMARY, dp, 48);
+        mixCard.addView(mixModeBtn);
+        final EditText promptInput = makeInput(ctx, "Ej.: indie en español para concentrarme", dp);
+        promptInput.setText(DjSettings.getCustomSessionPrompt());
+        mixCard.addView(promptInput);
+        final Button updateMixBtn = makeSolidBtn(ctx, "Actualizar mezcla", CONTROL_SURFACE, TEXT_PRIMARY, dp, 48);
+        mixCard.addView(updateMixBtn);
+        body.addView(mixCard);
+
         // 4. WIDE PRIMARY ACTION (gradient turquoise) + SECONDARY "Terminar sesión"
         final Button primaryBtn = makeGradientPrimaryBtn(ctx, "Iniciar sesión DJ", dp, 52);
         primaryBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
@@ -443,33 +453,13 @@ public final class DjConsoleSheet {
         // 7. COLLAPSIBLE SECONDARY SECTION (Advanced options, Custom AI Session, 13 feedback controls, Diagnostics)
         final boolean[] advancedOpen = new boolean[] { false };
         final Button advancedToggleBtn = makeOutlinedBtn(
-                ctx, "Opciones avanzadas, diagnóstico y feedback  ▾", BORDER_SUBTLE, TEXT_SECONDARY, dp, 48);
+                ctx, "Comentarios y diagnóstico  ▾", BORDER_SUBTLE, TEXT_SECONDARY, dp, 48);
         body.addView(advancedToggleBtn);
 
         final LinearLayout advancedContainer = makeCard(ctx, CARD_SURFACE, BORDER_SUBTLE, dp);
         advancedContainer.setVisibility(View.GONE);
 
-        advancedContainer.addView(makeKicker(ctx, "SESIÓN AI PERSONALIZADA", ACCENT_TURQUOISE));
-        final EditText promptInput = makeInput(ctx, "Ej: música nocturna relajada para programar", dp);
-        promptInput.setText(DjSettings.getCustomSessionPrompt());
-        LinearLayout.LayoutParams piLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        piLp.topMargin = (int) (6 * dp);
-        promptInput.setLayoutParams(piLp);
-        advancedContainer.addView(promptInput);
-
-        Button customSessionBtn = makeSolidBtn(ctx, "Aplicar prompt a la sesión", CONTROL_SURFACE, TEXT_PRIMARY, dp, 44);
-        customSessionBtn.setOnClickListener(v -> {
-            String p = promptInput.getText().toString().trim();
-            showInlineStatus(inlineFeedbackTv, "Preparando sesión personalizada…");
-            core.startCustomAiSessionAsync(p, (ok, msg) -> main.post(() -> {
-                showInlineStatus(inlineFeedbackTv, msg);
-                Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show();
-            }));
-        });
-        advancedContainer.addView(customSessionBtn);
-
-        TextView fbHeader = makeKicker(ctx, "FEEDBACK AL DJ (13 CONTROLES)", TEXT_SECONDARY);
+        TextView fbHeader = makeKicker(ctx, "COMENTARIOS PARA EL DJ", TEXT_SECONDARY);
         fbHeader.setPadding(0, (int) (12 * dp), 0, (int) (6 * dp));
         advancedContainer.addView(fbHeader);
 
@@ -511,7 +501,7 @@ public final class DjConsoleSheet {
             advancedContainer.setVisibility(advancedOpen[0] ? View.VISIBLE : View.GONE);
             advancedToggleBtn.setText(advancedOpen[0]
                     ? "Opciones avanzadas, diagnóstico y feedback  ▴"
-                    : "Opciones avanzadas, diagnóstico y feedback  ▾");
+                    : "Comentarios y diagnóstico  ▾");
             if (advancedOpen[0]) {
                 diagSummaryTv.setText(DjDiagnostics.buildSummary(
                         core.getStateMachine(), core.getAudioMixer(), core.getCacheManager(),
@@ -582,7 +572,7 @@ public final class DjConsoleSheet {
                             isSpeaking ? ACCENT_TURQUOISE : BORDER_SUBTLE, dp);
                 }
                 if (isSpeaking) {
-                    nowKickerTv.setText("DJ HABLANDO · " + DjSettings.getVoiceName().toUpperCase(Locale.ROOT));
+                    nowKickerTv.setText("DJ HABLANDO");
                     onAirPill.setVisibility(View.VISIBLE);
                     djArtView.setOnAirMode(true);
                     djArtView.setVisibility(View.VISIBLE);
@@ -697,6 +687,14 @@ public final class DjConsoleSheet {
                     endSessionBtn.setVisibility(View.GONE);
                 }
 
+                DjSettings.MusicMode mode = DjSettings.getMusicMode();
+                mixModeBtn.setText("Mezcla: " + mode.labelEs + "  ▾");
+                promptInput.setVisibility(mode == DjSettings.MusicMode.CUSTOM_AI_SESSION ? View.VISIBLE : View.GONE);
+                updateMixBtn.setVisibility(snap != null && snap.sessionActive
+                        && mode == DjSettings.MusicMode.CUSTOM_AI_SESSION ? View.VISIBLE : View.GONE);
+                mixModeBtn.setEnabled(status != DjOrchestrator.SessionStatus.PREPARING);
+                updateMixBtn.setEnabled(!preparing);
+
                 // 6. Sync sliders ONLY when user is not dragging them
                 if (!draggingVoice[0]) {
                     int vp = DjSettings.getDjVoicePercent();
@@ -731,6 +729,36 @@ public final class DjConsoleSheet {
             }
         };
 
+        DjSettings.MusicMode[] modes = DjSettings.MusicMode.values();
+        String[] mixNames = new String[modes.length];
+        for (int i = 0; i < modes.length; i++) mixNames[i] = modes[i].labelEs;
+        mixModeBtn.setOnClickListener(v -> new AlertDialog.Builder(ctx)
+                .setTitle("Elige una mezcla")
+                .setSingleChoiceItems(mixNames, DjSettings.getMusicMode().ordinal(), (picker, which) -> {
+                    DjSettings.MusicMode selected = modes[which];
+                    DjSettings.setMusicMode(selected);
+                    picker.dismiss();
+                    if (orch != null && selected != DjSettings.MusicMode.CUSTOM_AI_SESSION) {
+                        orch.requestReplanAsync("mix_mode_changed");
+                    }
+                    applyLiveUi.run();
+                })
+                .setNegativeButton("Cancelar", null)
+                .show());
+
+        DjCore.TextCallback mixResult = (ok, msg) -> main.post(() -> {
+            showInlineStatus(inlineFeedbackTv, msg);
+            applyLiveUi.run();
+        });
+        Runnable startMix = () -> {
+            if (DjSettings.getMusicMode() == DjSettings.MusicMode.CUSTOM_AI_SESSION) {
+                core.startCustomAiSessionAsync(promptInput.getText().toString(), mixResult);
+            } else {
+                core.startDjSessionAsync(mixResult);
+            }
+        };
+        updateMixBtn.setOnClickListener(v -> core.startCustomAiSessionAsync(promptInput.getText().toString(), mixResult));
+
         // Button Handlers
         primaryBtn.setOnClickListener(v -> {
             DjOrchestrator.SessionStatus st = orch != null ? orch.getSessionStatus() : DjOrchestrator.SessionStatus.INACTIVE;
@@ -740,19 +768,13 @@ public final class DjConsoleSheet {
                 core.resumeDjSession();
             } else {
                 showInlineStatus(inlineFeedbackTv, "Preparando mezcla…");
-                core.startDjSessionAsync((ok, msg) -> main.post(() -> {
-                    showInlineStatus(inlineFeedbackTv, msg);
-                    applyLiveUi.run();
-                }));
+                startMix.run();
             }
         });
 
         errorRetryBtn.setOnClickListener(v -> {
             showInlineStatus(inlineFeedbackTv, "Reintentando preparación de mezcla…");
-            core.startDjSessionAsync((ok, msg) -> main.post(() -> {
-                showInlineStatus(inlineFeedbackTv, msg);
-                applyLiveUi.run();
-            }));
+            startMix.run();
         });
 
         endSessionBtn.setOnClickListener(v -> {

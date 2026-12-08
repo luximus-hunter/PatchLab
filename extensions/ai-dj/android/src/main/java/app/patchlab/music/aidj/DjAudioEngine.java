@@ -47,11 +47,15 @@ public final class DjAudioEngine {
         return track != null && ownTracks.contains(track);
     }
 
+    static boolean isWav(byte[] raw) {
+        return raw != null && raw.length >= 44 && raw[0] == 'R' && raw[1] == 'I' && raw[2] == 'F' && raw[3] == 'F'
+                && raw[8] == 'W' && raw[9] == 'A' && raw[10] == 'V' && raw[11] == 'E';
+    }
+
     public static DecodedPcm decodeAudio(byte[] raw, String mimeType) {
         if (raw == null || raw.length < 64) return null;
 
-        if (raw.length >= 44 && raw[0] == 'R' && raw[1] == 'I' && raw[2] == 'F' && raw[3] == 'F'
-                && raw[8] == 'W' && raw[9] == 'A' && raw[10] == 'V' && raw[11] == 'E') {
+        if (isWav(raw)) {
             int sampleRate = 24000;
             int channels = 1;
             int bitsPerSample = 16;

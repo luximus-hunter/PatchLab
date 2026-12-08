@@ -29,6 +29,8 @@ public final class DjSecurity {
     private static final int GCM_TAG_BITS = 128;
 
     public static final String SLOT_VOICE_KEY = "gemini_api_key"; // backward compatible with v1
+    public static final String SLOT_DEEPGRAM_VOICE_KEY = "deepgram_voice_api_key";
+    public static final String SLOT_CUSTOM_VOICE_KEY = "custom_voice_api_key";
     public static final String SLOT_BRAIN_PRIMARY_KEY = "brain_primary_api_key";
     public static final String SLOT_BRAIN_FALLBACK_KEY = "brain_fallback_api_key";
 
@@ -151,29 +153,8 @@ public final class DjSecurity {
     public static void deleteApiKey() { deleteSecret(SLOT_VOICE_KEY); }
     public static String getMaskedApiKey() { return getMaskedSecret(SLOT_VOICE_KEY); }
 
-    /**
-     * Resolves effective Voice Engine API key (uses Voice slot, or shares Brain Primary key if opted in).
-     */
-    public static String resolveVoiceApiKey() {
-        String own = getSecretInternal(SLOT_VOICE_KEY);
-        if (own != null && !own.isEmpty()) return own;
-        if (DjSettings.isShareBrainKeyForVoice()) {
-            return getSecretInternal(SLOT_BRAIN_PRIMARY_KEY);
-        }
-        return null;
-    }
-
-    /**
-     * Resolves effective Brain Primary API key (uses Brain slot, or falls back to Voice key when provider is Gemini).
-     */
     public static String resolveBrainApiKey(LlmProviderConfig cfg, boolean isFallback) {
-        String slot = isFallback ? SLOT_BRAIN_FALLBACK_KEY : SLOT_BRAIN_PRIMARY_KEY;
-        String key = getSecretInternal(slot);
-        if (key != null && !key.isEmpty()) return key;
-        if (!isFallback && cfg != null && cfg.protocol == LlmProviderConfig.Protocol.GOOGLE_GEMINI) {
-            return getSecretInternal(SLOT_VOICE_KEY);
-        }
-        return null;
+        return getSecretInternal(isFallback ? SLOT_BRAIN_FALLBACK_KEY : SLOT_BRAIN_PRIMARY_KEY);
     }
 
     /**
@@ -189,6 +170,9 @@ public final class DjSecurity {
             String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
             String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
             if (host.isEmpty()) return "Host inválido en URL";
+            if (uri.getUserInfo() != null || uri.getFragment() != null) {
+                return "La URL no debe incluir credenciales ni fragmentos";
+            }
             if ("https".equals(scheme)) return null;
             if ("http".equals(scheme)) {
                 if (!allowLocalHttp) {
@@ -203,21 +187,37 @@ public final class DjSecurity {
         }
     }
 
+    static boolean sameEndpointOrigin(String first, String second) {
+        try {
+            URI a = new URI(first);
+            URI b = new URI(second);
+            return a.getScheme().equalsIgnoreCase(b.getScheme())
+                    && a.getHost().equalsIgnoreCase(b.getHost())
+                    && endpointPort(a) == endpointPort(b);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static int endpointPort(URI uri) {
+        return uri.getPort() >= 0 ? uri.getPort() : ("https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80);
+    }
+
     public static boolean isLocalOrLanHost(String host) {
         if (host == null || host.isEmpty()) return false;
         String h = host.toLowerCase(Locale.ROOT);
-        if ("localhost".equals(h) || "127.0.0.1".equals(h) || "::1".equals(h) || "10.0.2.2".equals(h)) return true;
-        if (h.endsWith(".local") || h.startsWith("10.") || h.startsWith("192.168.")) return true;
-        if (h.startsWith("172.")) {
-            String[] p = h.split("\\.");
-            if (p.length >= 2) {
-                try {
-                    int sec = Integer.parseInt(p[1]);
-                    return sec >= 16 && sec <= 31;
-                } catch (NumberFormatException ignored) {}
-            }
+        if ("localhost".equals(h) || "127.0.0.1".equals(h) || "::1".equals(h) || "[::1]".equals(h)
+                || h.endsWith(".local")) return true;
+        String[] octets = h.split("\\.", -1);
+        if (octets.length != 4) return false;
+        int[] address = new int[4];
+        for (int i = 0; i < octets.length; i++) {
+            if (!octets[i].matches("[0-9]{1,3}")) return false;
+            address[i] = Integer.parseInt(octets[i]);
+            if (address[i] > 255) return false;
         }
-        return false;
+        return address[0] == 10 || (address[0] == 192 && address[1] == 168)
+                || (address[0] == 172 && address[1] >= 16 && address[1] <= 31);
     }
 
     public static String redactText(String text) {
