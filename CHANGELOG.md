@@ -1,3 +1,9 @@
+## [0.27.0](https://github.com/stivencop-lab/PatchLab/compare/v0.26.2...v0.27.0) (2026-12-08)
+
+### ✨ New Features
+
+* **music:** Slate+Mint DJ UI redesign, strict ES lock, energetic Deepgram & studio DSP cabin ([#41](https://github.com/stivencop-lab/PatchLab/issues/41)) ([0d1a486](https://github.com/stivencop-lab/PatchLab/commit/0d1a48656877da4b33b45faa39d24915436557ac))
+
 ## [0.26.2](https://github.com/stivencop-lab/PatchLab/compare/v0.26.1...v0.26.2) (2026-12-08)
 
 ### 🐛 Bug Fixes
