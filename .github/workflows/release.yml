@@ -1,11 +1,10 @@
 name: Release
 
-# Semantic release, as in Morphe's template: main publishes stable releases and dev publishes
-# pre-releases. Signing is optional; the release is signed only if MORPHE_SIGNING_KEY is set.
+# Semantic release, as in Morphe's own repo: only pushes to main publish a release. Signing is optional; the release is signed only if MORPHE_SIGNING_KEY is set.
 on:
   workflow_dispatch:
   push:
-    branches: [main, dev]
+    branches: [main]
 
 jobs:
   release:
