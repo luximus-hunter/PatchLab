@@ -54,7 +54,8 @@ val downloadPatch = patch(
                 """
                     invoke-static {}, $PLAYER_CONTROLLER_DESCRIPTOR->getActiveActivity()Landroid/app/Activity;
                     move-result-object v0
-                    invoke-static { v0, p0 }, $DOWNLOADS_ENGINE_DESCRIPTOR->show(Landroid/app/Activity;Ljava/lang/String;)Z
+                    # p0 = this (Lnyp;), p1 = videoId String
+                    invoke-static { v0, p1 }, $DOWNLOADS_ENGINE_DESCRIPTOR->show(Landroid/app/Activity;Ljava/lang/String;)Z
                     move-result v1
                     if-eqz v1, :patchlab_native_download
                     return-void
