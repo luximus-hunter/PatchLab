@@ -57,7 +57,11 @@ mapfile -t JAVA_FILES < <(find "${JAVA_SRC}" -name '*.java' | sort)
 echo "[1/2] Compiling ${#JAVA_FILES[@]} PatchLab YouTube Java extension files -> classes.dex (min-api 26)..."
 javac --release 11 -encoding UTF-8 -cp "${ANDROID_JAR}:${ANDROIDX_CLASSPATH}" -d "${BUILD_TMP}/classes" "${JAVA_FILES[@]}"
 mapfile -t CLASS_FILES < <(find "${BUILD_TMP}/classes" -name '*.class' | sort)
-"${D8_BIN}" --min-api 26 --lib "${ANDROID_JAR}" --classpath "${ANDROIDX_CLASSPATH}" --output "${BUILD_TMP}/dex" "${CLASS_FILES[@]}"
+D8_CLASSPATH_ARGS=()
+for jar in "${ANDROIDX_JARS[@]}"; do
+  D8_CLASSPATH_ARGS+=(--classpath "${jar}")
+done
+"${D8_BIN}" --min-api 26 --lib "${ANDROID_JAR}" "${D8_CLASSPATH_ARGS[@]}" --output "${BUILD_TMP}/dex" "${CLASS_FILES[@]}"
 cp "${BUILD_TMP}/dex/classes.dex" "${RES_OUT}/patchlab-youtube-ext.dex"
 base64 -w 0 "${BUILD_TMP}/dex/classes.dex" > "${RES_OUT}/patchlab-youtube-ext.dex.b64"
 
