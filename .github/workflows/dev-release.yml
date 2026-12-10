@@ -1,10 +1,12 @@
 name: Dev release
 
 # Builds the patch bundle from a branch and publishes it as a GitHub pre-release, so it can be
-# tested in Morphe Manager with its pre-release toggle. Called by the upstream sync workflow, and
-# can be run by hand for any branch.
+# tested in Morphe Manager with its pre-release toggle. Runs on pushes to the testing branch, when
+# the upstream sync builds a branch, and when started by hand for any branch.
 
 on:
+  push:
+    branches: [optimisations-addon]
   workflow_call:
     inputs:
       ref:
@@ -23,18 +25,20 @@ permissions:
   contents: write
 
 concurrency:
-  group: dev-release-${{ inputs.ref }}
+  group: dev-release-${{ inputs.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   build:
     name: Build and publish dev release
     runs-on: ubuntu-latest
+    env:
+      BUILD_REF: ${{ inputs.ref || github.ref_name }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ env.BUILD_REF }}
           fetch-depth: 0
 
       - name: Setup Java
@@ -69,12 +73,14 @@ jobs:
           set -euo pipefail
           bundle="$(ls patches/build/libs/patches-*.mpp | grep -v -E 'sources|javadoc' | head -n 1)"
           sha="$(git rev-parse --short=7 HEAD)"
-          branch_slug="$(echo "${{ inputs.ref }}" | tr '/' '-' | tr -cd 'A-Za-z0-9._-')"
+          branch_slug="$(echo "${BUILD_REF}" | tr '/' '-' | tr -cd 'A-Za-z0-9._-')"
           tag="dev-${branch_slug}-${sha}"
+          # A re-run of the same commit replaces its earlier pre-release.
+          gh release delete "${tag}" --repo "${GITHUB_REPOSITORY}" --yes --cleanup-tag 2>/dev/null || true
           gh release create "${tag}" "${bundle}" \
             --repo "${GITHUB_REPOSITORY}" \
             --target "$(git rev-parse HEAD)" \
             --prerelease \
-            --title "Dev build of ${{ inputs.ref }} (${sha})" \
-            --notes "Built from \`${{ inputs.ref }}\` at ${sha}. For testing; not reviewed for release."
+            --title "Dev build of ${BUILD_REF} (${sha})" \
+            --notes "Built from \`${BUILD_REF}\` at ${sha}. For testing; not reviewed for release."
           echo "Published ${tag}" >> "$GITHUB_STEP_SUMMARY"
