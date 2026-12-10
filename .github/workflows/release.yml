@@ -1,9 +1,11 @@
 name: Release
 
-# Manual only in this fork: dev builds are published by the Dev release workflow instead, and a
-# stable release needs the Morphe signing key, which this fork does not have.
+# Semantic release, as in Morphe's template: main publishes stable releases and dev publishes
+# pre-releases. Signing is optional; the release is signed only if MORPHE_SIGNING_KEY is set.
 on:
   workflow_dispatch:
+  push:
+    branches: [main, dev]
 
 jobs:
   release:
