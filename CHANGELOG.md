@@ -1,3 +1,9 @@
+## [0.30.3](https://github.com/stivencop-lab/PatchLab/compare/v0.30.2...v0.30.3) (2026-12-10)
+
+### 🐛 Bug Fixes
+
+* **youtube:** refresh expired stream URLs instead of failing the download ([5b8c89a](https://github.com/stivencop-lab/PatchLab/commit/5b8c89a9eb4ada9ff0d2bbc319019dedc064df31))
+
 ## [0.30.2](https://github.com/stivencop-lab/PatchLab/compare/v0.30.1...v0.30.2) (2026-12-10)
 
 ### 🐛 Bug Fixes
