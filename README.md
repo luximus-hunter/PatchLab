@@ -31,16 +31,11 @@ PatchLab is an independent community project. It is not affiliated with Morphe o
 The list below is generated from the current release and will grow as new apps and patches are added.
 
 <!-- PATCHES_START -->
-> **[v0.30.1](https://github.com/stivencop-lab/PatchLab/releases/tag/v0.30.1)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**122 patches** across **6 apps**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
+> **[v1.0.0](https://github.com/luximus-hunter/PatchLab/releases/tag/v1.0.0)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**6 patches** across **1 apps**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
 | # | App | Patches | Version | Package |
 |---|---|---|---|---|
-| 1 | [**Ditu**](PATCHES.md#ditu-comcaracolstreaming) | 7 | `2.8.1` | [`com.caracol.streaming`](https://play.google.com/store/apps/details?id=com.caracol.streaming) |
-| 2 | [**Obsidian**](PATCHES.md#obsidian-mdobsidian) | 56 | `1.15.1` | [`md.obsidian`](https://play.google.com/store/apps/details?id=md.obsidian) |
-| 3 | [**TV Colombia Play**](PATCHES.md#tv-colombia-play-colombiatvplus) | 3 | `1016` | [`colombia.tv.plus`](https://play.google.com/store/apps/details?id=colombia.tv.plus) |
-| 4 | [**ViX**](PATCHES.md#vix-comunivisionprendetv) | 11 | `4.53.0_mobile` | [`com.univision.prendetv`](https://play.google.com/store/apps/details?id=com.univision.prendetv) |
-| 5 | [**YouTube**](PATCHES.md#youtube-comgoogleandroidyoutube) | 29 | `21.49.124`, `21.46.524`, `21.46.523` | [`com.google.android.youtube`](https://play.google.com/store/apps/details?id=com.google.android.youtube) |
-| 6 | [**YouTube Music**](PATCHES.md#youtube-music-comgoogleandroidappsyoutubemusic) | 16 | `9.47.53` | [`com.google.android.apps.youtube.music`](https://play.google.com/store/apps/details?id=com.google.android.apps.youtube.music) |
+| 1 | [**YouTube**](PATCHES.md#youtube-comgoogleandroidyoutube) | 6 | `experimental 21.47.483`, `experimental 21.46.524`, `experimental 21.45.90`, `21.35.448`, `21.30.216`, `21.28.208`, `21.23.492`, `20.26.46` | [`com.google.android.youtube`](https://play.google.com/store/apps/details?id=com.google.android.youtube) |
 <!-- PATCHES_END -->
 
 Each patch is intended for the versions and original signing certificates listed in its compatibility details. Other versions or distributions may not work.
