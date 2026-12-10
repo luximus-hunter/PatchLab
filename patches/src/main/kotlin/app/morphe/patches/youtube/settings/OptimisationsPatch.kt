@@ -24,6 +24,9 @@ private const val ADD_ON_PREFERENCES_FILE_PATH = "morphe_addon_prefs.xml"
 private const val OPTIMISATIONS_ADD_ON_XML = """<?xml version="1.0" encoding="utf-8"?>
 <morphe-add-on-preferences>
     <screen>
+        <app.morphe.extension.youtube.settings.preference.YouTubeSettingsGroupCategory
+            android:key="patchlab_group"
+            android:title="PatchLab">
         <PreferenceScreen
             android:key="patchlab_optimisations_screen"
             android:title="Optimisations"
@@ -49,6 +52,7 @@ private const val OPTIMISATIONS_ADD_ON_XML = """<?xml version="1.0" encoding="ut
                 android:summary="Adjusts video buffer size separately for Wi-Fi and mobile data."
                 android:defaultValue="true" />
         </PreferenceScreen>
+        </app.morphe.extension.youtube.settings.preference.YouTubeSettingsGroupCategory>
     </screen>
 </morphe-add-on-preferences>
 """
