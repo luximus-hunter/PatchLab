@@ -157,6 +157,16 @@ public final class RydEngine {
         }
     };
 
+    // Reusable ThreadLocal Paint for Yoga text measurement (avoids per-node Paint allocation on layout thread)
+    private static final ThreadLocal<Paint> YOGA_MEASURE_PAINT = new ThreadLocal<Paint>() {
+        @Override
+        protected Paint initialValue() {
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setTypeface(COUNT_TYPEFACE);
+            return p;
+        }
+    };
+
     private static volatile long rateLimitedUntilElapsedMs = 0L;
     private static volatile WeakReference<Activity> hostActivityRef = new WeakReference<Activity>(null);
     private static volatile long lastOfficialLikes = -1L;
@@ -277,8 +287,11 @@ public final class RydEngine {
                 }
             }
 
-            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-            p.setTypeface(COUNT_TYPEFACE);
+            Paint p = YOGA_MEASURE_PAINT.get();
+            if (p == null) {
+                p = new Paint(Paint.ANTI_ALIAS_FLAG);
+                p.setTypeface(COUNT_TYPEFACE);
+            }
             p.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, BESIDE_TEXT_SP, dm));
 
             float startGap = exactDp(8f, dm);
@@ -433,7 +446,8 @@ public final class RydEngine {
     private static String buildDislikeDisplayText(boolean allowPercent) {
         String activeId = ACTIVE_VIDEO_ID.get();
         if (activeId == null) return null;
-        VoteData data = getCachedValid(activeId);
+        // Hot path (Canvas.draw / Yoga layout): read ONLY in-memory cache (zero SharedPreferences I/O)
+        VoteData data = getMemCachedValid(activeId);
         if (data == null) return null;
         if (!data.available || data.dislikes < 0) return "\u2014";
 
@@ -499,7 +513,7 @@ public final class RydEngine {
                 if (!beside && text.length() > 6) {
                     // Compact square button: use abbreviated format so it fits neatly under the icon
                     String activeId = ACTIVE_VIDEO_ID.get();
-                    VoteData data = activeId != null ? getCachedValid(activeId) : null;
+                    VoteData data = activeId != null ? getMemCachedValid(activeId) : null;
                     if (data != null && data.available && data.dislikes >= 0) {
                         text = formatCount(data.dislikes, false);
                     }
@@ -531,7 +545,7 @@ public final class RydEngine {
                 // Optional subtle 2dp hairline along the bottom of the button ONLY when explicitly enabled in Settings
                 if (PatchLabPrefs.isRydShowRatioBar()) {
                     String activeId = ACTIVE_VIDEO_ID.get();
-                    VoteData data = activeId != null ? getCachedValid(activeId) : null;
+                    VoteData data = activeId != null ? getMemCachedValid(activeId) : null;
                     if (data != null && data.available) {
                         long officialOverride = activeId.equals(lastOfficialLikesVideoId) ? lastOfficialLikes : -1L;
                         double pct = data.approvalPercent(officialOverride);
@@ -794,17 +808,44 @@ public final class RydEngine {
         return MEM_CACHE.size();
     }
 
+    /** Trims expired entries (and excess entries under memory pressure) without touching active video. */
+    public static void trimMemoryCache() {
+        long ttl = getTtlMs();
+        long now = System.currentTimeMillis();
+        String active = ACTIVE_VIDEO_ID.get();
+        for (java.util.Map.Entry<String, VoteData> e : MEM_CACHE.entrySet()) {
+            VoteData v = e.getValue();
+            if (v == null || (now - v.fetchedAtWallMs) > ttl) {
+                MEM_CACHE.remove(e.getKey());
+            }
+        }
+        if (MEM_CACHE.size() > 32) {
+            VoteData keep = active != null ? MEM_CACHE.get(active) : null;
+            MEM_CACHE.clear();
+            if (active != null && keep != null) {
+                MEM_CACHE.put(active, keep);
+            }
+        }
+    }
+
+    private static VoteData getMemCachedValid(String videoId) {
+        if (videoId == null) return null;
+        VoteData mem = MEM_CACHE.get(videoId);
+        if (mem != null && (System.currentTimeMillis() - mem.fetchedAtWallMs) <= getTtlMs()) {
+            return mem;
+        }
+        return null;
+    }
+
     private static long getTtlMs() {
         return PatchLabPrefs.getRydCacheTtlMin() * 60_000L;
     }
 
     private static VoteData getCachedValid(String videoId) {
+        VoteData mem = getMemCachedValid(videoId);
+        if (mem != null) return mem;
         long ttl = getTtlMs();
         long now = System.currentTimeMillis();
-        VoteData mem = MEM_CACHE.get(videoId);
-        if (mem != null && (now - mem.fetchedAtWallMs) <= ttl) {
-            return mem;
-        }
         try {
             Context ctx = PatchLabPrefs.getAppContext();
             if (ctx != null) {
@@ -835,7 +876,7 @@ public final class RydEngine {
 
     private static void putCache(String videoId, VoteData data) {
         if (MEM_CACHE.size() >= MAX_MEM_CACHE) {
-            MEM_CACHE.clear();
+            trimMemoryCache();
         }
         MEM_CACHE.put(videoId, data);
         try {
