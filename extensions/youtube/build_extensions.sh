@@ -27,11 +27,30 @@ trap 'rm -rf "${BUILD_TMP}"' EXIT
 
 mkdir -p "${BUILD_TMP}/classes" "${BUILD_TMP}/dex" "${RES_OUT}"
 
+# androidx classes the extension extends (PatchLabSwitchPreference). They are compile-time only:
+# the YouTube app already contains them at runtime, so they are not put into the DEX.
+ANDROIDX_JARS=()
+fetch_androidx_jar() {
+  local artifact="$1" version="$2"
+  local group_path="androidx/${artifact}"
+  local aar="${BUILD_TMP}/${artifact}-${version}.aar"
+  local jar_dir="${BUILD_TMP}/androidx-${artifact}"
+  curl -fsSL -o "${aar}" \
+    "https://dl.google.com/dl/android/maven2/${group_path}/${artifact}/${version}/${artifact}-${version}.aar"
+  mkdir -p "${jar_dir}"
+  unzip -q -o "${aar}" classes.jar -d "${jar_dir}"
+  ANDROIDX_JARS+=("${jar_dir}/classes.jar")
+}
+fetch_androidx_jar preference 1.2.1
+fetch_androidx_jar core 1.13.1
+fetch_androidx_jar annotation 1.8.2
+ANDROIDX_CLASSPATH="$(IFS=:; echo "${ANDROIDX_JARS[*]}")"
+
 mapfile -t JAVA_FILES < <(find "${JAVA_SRC}" -name '*.java' | sort)
 echo "[1/2] Compiling ${#JAVA_FILES[@]} PatchLab YouTube Java extension files -> classes.dex (min-api 26)..."
-javac --release 11 -encoding UTF-8 -cp "${ANDROID_JAR}" -d "${BUILD_TMP}/classes" "${JAVA_FILES[@]}"
+javac --release 11 -encoding UTF-8 -cp "${ANDROID_JAR}:${ANDROIDX_CLASSPATH}" -d "${BUILD_TMP}/classes" "${JAVA_FILES[@]}"
 mapfile -t CLASS_FILES < <(find "${BUILD_TMP}/classes" -name '*.class' | sort)
-"${D8_BIN}" --min-api 26 --lib "${ANDROID_JAR}" --output "${BUILD_TMP}/dex" "${CLASS_FILES[@]}"
+"${D8_BIN}" --min-api 26 --lib "${ANDROID_JAR}" --classpath "${ANDROIDX_CLASSPATH}" --output "${BUILD_TMP}/dex" "${CLASS_FILES[@]}"
 cp "${BUILD_TMP}/dex/classes.dex" "${RES_OUT}/patchlab-youtube-ext.dex"
 base64 -w 0 "${BUILD_TMP}/dex/classes.dex" > "${RES_OUT}/patchlab-youtube-ext.dex.b64"
 

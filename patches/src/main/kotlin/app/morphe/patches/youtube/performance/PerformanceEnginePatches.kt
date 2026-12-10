@@ -6,7 +6,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
-import app.morphe.patches.shared.compat.AppCompatibilities
+import app.morphe.patches.youtube.shared.Constants
 import app.morphe.patches.youtube.settings.patchLabSettingsPatch
 import app.morphe.patches.youtube.settings.registerInstalledPatchKey
 import app.morphe.util.addInstructions
@@ -75,7 +75,7 @@ val memoryOptimizationPatch = patch(
     default = true,
 ) {
     category("Performance")
-    compatibleWith(*AppCompatibilities.youtube())
+    compatibleWith(Constants.COMPATIBILITY_YOUTUBE)
     dependsOn(patchLabSettingsPatch)
 
     execute {
@@ -107,7 +107,7 @@ val cpuAndBatteryOptimizationPatch = patch(
     default = true,
 ) {
     category("Performance")
-    compatibleWith(*AppCompatibilities.youtube())
+    compatibleWith(Constants.COMPATIBILITY_YOUTUBE)
     dependsOn(patchLabSettingsPatch)
 
     execute {
@@ -123,7 +123,7 @@ val networkOptimizationPatch = patch(
     default = true,
 ) {
     category("Performance")
-    compatibleWith(*AppCompatibilities.youtube())
+    compatibleWith(Constants.COMPATIBILITY_YOUTUBE)
     dependsOn(patchLabSettingsPatch)
 
     execute {
@@ -177,7 +177,7 @@ val smartBufferPatch = patch(
     default = true,
 ) {
     category("Performance")
-    compatibleWith(*AppCompatibilities.youtube())
+    compatibleWith(Constants.COMPATIBILITY_YOUTUBE)
     dependsOn(patchLabSettingsPatch)
 
     execute {

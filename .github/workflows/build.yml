@@ -37,8 +37,6 @@ jobs:
 
       - name: Build native Android DEX extensions
         run: |
-          bash extensions/obsidian/build_extensions.sh
-          bash extensions/ai-dj/build_extensions.sh
           bash extensions/youtube/build_extensions.sh
 
       - name: Build patches

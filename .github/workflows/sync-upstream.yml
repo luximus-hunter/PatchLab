@@ -1,0 +1,140 @@
+name: Sync upstream
+
+# Follows stivencop-lab/PatchLab. When upstream has new commits, they are merged into the
+# `sync/upstream` branch on top of this fork's main, Morphe's YouTube compatibility is applied, and
+# the branch is built and published as a dev pre-release. Nothing is merged into main automatically:
+# review the dev release, then merge `sync/upstream` into main yourself. A PR to main is opened only
+# when the merge or the build fails.
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_URL: https://github.com/stivencop-lab/PatchLab
+  SYNC_BRANCH: sync/upstream
+  # Morphe's YouTube version list. Copied unchanged, so this fork supports exactly the versions Morphe does.
+  MORPHE_COMPAT_URL: https://raw.githubusercontent.com/MorpheApp/morphe-patches/main/patches/src/main/kotlin/app/morphe/patches/youtube/shared/Constants.kt
+  COMPAT_PATH: patches/src/main/kotlin/app/morphe/patches/youtube/shared/Constants.kt
+
+jobs:
+  check:
+    name: Check for upstream changes
+    runs-on: ubuntu-latest
+    outputs:
+      update: ${{ steps.check.outputs.update }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Compare with the sync branch
+        id: check
+        run: |
+          git remote add upstream "${UPSTREAM_URL}"
+          git fetch --quiet upstream main
+          if git rev-parse --verify --quiet "origin/${SYNC_BRANCH}" >/dev/null \
+             && git merge-base --is-ancestor upstream/main "origin/${SYNC_BRANCH}"; then
+            echo "Upstream is already merged into ${SYNC_BRANCH}."
+            echo "update=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Upstream has changes to sync."
+            echo "update=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  sync:
+    name: Merge upstream and apply Morphe compatibility
+    needs: check
+    if: needs.check.outputs.update == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      merged: ${{ steps.merge.outputs.merged }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Merge upstream into the sync branch
+        id: merge
+        run: |
+          git remote add upstream "${UPSTREAM_URL}"
+          git fetch --quiet upstream main
+          upstream_short="$(git rev-parse --short=7 upstream/main)"
+          git checkout -B "${SYNC_BRANCH}" origin/main
+
+          if git merge --no-edit -m "Merge upstream PatchLab ${upstream_short}" upstream/main; then
+            echo "merged=clean" >> "$GITHUB_OUTPUT"
+          else
+            # Keep the conflicts in a commit, so the failure PR shows exactly what needs resolving.
+            git add -A
+            git commit -m "Merge upstream PatchLab ${upstream_short} with conflicts (needs manual resolution)"
+            echo "merged=conflict" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Follow Morphe's YouTube compatibility
+        run: |
+          curl -fsSL "${MORPHE_COMPAT_URL}" -o /tmp/morphe-compat.kt
+          cp /tmp/morphe-compat.kt "${COMPAT_PATH}"
+          if git diff --quiet -- "${COMPAT_PATH}"; then
+            echo "Compatibility already matches Morphe."
+          else
+            git add "${COMPAT_PATH}"
+            git commit -m "Follow Morphe's YouTube compatibility"
+          fi
+
+      - name: Push the sync branch
+        run: git push --force origin "HEAD:refs/heads/${SYNC_BRANCH}"
+
+  dev-release:
+    name: Build dev release
+    needs: sync
+    if: needs.sync.outputs.merged == 'clean'
+    uses: ./.github/workflows/dev-release.yml
+    with:
+      ref: sync/upstream
+    secrets: inherit
+
+  open-pr:
+    name: Open a PR when the sync needs attention
+    needs: [check, sync, dev-release]
+    if: >-
+      always() && needs.check.outputs.update == 'true' &&
+      (needs.sync.result == 'failure' || needs.dev-release.result == 'failure' || needs.sync.outputs.merged == 'conflict')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open or reuse the PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          existing="$(gh pr list --repo "${GITHUB_REPOSITORY}" --head "${SYNC_BRANCH}" --base main --state open --json number --jq '.[0].number')"
+          if [ -n "${existing}" ]; then
+            echo "PR #${existing} is already open for ${SYNC_BRANCH}."
+            exit 0
+          fi
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          gh pr create --repo "${GITHUB_REPOSITORY}" \
+            --base main --head "${SYNC_BRANCH}" \
+            --title "Upstream PatchLab update needs attention" \
+            --body "The scheduled upstream sync could not produce a dev release.
+
+          - Merge with upstream: ${{ needs.sync.outputs.merged || 'not run' }}
+          - Dev release build: ${{ needs.dev-release.result || 'skipped' }}
+
+          See the run for the logs: ${run_url}"

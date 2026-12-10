@@ -1,9 +1,9 @@
 name: Release
 
+# Manual only in this fork: dev builds are published by the Dev release workflow instead, and a
+# stable release needs the Morphe signing key, which this fork does not have.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 jobs:
   release:
@@ -37,8 +37,6 @@ jobs:
 
       - name: Build native Android DEX extensions
         run: |
-          bash extensions/obsidian/build_extensions.sh
-          bash extensions/ai-dj/build_extensions.sh
           bash extensions/youtube/build_extensions.sh
 
       # Semantic release runs its own Gradle build command.
