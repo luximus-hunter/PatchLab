@@ -43,7 +43,7 @@ fetch_androidx_jar() {
 }
 fetch_androidx_jar preference 1.2.1
 fetch_androidx_jar core 1.13.1
-fetch_androidx_jar annotation 1.8.2
+fetch_androidx_jar annotation 1.8.1
 ANDROIDX_CLASSPATH="$(IFS=:; echo "${ANDROIDX_JARS[*]}")"
 
 mapfile -t JAVA_FILES < <(find "${JAVA_SRC}" -name '*.java' | sort)
