@@ -1,3 +1,9 @@
+## [0.30.2](https://github.com/stivencop-lab/PatchLab/compare/v0.30.1...v0.30.2) (2026-12-10)
+
+### 🐛 Bug Fixes
+
+* **youtube:** fetch the player response off the main thread ([8144ce8](https://github.com/stivencop-lab/PatchLab/commit/8144ce8156e740370e567b82b40f5f29a19c606e))
+
 ## [0.30.1](https://github.com/stivencop-lab/PatchLab/compare/v0.30.0...v0.30.1) (2026-12-10)
 
 ### 🐛 Bug Fixes
