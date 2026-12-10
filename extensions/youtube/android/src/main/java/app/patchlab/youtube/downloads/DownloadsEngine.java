@@ -101,27 +101,42 @@ public final class DownloadsEngine {
             return true;
         }
         final String vid = videoId.trim();
-        MAIN.post(new Runnable() {
+        // The player request MUST leave the main thread: a network call on the UI thread
+        // raises NetworkOnMainThreadException and the sheet never opens. Fetch on the
+        // background executor, then build the sheet on the main thread.
+        EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
+                JSONObject response = null;
                 try {
-                    JSONObject response = fetchPlayerResponse(vid);
-                    Log.i(TAG, "fetchPlayerResponse(" + vid + ") -> "
-                            + (response == null ? "null" : "ok, formats="
-                                    + (response.optJSONObject("streamingData") != null
-                                            ? response.optJSONObject("streamingData").optJSONArray("formats")
-                                                    .length() + "+" + response.optJSONObject("streamingData")
-                                                    .optJSONArray("adaptiveFormats").length()
-                                            : "no-streamingData")));
-                    if (response == null) {
-                        toast(PatchLabPrefs.tr("No se pudo obtener el video. Revisa tu conexión."));
-                        return;
-                    }
-                    showQualitySheet(activity, vid, response);
+                    response = fetchPlayerResponse(vid);
                 } catch (Throwable t) {
-                    Log.w(TAG, "show failed: " + t.getMessage());
-                    toast(PatchLabPrefs.tr("No se pudo obtener el video. Revisa tu conexión."));
+                    Log.w(TAG, "fetch failed for " + vid + ": " + t.getMessage());
                 }
+                final JSONObject resp = response;
+                MAIN.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            if (activity.isFinishing() || activity.isDestroyed()) return;
+                            Log.i(TAG, "fetchPlayerResponse(" + vid + ") -> "
+                                    + (resp == null ? "null" : "ok, formats="
+                                            + (resp.optJSONObject("streamingData") != null
+                                                    ? resp.optJSONObject("streamingData").optJSONArray("formats")
+                                                            .length() + "+" + resp.optJSONObject("streamingData")
+                                                            .optJSONArray("adaptiveFormats").length()
+                                                    : "no-streamingData")));
+                            if (resp == null) {
+                                toast(PatchLabPrefs.tr("No se pudo obtener el video. Revisa tu conexión."));
+                                return;
+                            }
+                            showQualitySheet(activity, vid, resp);
+                        } catch (Throwable t) {
+                            Log.w(TAG, "show failed: " + t.getMessage());
+                            toast(PatchLabPrefs.tr("No se pudo obtener el video. Revisa tu conexión."));
+                        }
+                    }
+                });
             }
         });
         return true;
