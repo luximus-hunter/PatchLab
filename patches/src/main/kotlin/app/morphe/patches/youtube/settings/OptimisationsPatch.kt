@@ -27,7 +27,7 @@ private const val OPTIMISATIONS_ADD_ON_XML = """<?xml version="1.0" encoding="ut
         <PreferenceScreen
             android:key="patchlab_optimisations_screen"
             android:title="Optimisations"
-            android:icon="@drawable/morphe_settings_screen_advanced"
+            android:icon="@drawable/morphe_settings_screen_advanced_bold"
             android:layout="@layout/preference_with_icon">
             <app.patchlab.settings.PatchLabSwitchPreference
                 android:key="perf_cpu_battery_opt"
