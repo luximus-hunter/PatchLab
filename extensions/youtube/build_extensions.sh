@@ -30,20 +30,28 @@ mkdir -p "${BUILD_TMP}/classes" "${BUILD_TMP}/dex" "${RES_OUT}"
 # androidx classes the extension extends (PatchLabSwitchPreference). They are compile-time only:
 # the YouTube app already contains them at runtime, so they are not put into the DEX.
 ANDROIDX_JARS=()
+ANDROIDX_REPO="https://dl.google.com/dl/android/maven2/androidx"
 fetch_androidx_jar() {
-  local artifact="$1" version="$2"
-  local group_path="androidx/${artifact}"
+  local artifact="$1"
+  local base="${ANDROIDX_REPO}/${artifact}/${artifact}"
+  # The latest release, read from the repository index, so the version does not have to be pinned here.
+  local version
+  version="$(curl -fsSL "${base}/maven-metadata.xml" | sed -n 's:.*<release>\(.*\)</release>.*:\1:p' | head -n 1)"
+  if [[ -z "${version}" ]]; then
+    echo "ERROR: no release version found for androidx.${artifact}" >&2
+    exit 1
+  fi
   local aar="${BUILD_TMP}/${artifact}-${version}.aar"
   local jar_dir="${BUILD_TMP}/androidx-${artifact}"
-  curl -fsSL -o "${aar}" \
-    "https://dl.google.com/dl/android/maven2/${group_path}/${artifact}/${version}/${artifact}-${version}.aar"
+  curl -fsSL -o "${aar}" "${base}/${version}/${artifact}-${version}.aar"
   mkdir -p "${jar_dir}"
   unzip -q -o "${aar}" classes.jar -d "${jar_dir}"
   ANDROIDX_JARS+=("${jar_dir}/classes.jar")
+  echo "androidx.${artifact} ${version}"
 }
-fetch_androidx_jar preference 1.2.1
-fetch_androidx_jar core 1.13.1
-fetch_androidx_jar annotation 1.8.1
+fetch_androidx_jar preference
+fetch_androidx_jar core
+fetch_androidx_jar annotation
 ANDROIDX_CLASSPATH="$(IFS=:; echo "${ANDROIDX_JARS[*]}")"
 
 mapfile -t JAVA_FILES < <(find "${JAVA_SRC}" -name '*.java' | sort)
