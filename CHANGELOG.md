@@ -1,3 +1,9 @@
+## [1.0.0-dev.2](https://github.com/luximus-hunter/PatchLab/compare/v1.0.0-dev.1...v1.0.0-dev.2) (2026-12-10)
+
+### ✨ New Features
+
+* use a chip icon for Optimisations ([2913683](https://github.com/luximus-hunter/PatchLab/commit/2913683b2f8b2b4742ec3bca9f3413d0013fb605))
+
 ## 1.0.0-dev.1 (2026-12-10)
 
 ### ✨ New Features
