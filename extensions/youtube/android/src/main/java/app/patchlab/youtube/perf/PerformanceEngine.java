@@ -9,14 +9,20 @@ import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.util.Log;
 
+import java.lang.reflect.Method;
+import java.util.Locale;
+
 import app.patchlab.settings.PatchLabPrefs;
+import app.patchlab.youtube.downloads.DownloadsEngine;
+import app.patchlab.youtube.feed.SmartFeedEngine;
+import app.patchlab.youtube.ryd.RydEngine;
 
 /**
  * PatchLab Performance Engine:
  * - Centralized profiles: battery, balanced (default), performance, custom
- * - Memory Optimization (Glide memory cache / bitmap pool scaling + trimMemory handling)
- * - CPU & Battery Optimization (telemetry/background pruning, rendering controls)
- * - Network Optimization (QUIC toggle, ad/telemetry QUIC hint blocking, connectivity recovery)
+ * - Memory Optimization (Glide memory cache / bitmap pool scaling + active cache trim on trimMemory)
+ * - CPU & Battery Optimization (Cronet background thread priority tuning per profile)
+ * - Network Optimization (QUIC toggle, safe ad/telemetry QUIC hint skipping, connectivity recovery)
  * - Smart Buffer (adaptive ExoPlayer LoadControl budgets split by Wi-Fi vs Mobile Data)
  */
 public final class PerformanceEngine {
@@ -116,13 +122,23 @@ public final class PerformanceEngine {
                 @Override
                 public void onTrimMemory(int level) {
                     if (!PatchLabPrefs.isPerfMemoryEnabled()) return;
-                    if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+                    if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+                            || level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
                         trimEventsHandled++;
-                        Log.i(TAG, "Handled onTrimMemory level=" + level + " (count=" + trimEventsHandled + ")");
+                        DownloadsEngine.clearCache();
+                        SmartFeedEngine.clearSeenCards();
+                        RydEngine.trimMemoryCache();
+                        Log.i(TAG, "Trimmed PatchLab caches on trimMemory level=" + level
+                                + " (count=" + trimEventsHandled + ")");
                     }
                 }
                 @Override public void onConfigurationChanged(Configuration newConfig) {}
-                @Override public void onLowMemory() { trimEventsHandled++; }
+                @Override public void onLowMemory() {
+                    trimEventsHandled++;
+                    DownloadsEngine.clearCache();
+                    SmartFeedEngine.clearSeenCards();
+                    RydEngine.trimMemoryCache();
+                }
             });
         } catch (Throwable ignored) {
         }
@@ -130,7 +146,22 @@ public final class PerformanceEngine {
 
     public static int getTrimEventsHandled() { return trimEventsHandled; }
 
-    // ---- 2. Network Optimization (Cronet QUIC & ad/telemetry hint filtering) ----
+    // ---- 2. CPU & Battery Optimization (Cronet thread priority tuning) ----
+
+    public static int adjustCronetThreadPriority(int originalPriority) {
+        if (!PatchLabPrefs.isPerfCpuBatteryEnabled()) return originalPriority;
+        String profile = PatchLabPrefs.getPerfProfile();
+        if ("battery".equals(profile)) {
+            // Slightly lower priority (higher nice value, clamped to valid Android thread priority [-20..19])
+            return Math.min(10, Math.max(originalPriority, 6));
+        }
+        if ("performance".equals(profile)) {
+            return Math.max(-4, Math.min(originalPriority, -2));
+        }
+        return originalPriority;
+    }
+
+    // ---- 3. Network Optimization (Cronet QUIC & ad/telemetry hint filtering) ----
 
     public static boolean shouldEnableQuic(boolean original) {
         if (!PatchLabPrefs.isPerfNetworkEnabled()) return original;
@@ -138,16 +169,35 @@ public final class PerformanceEngine {
     }
 
     public static boolean shouldAllowQuicHint(String host) {
-        if (!PatchLabPrefs.isPerfNetworkEnabled() || host == null) return true;
-        String h = host.toLowerCase();
-        if (h.contains("doubleclick.net") || h.contains("googleadservices.com")
-                || h.contains("googlesyndication.com") || h.equals("csi.gstatic.com")) {
-            return false;
-        }
-        return true;
+        if (!PatchLabPrefs.isPerfNetworkEnabled()) return true;
+        if (host == null || host.isEmpty()) return false;
+        String h = host.toLowerCase(Locale.US);
+        return !(h.contains("doubleclick.net")
+                || h.contains("googleadservices.com")
+                || h.contains("googlesyndication.com")
+                || h.equals("csi.gstatic.com"));
     }
 
-    // ---- 3. Smart Buffer (ExoPlayer DefaultLoadControl adaptive budgets) ----
+    /**
+     * Safe replacement for ExperimentalCronetEngine$Builder.addQuicHint(String, int, int):
+     * skips ad/telemetry hosts cleanly instead of passing empty strings to Cronet.
+     */
+    public static void maybeAddQuicHint(Object builder, String host, int port, int alternatePort) {
+        if (builder == null || !shouldAllowQuicHint(host)) return;
+        try {
+            Method m = builder.getClass().getMethod("addQuicHint", String.class, int.class, int.class);
+            m.invoke(builder, host, Integer.valueOf(port), Integer.valueOf(alternatePort));
+        } catch (Throwable t) {
+            Log.w(TAG, "maybeAddQuicHint skipped: " + t.getMessage());
+        }
+    }
+
+    public static Object maybeAddQuicHintReturn(Object builder, String host, int port, int alternatePort) {
+        maybeAddQuicHint(builder, host, port, alternatePort);
+        return builder;
+    }
+
+    // ---- 4. Smart Buffer (ExoPlayer DefaultLoadControl adaptive budgets) ----
 
     public static int adjustMinBufferMs(int originalMs) {
         if (!PatchLabPrefs.isSmartBufferEnabled() || originalMs <= 0) return originalMs;
@@ -211,7 +261,7 @@ public final class PerformanceEngine {
     private static void updateNetworkState(ConnectivityManager cm, Network net) {
         try {
             if (net == null) {
-                activeConnectionLabel = "Sin conexión";
+                activeConnectionLabel = PatchLabPrefs.tr("Sin conexión");
                 return;
             }
             updateCaps(cm.getNetworkCapabilities(net));
@@ -228,11 +278,11 @@ public final class PerformanceEngine {
         if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
             activeConnectionLabel = "Wi-Fi";
         } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
-            activeConnectionLabel = "Datos móviles";
+            activeConnectionLabel = PatchLabPrefs.tr("Datos móviles");
         } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
             activeConnectionLabel = "Ethernet";
         } else {
-            activeConnectionLabel = "Red activa";
+            activeConnectionLabel = PatchLabPrefs.tr("Red activa");
         }
     }
 }

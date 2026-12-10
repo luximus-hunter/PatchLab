@@ -28,7 +28,7 @@ import java.util.Set;
  */
 public final class PatchLabPrefs {
     public static final String PREFS_NAME = "patchlab_prefs";
-    public static final String BUNDLE_VERSION = "0.28.0";
+    public static final String BUNDLE_VERSION = "0.30.4";
     public static final String REPO_URL = "https://github.com/stivencop-lab/PatchLab";
     public static final int SCHEMA_VERSION = 2;
 
@@ -256,9 +256,10 @@ public final class PatchLabPrefs {
 
     public static String spoofClientLabel(int idx) {
         switch (idx) {
-            case 1: return "ANDROID_VR";
-            case 2: return "IOS";
-            case 3: return "VISIONOS";
+            case 1: return "VisionOS";
+            case 2: return "Android Creator";
+            case 3: return "Android VR";
+            case 4: return "iOS";
             default: return tr("Automático");
         }
     }
@@ -452,6 +453,17 @@ public final class PatchLabPrefs {
         }
     }
 
+    public static String getHostAppShortVersion(Context ctx) {
+        try {
+            Context c = ctx != null ? ctx : getAppContext();
+            if (c == null) return "21.49.124";
+            PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            return pi.versionName != null ? pi.versionName : "21.49.124";
+        } catch (Throwable t) {
+            return "21.49.124";
+        }
+    }
+
     // ---- Bilingual ES/EN helper (legacy signature preserved) ----
 
     public static String tr(String spanish) {
@@ -481,6 +493,7 @@ public final class PatchLabPrefs {
         m.put("Apariencia y navegación", "Appearance & navigation");
         m.put("Reproductor", "Player");
         m.put("Calidad de video", "Video quality");
+        m.put("Transmisión y video", "Streaming & video");
         m.put("Audio y ecualizador", "Audio & equalizer");
         m.put("Rendimiento", "Performance");
         m.put("Red y conectividad", "Network & connectivity");
@@ -498,6 +511,13 @@ public final class PatchLabPrefs {
         m.put("Calidad predeterminada", "Default quality");
         m.put("Descargar video actual", "Download current video");
         m.put("Descarga el video que estés viendo con el menú de calidades", "Download the video you are watching with the quality sheet");
+        m.put("Descargar con PatchLab", "Download with PatchLab");
+        m.put("Obteniendo calidades…", "Loading qualities…");
+        m.put("Video con audio", "Video & audio");
+        m.put("Solo audio (música)", "Audio only (music)");
+        m.put("Solo video", "Video only");
+        m.put("Combinando video y audio…", "Muxing video & audio…");
+        m.put("La descarga falló", "Download failed");
         m.put("Mejor disponible", "Best available");
         m.put("Descargar", "Download");
         m.put("Descargando", "Downloading");
@@ -514,6 +534,20 @@ public final class PatchLabPrefs {
         m.put("video y audio", "video & audio");
         m.put("Audio", "Audio");
         m.put("Auto", "Auto");
+        m.put("Omitir secciones no musicales", "Skip non-music sections");
+        m.put("Salta intros, pausas y partes no musicales en videos de música", "Skips non-music intros and breaks in music videos");
+        m.put("SponsorBlock: segmento omitido", "SponsorBlock: segment skipped");
+        m.put("SponsorBlock: patrocinador omitido", "SponsorBlock: sponsor skipped");
+        m.put("SponsorBlock: autopromoción omitida", "SponsorBlock: self-promotion skipped");
+        m.put("SponsorBlock: recordatorio omitido", "SponsorBlock: interaction reminder skipped");
+        m.put("SponsorBlock: intro omitida", "SponsorBlock: intro skipped");
+        m.put("SponsorBlock: outro omitida", "SponsorBlock: outro skipped");
+        m.put("SponsorBlock: avance omitido", "SponsorBlock: preview skipped");
+        m.put("SponsorBlock: sección no musical omitida", "SponsorBlock: non-music section skipped");
+        m.put("SponsorBlock: relleno omitido", "SponsorBlock: filler skipped");
+        m.put("Reanudando en ", "Resuming at ");
+        m.put("Pantalla bloqueada · Toca para desbloquear", "Screen locked · Tap to unlock");
+        m.put("Los cambios visuales pueden requerir reiniciar", "Visual changes may require a restart");
         m.put("Configuración avanzada", "Advanced settings");
         m.put("Diagnóstico e información", "Diagnostics & about");
         m.put("Ahorro de batería", "Battery saver");
