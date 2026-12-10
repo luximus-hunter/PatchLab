@@ -15,6 +15,21 @@ import app.morphe.patches.youtube.performance.smartBufferPatch
 private const val ADD_ON_PREFERENCES_FILE_PATH = "morphe_addon_prefs.xml"
 
 /**
+ * Chip icon for the Optimisations screen, drawn like Morphe's own settings icons (24dp, theme text colour).
+ */
+private const val PATCHLAB_CPU_ICON_XML = """<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="?android:attr/textColorPrimary"
+        android:pathData="M15,9H9v6h6V9zM13,13h-2v-2h2v2zM21,11V9h-2V7c0,-1.1 -0.9,-2 -2,-2h-2V3h-2v2h-2V3H9v2H7C5.9,5 5,5.9 5,7v2H3v2h2v2H3v2h2v2c0,1.1 0.9,2 2,2h2v2h2v-2h2v2h2v-2h2c1.1,0 2,-0.9 2,-2v-2h2v-2h-2v-2h2zM17,17H7V7h10v10z" />
+</vector>
+"""
+
+/**
  * Declarations of the Optimisations screen, merged by Morphe into its YouTube settings.
  *
  * The screen uses Morphe's own "advanced" icon, which the Morphe settings patch already bundles, so
@@ -27,7 +42,7 @@ private const val OPTIMISATIONS_ADD_ON_XML = """<?xml version="1.0" encoding="ut
         <PreferenceScreen
             android:key="patchlab_optimisations_screen"
             android:title="Optimisations"
-            android:icon="@drawable/morphe_settings_screen_advanced_bold"
+            android:icon="@drawable/patchlab_cpu"
             android:layout="@layout/preference_with_icon">
             <app.patchlab.settings.PatchLabSwitchPreference
                 android:key="perf_cpu_battery_opt"
@@ -71,6 +86,10 @@ val optimisationsPatch = patch(
     )
 
     execute {
+        // The icon is not one of Morphe's bundled icons, so it is written into the app here.
+        resourceFile("res/drawable/patchlab_cpu.xml")
+            .writeBytes(PATCHLAB_CPU_ICON_XML.toByteArray(Charsets.UTF_8))
+
         // Morphe's settings patch merges this file into its preferences and then removes it.
         resourceFile(ADD_ON_PREFERENCES_FILE_PATH, false)
             .writeBytes(OPTIMISATIONS_ADD_ON_XML.toByteArray(Charsets.UTF_8))
