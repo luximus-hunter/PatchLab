@@ -1,3 +1,21 @@
+## [0.31.0](https://github.com/stivencop-lab/PatchLab/compare/v0.30.3...v0.31.0) (2026-12-10)
+
+### ✨ New Features
+
+* **youtube:** rewrite DownloadsEngine with VISIONOS-first, 403 fallback, protobuf command interception & native MP4/WebM muxer ([a12d5de](https://github.com/stivencop-lab/PatchLab/commit/a12d5de0d4bd1cbef35705485f84a0f07a7ab658))
+
+### 🔧 Improvements
+
+* **youtube:** optimize RydEngine hot-path cache reads, ThreadLocal Paint & trimMemoryCache ([40cf209](https://github.com/stivencop-lab/PatchLab/commit/40cf209db2db45714c31945daf52e5312dec6f26))
+* **youtube:** wire AudioEngine stereo balance, PerformanceEngine Cronet/trimMemory, SmartFeed, Diagnostics & zero-alloc Icons ([ca2a635](https://github.com/stivencop-lab/PatchLab/commit/ca2a635733bd925c82f8968fed6579f9c9e75d65))
+
+### 🐛 Bug Fixes
+
+* **youtube:** align SponsorBlock category keys with PatchLabMenu ([8d96374](https://github.com/stivencop-lab/PatchLab/commit/8d96374f0b6f502ca514537b9fd03ffc6ea8c703))
+* **youtube:** fix spoof labels, translations, custom playback speed, loop fallback & live stats HUD ([886faa4](https://github.com/stivencop-lab/PatchLab/commit/886faa4e5e8811875db05f7512d676495007b64b))
+* **youtube:** restore PatchLab settings menu and fix download, audio, player & performance patches ([38d3bc7](https://github.com/stivencop-lab/PatchLab/commit/38d3bc73c15fe753df63cb5d425eb72e10333267))
+* **youtube:** update PatchLabMenu spoof selector, downloads launcher, SponsorBlock & remove unwired controls ([0126434](https://github.com/stivencop-lab/PatchLab/commit/0126434308ca03f77298f654c0a35c8931cba403))
+
 ## [0.30.3](https://github.com/stivencop-lab/PatchLab/compare/v0.30.2...v0.30.3) (2026-12-10)
 
 ### 🐛 Bug Fixes
