@@ -51,7 +51,6 @@ fetch_androidx_jar() {
 }
 fetch_androidx_jar preference
 fetch_androidx_jar core
-fetch_androidx_jar annotation
 ANDROIDX_CLASSPATH="$(IFS=:; echo "${ANDROIDX_JARS[*]}")"
 
 mapfile -t JAVA_FILES < <(find "${JAVA_SRC}" -name '*.java' | sort)
