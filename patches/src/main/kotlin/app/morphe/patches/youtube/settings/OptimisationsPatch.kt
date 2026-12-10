@@ -17,9 +17,9 @@ private const val ADD_ON_PREFERENCES_FILE_PATH = "morphe_addon_prefs.xml"
 /**
  * Declarations of the Optimisations screen, merged by Morphe into its YouTube settings.
  *
- * The screen has no icon, because Morphe does not support icons for add-on preferences. Each switch
- * is a PatchLabSwitchPreference, which stores its value in PatchLab's own preferences, the same
- * store the Performance patches read.
+ * The screen uses Morphe's own "advanced" icon, which the Morphe settings patch already bundles, so
+ * it matches the other entries. Each switch is a PatchLabSwitchPreference, which stores its value in
+ * PatchLab's own preferences, the same store the Performance patches read.
  */
 private const val OPTIMISATIONS_ADD_ON_XML = """<?xml version="1.0" encoding="utf-8"?>
 <morphe-add-on-preferences>
@@ -27,7 +27,8 @@ private const val OPTIMISATIONS_ADD_ON_XML = """<?xml version="1.0" encoding="ut
         <PreferenceScreen
             android:key="patchlab_optimisations_screen"
             android:title="Optimisations"
-            android:summary="CPU, memory, network and buffering">
+            android:icon="@drawable/morphe_settings_screen_advanced"
+            android:layout="@layout/preference_with_icon">
             <app.patchlab.settings.PatchLabSwitchPreference
                 android:key="perf_cpu_battery_opt"
                 android:title="CPU and battery optimization"
