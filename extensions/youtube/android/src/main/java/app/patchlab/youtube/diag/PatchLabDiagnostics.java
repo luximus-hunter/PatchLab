@@ -13,6 +13,7 @@ import java.util.Locale;
 
 import app.patchlab.settings.PatchLabPrefs;
 import app.patchlab.youtube.audio.AudioEngine;
+import app.patchlab.youtube.downloads.DownloadsEngine;
 import app.patchlab.youtube.feed.SmartFeedEngine;
 import app.patchlab.youtube.perf.PerformanceEngine;
 import app.patchlab.youtube.ryd.RydEngine;
@@ -73,13 +74,16 @@ public final class PatchLabDiagnostics {
     public static String identifyPatchLabModule(String stack) {
         if (stack == null) return "none";
         if (stack.contains("app.patchlab.youtube.ryd")) return "Return YouTube Dislike";
+        if (stack.contains("app.patchlab.youtube.downloads")) return "Downloads Engine";
         if (stack.contains("app.patchlab.youtube.perf")) return "Performance Engine";
         if (stack.contains("app.patchlab.youtube.player")) return "Advanced Player";
         if (stack.contains("app.patchlab.youtube.audio")) return "Advanced Audio Engine";
         if (stack.contains("app.patchlab.youtube.feed")) return "Smart Feed";
         if (stack.contains("app.patchlab.settings")) return "PatchLab Settings";
         if (stack.contains("app.patchlab.sponsorblock")) return "SponsorBlock";
-        if (stack.contains("app.patchlab.spoof")) return "Spoof Video Streams";
+        if (stack.contains("app.patchlab.video")) return "Spoof Video Streams";
+        if (stack.contains("app.patchlab.ads")) return "Ad Blocker";
+        if (stack.contains("app.patchlab.shorts")) return "Shorts Blocker";
         return "YouTube Core / External";
     }
 
@@ -116,6 +120,7 @@ public final class PatchLabDiagnostics {
                 .append(" | TrimMem: ").append(PerformanceEngine.getTrimEventsHandled()).append('\n');
         sb.append("Audio: ").append(AudioEngine.getAudioRouteSummary(ctx)).append('\n');
         sb.append("RYD caché: ").append(RydEngine.getCacheSize()).append(" videos\n");
+        sb.append("Descargas activas: ").append(DownloadsEngine.getActiveDownloadCount()).append('\n');
         sb.append("Smart Feed filtrados: ").append(SmartFeedEngine.getFilteredCount()).append('\n');
         sb.append("Parches activos (").append(patches.size()).append("): ").append(patches.toString()).append('\n');
         sb.append("Crashes registrados: ").append(crashes).append(" | Último módulo: ").append(lastMod).append('\n');
