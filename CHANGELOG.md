@@ -1,3 +1,9 @@
+## [0.30.1](https://github.com/stivencop-lab/PatchLab/compare/v0.30.0...v0.30.1) (2026-12-10)
+
+### 🐛 Bug Fixes
+
+* **youtube:** pass the videoId (p1) to DownloadsEngine.show, not the controller (p0) ([2bcf2ba](https://github.com/stivencop-lab/PatchLab/commit/2bcf2bac3ac8114afaafffdc92721b5f10348bd7))
+
 ## [0.30.0](https://github.com/stivencop-lab/PatchLab/compare/v0.29.0...v0.30.0) (2026-12-10)
 
 ### ✨ New Features
