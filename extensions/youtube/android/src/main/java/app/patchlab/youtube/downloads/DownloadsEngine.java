@@ -567,7 +567,7 @@ public final class DownloadsEngine {
         });
     }
 
-    private static void doDownload(DownloadOption option, String title, String videoId) throws Exception {
+    private static void doDownload(DownloadOption option, final String title, final String videoId) throws Exception {
         Context ctx = PatchLabPrefs.getAppContext();
         if (ctx == null) return;
 
@@ -578,15 +578,28 @@ public final class DownloadsEngine {
 
         toast(PatchLabPrefs.tr("Descargando") + " " + option.label + "…");
 
-        HttpURLConnection conn = (HttpURLConnection) PatchLabHttp.openConnection(new java.net.URL(option.url));
-        conn.setConnectTimeout(15000);
-        conn.setReadTimeout(20000);
-        conn.setRequestProperty("User-Agent",
-                "com.google.android.youtube/21.49.124 (Linux; Android " + Build.VERSION.RELEASE + ") gzip");
-        conn.connect();
-        if (conn.getResponseCode() != 200) {
-            toast(PatchLabPrefs.tr("La descarga falló. Revisa tu conexión."));
-            return;
+        // Signed googlevideo URLs expire fast and can answer 403/410 (SABR rotation).
+        // On failure, refresh the player response (bypassing the cache) and retry once
+        // with a fresh URL for the same itag.
+        HttpURLConnection conn = openStream(option.url);
+        int code = conn.getResponseCode();
+        if (code != 200) {
+            Log.w(TAG, "stream " + code + " for itag=" + option.itag + ", refreshing player response");
+            try { conn.disconnect(); } catch (Throwable ignored) {}
+            RESPONSE_CACHE.remove(videoId);
+            JSONObject fresh = fetchPlayerResponse(videoId);
+            DownloadOption refreshed = fresh == null ? null : findOptionByItag(fresh, option.itag);
+            if (refreshed == null) {
+                toast(PatchLabPrefs.tr("La descarga falló (HTTP " + code + ")."));
+                return;
+            }
+            conn = openStream(refreshed.url);
+            code = conn.getResponseCode();
+            if (code != 200) {
+                toast(PatchLabPrefs.tr("La descarga falló (HTTP " + code + ")."));
+                return;
+            }
+            option = refreshed;
         }
         long total = Math.max(option.sizeBytes, conn.getContentLengthLong());
 
@@ -759,5 +772,24 @@ public final class DownloadsEngine {
                 if (ctx != null) Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    /** Opens a stream connection with the headers googlevideo expects. */
+    private static HttpURLConnection openStream(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) PatchLabHttp.openConnection(new java.net.URL(url));
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(20000);
+        c.setRequestProperty("User-Agent",
+                "com.google.android.youtube/21.49.124 (Linux; Android " + Build.VERSION.RELEASE + ") gzip");
+        c.setRequestProperty("Range", "bytes=0-");
+        return c;
+    }
+
+    /** Finds the stream option with the given itag in a player response. */
+    private static DownloadOption findOptionByItag(JSONObject response, String itag) {
+        for (DownloadOption o : buildOptions(response)) {
+            if (o.itag != null && o.itag.equals(itag)) return o;
+        }
+        return null;
     }
 }
