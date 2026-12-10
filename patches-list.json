@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.29.0",
+  "version": "0.30.0",
   "patches": [
     {
       "name": "AI DJ - Signature Experience",
@@ -4772,40 +4772,6 @@
               },
               "isExperimental": false,
               "minSdk": 23,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Unlock AdGuard VPN Unlimited (VIP)",
-      "description": "Forces the AdGuard VPN Unlimited state without a subscription: unlimited traffic on the home screen, all locations premium and available, and no speed-limit flags.",
-      "default": true,
-      "category": "Misc",
-      "compatiblePackages": [
-        {
-          "packageName": "com.adguard.vpn",
-          "name": "AdGuard VPN",
-          "description": null,
-          "apkFileType": "APK_REQUIRED",
-          "appIconColor": "#01002B",
-          "signatures": [
-            "d2a1529cdff93bef67e50259326f248f82f0e0bc8443e714eedb87a05aca2415"
-          ],
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "2.17.2",
-              "versionCodes": {
-                "ARM64_V8A": 22121001,
-                "ARMEABI_V7A": 22121001,
-                "X86_64": 22121001,
-                "X86": 22121001
-              },
-              "isExperimental": false,
-              "minSdk": 28,
               "description": null
             }
           ]

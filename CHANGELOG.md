@@ -1,3 +1,10 @@
+## [0.30.0](https://github.com/stivencop-lab/PatchLab/compare/v0.29.0...v0.30.0) (2026-12-10)
+
+### ✨ New Features
+
+* **adguardvpn:** remove the AdGuard VPN unlock patch (did not work in testing) ([e3ee505](https://github.com/stivencop-lab/PatchLab/commit/e3ee505be18c77b53beb12ee86a1f9856bba732f))
+* **adguardvpn:** remove the AdGuard VPN unlock patch (did not work in testing) ([cc5c84e](https://github.com/stivencop-lab/PatchLab/commit/cc5c84e0d93d9932091ed647d1504343ff40f155))
+
 ## [0.29.0](https://github.com/stivencop-lab/PatchLab/compare/v0.28.1...v0.29.0) (2026-12-10)
 
 ### ✨ New Features

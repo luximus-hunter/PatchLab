@@ -1,16 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.29.0** (`main`) · **123 patches** across **7 apps** · back to [README](README.md)
-
----
-
-## AdGuard VPN (com.adguard.vpn)
-
-**Supported versions:** `2.17.2`
-
-| Patch | Details |
-|---|---|
-| **Unlock AdGuard VPN Unlimited (VIP)** | Forces the AdGuard VPN Unlimited state without a subscription: unlimited traffic on the home screen, all locations premium and available, and no speed-limit flags. |
+> Generated from `patches-list.json` — **v0.30.0** (`main`) · **122 patches** across **6 apps** · back to [README](README.md)
 
 ---
 
