@@ -10,6 +10,7 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -51,10 +52,12 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -65,10 +68,19 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicIntegerArray;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
@@ -78,43 +90,313 @@ import app.patchlab.youtube.net.PatchLabHttp;
 import app.patchlab.youtube.player.AdvancedPlayerController;
 
 /**
- * PatchLab Downloads Engine for YouTube.
+ * PatchLab High-Speed Downloads Engine & Task Manager for YouTube.
  *
- * Downloads HD/4K videos with audio and standalone music tracks directly inside YouTube:
- * - Queries https://youtubei.googleapis.com/youtubei/v1/player using verified Innertube
- *   clients (ANDROID_VR Pico -> VISIONOS -> IOS) with cached per-client visitorData and
- *   pcm2=yes A/B rotation, routed through PatchLabHttp (Cronet BoringSSL primary).
- * - Downloads adaptive streams in bounded Range chunks (4 MB), properly handling both
- *   HTTP 200 and HTTP 206 Partial Content with automatic URL refresh on 403/410.
- * - Natively muxes Video + Audio (H.264/AV1 MP4 + AAC M4A, or VP9 WebM + Opus) using
- *   Android's built-in MediaExtractor + MediaMuxer (zero external binaries/dependencies),
- *   so 360p/480p/720p/1080p/1440p/2160p downloads play with full audio everywhere.
- * - Saves cleanly to Download/PatchLab via MediaStore (IS_PENDING lifecycle + clean MIME
- *   type without codec params) with per-download progress notifications.
+ * Key capabilities:
+ * - Multi-connection parallel segmented Range downloading (2 MB chunks across 1x-6x concurrent
+ *   Cronet/BoringSSL connections via thread-safe FileChannel positional writes) + simultaneous
+ *   Video & Audio track downloading for muxed HD/4K videos.
+ * - True Pause / Resume (preserves completed chunks on disk), Cancel, Retry, and persisted
+ *   download history with contentUri for direct Open & Share from DownloadManagerPanel.
+ * - Verified Innertube clients (VISIONOS_1.06 -> ANDROID_VR_PICO -> IOS_20.10.4) with
+ *   coordinated HTTP 403/410 URL refresh and client fallback mid-download.
+ * - Lossless native MediaExtractor + MediaMuxer muxing (4 MB buffer) and 256 KB MediaStore
+ *   publishing into Download/PatchLab.
  */
 public final class DownloadsEngine {
     private static final String TAG = "PatchLab-Downloads";
     private static final String CHANNEL_ID = "patchlab_downloads";
     private static final String FOLDER_RELATIVE_PATH = "Download/PatchLab";
+    private static final String HISTORY_PREFS = "patchlab_downloads_history";
+    private static final String HISTORY_KEY = "tasks_v1";
+    private static final int MAX_HISTORY_ITEMS = 60;
+
     private static final String PLAYER_ENDPOINT =
             "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false";
     private static final String VISITOR_ENDPOINT =
             "https://youtubei.googleapis.com/youtubei/v1/visitor_id?prettyPrint=false&fields=responseContext.visitorData";
 
-    private static final long CACHE_TTL_MS = 10L * 60L * 1000L; // 10 minutes (stream URLs expire)
-    private static final long RANGE_CHUNK_BYTES = 4L * 1024L * 1024L; // 4 MB chunks avoid throttling
-    private static final int MUX_BUFFER_BYTES = 2 * 1024 * 1024;
+    private static final long CACHE_TTL_MS = 10L * 60L * 1000L;
+    private static final long PARALLEL_CHUNK_BYTES = 2L * 1024L * 1024L; // 2 MB parallel segments
+    private static final long SEQUENTIAL_CHUNK_BYTES = 4L * 1024L * 1024L;
+    private static final int READ_BUFFER_BYTES = 128 * 1024;
+    private static final int PUBLISH_BUFFER_BYTES = 256 * 1024;
+    private static final int MUX_BUFFER_BYTES = 4 * 1024 * 1024;
+    private static final int MAX_CHUNK_RETRIES = 3;
+
     private static final int PROTO_FIELD_OFFLINE_DOWNLOAD_ACTION = 382320942;
     private static final int PROTO_FIELD_OFFLINE_UPSELL_ENDPOINT = 133724106;
     private static final Pattern HEIGHT_PATTERN = Pattern.compile("(\\d{3,4})p");
 
+    // Public task lifecycle states
+    public static final int STATE_QUEUED = 0;
+    public static final int STATE_DOWNLOADING = 1;
+    public static final int STATE_PAUSED = 2;
+    public static final int STATE_MUXING = 3;
+    public static final int STATE_COMPLETED = 4;
+    public static final int STATE_FAILED = 5;
+    public static final int STATE_CANCELLED = 6;
+
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
-    private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(3);
+
+    // Dedicated non-blocking executors (leaf chunks NEVER submit nested work -> zero deadlock risk)
+    private static final ExecutorService FETCH_EXECUTOR =
+            Executors.newFixedThreadPool(2, namedDaemonFactory("PatchLab-DL-Fetch"));
+    private static final ExecutorService DOWNLOAD_EXECUTOR =
+            Executors.newFixedThreadPool(2, namedDaemonFactory("PatchLab-DL-Task"));
+    private static final ExecutorService AUDIO_EXECUTOR =
+            Executors.newFixedThreadPool(2, namedDaemonFactory("PatchLab-DL-Audio"));
+    private static final ExecutorService CHUNK_EXECUTOR =
+            Executors.newFixedThreadPool(16, namedDaemonFactory("PatchLab-DL-Chunk"));
+
     private static final AtomicInteger NEXT_NOTIF_ID = new AtomicInteger(0x504C1000);
     private static final AtomicInteger ACTIVE_DOWNLOADS = new AtomicInteger(0);
+    private static final AtomicLong LAST_COMPLETED_UPTIME_MS = new AtomicLong(0L);
 
     private static final ConcurrentHashMap<String, String> VISITOR_CACHE =
             new ConcurrentHashMap<String, String>();
+
+    private static final CopyOnWriteArrayList<DownloadTask> TASKS =
+            new CopyOnWriteArrayList<DownloadTask>();
+    private static volatile boolean historyLoaded = false;
+    private static final Object HISTORY_LOCK = new Object();
+    private static final AtomicLong LAST_PANEL_NOTIFY_MS = new AtomicLong(0L);
+
+    private static ThreadFactory namedDaemonFactory(final String prefix) {
+        final AtomicInteger seq = new AtomicInteger(1);
+        return new ThreadFactory() {
+            @Override
+            public Thread newThread(Runnable r) {
+                Thread t = new Thread(r, prefix + "-" + seq.getAndIncrement());
+                t.setDaemon(true);
+                return t;
+            }
+        };
+    }
+
+    // ---- Public Task Model for DownloadManagerPanel ----
+
+    public static final class DownloadTask {
+        public final String id;
+        public final int notifId;
+        public final String videoId;
+        public final String title;
+        public final String qualityLabel;
+        public final String subtitle;
+        public final int kind; // 0 = muxed video+audio, 1 = audio only, 2 = video only
+        public final int height;
+        public final String outExtension;
+        public final String outMime;
+        public final String fileName;
+        public final long createdAtMs;
+
+        public volatile int state;
+        public volatile int parallelThreads;
+        public volatile long totalBytes;
+        public final AtomicLong downloadedBytes = new AtomicLong(0L);
+        public volatile long speedBytesPerSec;
+        public volatile long avgSpeedBytesPerSec;
+        public volatile long peakSpeedBytesPerSec;
+        public volatile long etaSeconds = -1L;
+        public volatile String contentUri;
+        public volatile String filePath;
+        public volatile String errorMessage;
+        public volatile long finishedAtMs;
+
+        final AtomicBoolean paused = new AtomicBoolean(false);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        final AtomicBoolean running = new AtomicBoolean(false);
+
+        // Speed EMA tracking
+        private final Object speedLock = new Object();
+        private long speedSampleBytes = 0L;
+        private long speedSampleUptimeMs = 0L;
+        private double emaBps = 0.0;
+        private long activeTransferStartMs = 0L;
+        private long accumulatedTransferMs = 0L;
+        private long lastNotifMs = 0L;
+
+        // Resumable runtime session (transient, null for history-restored tasks)
+        transient DownloadSession session;
+
+        DownloadTask(String id, int notifId, String videoId, String title, String qualityLabel,
+                     String subtitle, int kind, int height, String outExtension, String outMime,
+                     String fileName, long totalBytes, int parallelThreads, long createdAtMs) {
+            this.id = id;
+            this.notifId = notifId;
+            this.videoId = videoId;
+            this.title = title;
+            this.qualityLabel = qualityLabel;
+            this.subtitle = subtitle;
+            this.kind = kind;
+            this.height = height;
+            this.outExtension = outExtension;
+            this.outMime = outMime;
+            this.fileName = fileName;
+            this.totalBytes = totalBytes;
+            this.parallelThreads = parallelThreads;
+            this.createdAtMs = createdAtMs;
+            this.state = STATE_QUEUED;
+        }
+
+        public long getDownloadedBytes() {
+            return downloadedBytes.get();
+        }
+
+        public int getProgressPercent() {
+            if (state == STATE_COMPLETED) return 100;
+            long tot = totalBytes;
+            if (tot <= 0L) return 0;
+            long done = downloadedBytes.get();
+            if (done <= 0L) return 0;
+            return (int) Math.min(100L, (done * 100L) / tot);
+        }
+
+        public boolean isActive() {
+            return state == STATE_QUEUED || state == STATE_DOWNLOADING || state == STATE_MUXING;
+        }
+
+        public boolean isPaused() {
+            return state == STATE_PAUSED;
+        }
+
+        void beginTransferTiming() {
+            synchronized (speedLock) {
+                long now = SystemClock.uptimeMillis();
+                activeTransferStartMs = now;
+                speedSampleUptimeMs = now;
+                speedSampleBytes = downloadedBytes.get();
+                emaBps = 0.0;
+                speedBytesPerSec = 0L;
+            }
+        }
+
+        void pauseTransferTiming() {
+            synchronized (speedLock) {
+                if (activeTransferStartMs > 0L) {
+                    accumulatedTransferMs += Math.max(0L, SystemClock.uptimeMillis() - activeTransferStartMs);
+                    activeTransferStartMs = 0L;
+                }
+                speedBytesPerSec = 0L;
+                etaSeconds = -1L;
+            }
+        }
+
+        void finalizeTransferTiming(long finalBytes) {
+            synchronized (speedLock) {
+                if (activeTransferStartMs > 0L) {
+                    accumulatedTransferMs += Math.max(0L, SystemClock.uptimeMillis() - activeTransferStartMs);
+                    activeTransferStartMs = 0L;
+                }
+                long ms = Math.max(1L, accumulatedTransferMs);
+                avgSpeedBytesPerSec = (finalBytes * 1000L) / ms;
+                if (avgSpeedBytesPerSec > peakSpeedBytesPerSec) {
+                    peakSpeedBytesPerSec = avgSpeedBytesPerSec;
+                }
+                speedBytesPerSec = 0L;
+                etaSeconds = 0L;
+            }
+        }
+
+        void addDownloadedBytes(long delta) {
+            if (delta <= 0L) return;
+            long done = downloadedBytes.addAndGet(delta);
+            long now = SystemClock.uptimeMillis();
+            synchronized (speedLock) {
+                if (speedSampleUptimeMs == 0L) {
+                    speedSampleUptimeMs = now;
+                    speedSampleBytes = done;
+                } else {
+                    long dt = now - speedSampleUptimeMs;
+                    if (dt >= 350L) {
+                        long dBytes = Math.max(0L, done - speedSampleBytes);
+                        double instBps = (dBytes * 1000.0) / (double) dt;
+                        emaBps = (emaBps <= 1.0) ? instBps : (0.60 * instBps + 0.40 * emaBps);
+                        long bps = Math.round(emaBps);
+                        speedBytesPerSec = bps;
+                        if (bps > peakSpeedBytesPerSec) peakSpeedBytesPerSec = bps;
+                        long rem = totalBytes - done;
+                        etaSeconds = (bps > 0L && rem > 0L) ? Math.max(1L, rem / bps) : (rem <= 0L ? 0L : -1L);
+                        speedSampleUptimeMs = now;
+                        speedSampleBytes = done;
+                    }
+                }
+            }
+            if (now - lastNotifMs >= 450L) {
+                lastNotifMs = now;
+                updateProgressNotification(this);
+            }
+            notifyPanelThrottled();
+        }
+    }
+
+    private static final class StreamResumeState {
+        final StreamInfo originalStream;
+        volatile ClientProfile client;
+        volatile String url;
+        volatile String itag;
+        volatile long totalBytes;
+        volatile long chunkSize;
+        volatile AtomicIntegerArray completedChunks;
+        final File tempFile;
+        final AtomicInteger urlGeneration = new AtomicInteger(0);
+        final Object refreshLock = new Object();
+        final Set<String> failedClientIds = Collections.synchronizedSet(new HashSet<String>());
+        volatile boolean refreshedSameClient = false;
+        volatile boolean finished = false;
+
+        StreamResumeState(StreamInfo stream, ClientProfile client, File tempFile) {
+            this.originalStream = stream;
+            this.client = client;
+            this.url = stream.url;
+            this.itag = stream.itag;
+            this.totalBytes = stream.sizeBytes;
+            this.tempFile = tempFile;
+        }
+    }
+
+    private static final class DownloadSession {
+        final DownloadOption option;
+        final StreamResumeState videoState;
+        final StreamResumeState audioState;
+        final File muxedTempFile;
+
+        DownloadSession(DownloadOption option, StreamResumeState videoState,
+                        StreamResumeState audioState, File muxedTempFile) {
+            this.option = option;
+            this.videoState = videoState;
+            this.audioState = audioState;
+            this.muxedTempFile = muxedTempFile;
+        }
+
+        void deleteTempFiles() {
+            if (videoState != null) deleteQuietly(videoState.tempFile);
+            if (audioState != null) deleteQuietly(audioState.tempFile);
+            deleteQuietly(muxedTempFile);
+        }
+    }
+
+    private static final class PublishResult {
+        final String contentUri;
+        final String filePath;
+
+        PublishResult(String contentUri, String filePath) {
+            this.contentUri = contentUri;
+            this.filePath = filePath;
+        }
+    }
+
+    private static final class PausedException extends IOException {
+        PausedException() { super("Download paused"); }
+    }
+
+    private static final class CancelledException extends IOException {
+        CancelledException() { super("Download cancelled"); }
+    }
+
+    private static final class StreamSwitchedException extends IOException {
+        StreamSwitchedException() { super("Stream changed during URL refresh"); }
+    }
 
     private static final class CachedPlayer {
         final JSONObject json;
@@ -164,8 +446,8 @@ public final class DownloadsEngine {
         }
     }
 
-    // Verified working December 2026 clients matching SpoofVideoStreamsHelper order
-    // (VISIONOS first: avoids SABR/PO-token HTTP 403 on newer 4K/HD videos; ANDROID_VR + IOS fallbacks)
+    // Verified working clients matching SpoofVideoStreamsHelper order
+    // (VISIONOS first avoids SABR/PO-token HTTP 403 on newer 4K/HD videos; ANDROID_VR + IOS fallbacks)
     private static final ClientProfile[] CLIENTS = new ClientProfile[]{
             new ClientProfile(
                     "VISIONOS_1.06", "VISIONOS", "101", "1.06",
@@ -191,6 +473,255 @@ public final class DownloadsEngine {
 
     public static int getActiveDownloadCount() {
         return ACTIVE_DOWNLOADS.get();
+    }
+
+    public static List<DownloadTask> getAllTasksSnapshot() {
+        ensureHistoryLoaded();
+        return new ArrayList<DownloadTask>(TASKS);
+    }
+
+    public static int getActiveCount() {
+        ensureHistoryLoaded();
+        int n = 0;
+        for (DownloadTask t : TASKS) {
+            if (t.isActive()) n++;
+        }
+        return n;
+    }
+
+    public static int getPausedCount() {
+        ensureHistoryLoaded();
+        int n = 0;
+        for (DownloadTask t : TASKS) {
+            if (t.isPaused()) n++;
+        }
+        return n;
+    }
+
+    public static int getCompletedCount() {
+        ensureHistoryLoaded();
+        int n = 0;
+        for (DownloadTask t : TASKS) {
+            if (t.state == STATE_COMPLETED) n++;
+        }
+        return n;
+    }
+
+    public static long getAggregateSpeedBps() {
+        long sum = 0L;
+        for (DownloadTask t : TASKS) {
+            if (t.state == STATE_DOWNLOADING) {
+                sum += Math.max(0L, t.speedBytesPerSec);
+            }
+        }
+        return sum;
+    }
+
+    public static int getAggregateProgressPercent() {
+        long done = 0L;
+        long total = 0L;
+        int activeNoSize = 0;
+        for (DownloadTask t : TASKS) {
+            if (t.state == STATE_DOWNLOADING || t.state == STATE_QUEUED || t.state == STATE_MUXING) {
+                if (t.totalBytes > 0L) {
+                    done += Math.min(t.totalBytes, t.downloadedBytes.get());
+                    total += t.totalBytes;
+                } else {
+                    activeNoSize++;
+                }
+            }
+        }
+        if (total > 0L) {
+            return (int) Math.min(100L, (done * 100L) / total);
+        }
+        return activeNoSize > 0 ? -1 : 0;
+    }
+
+    public static boolean hasRecentlyCompleted() {
+        long ts = LAST_COMPLETED_UPTIME_MS.get();
+        return ts > 0L && (SystemClock.uptimeMillis() - ts) < 4500L;
+    }
+
+    public static String getManagerSummaryText() {
+        ensureHistoryLoaded();
+        int active = getActiveCount();
+        int paused = getPausedCount();
+        int completed = getCompletedCount();
+        long bps = getAggregateSpeedBps();
+        StringBuilder sb = new StringBuilder();
+        if (active > 0) {
+            sb.append(active).append(' ').append(PatchLabPrefs.tr(active == 1 ? "activa" : "activas"));
+            if (bps > 0L) sb.append(" · ").append(formatSpeed(bps));
+        }
+        if (paused > 0) {
+            if (sb.length() > 0) sb.append(" · ");
+            sb.append(paused).append(' ').append(PatchLabPrefs.tr("en pausa"));
+        }
+        if (completed > 0) {
+            if (sb.length() > 0) sb.append(" · ");
+            sb.append(completed).append(' ').append(PatchLabPrefs.tr(completed == 1 ? "completada" : "completadas"));
+        }
+        if (sb.length() == 0) {
+            sb.append(PatchLabPrefs.downloadsSpeedModeLabel(PatchLabPrefs.getDownloadsParallelThreads()))
+                    .append(" · ").append(FOLDER_RELATIVE_PATH);
+        }
+        return sb.toString();
+    }
+
+    public static void pauseDownload(String taskId) {
+        DownloadTask t = findTask(taskId);
+        if (t == null) return;
+        if (t.state == STATE_DOWNLOADING || t.state == STATE_QUEUED) {
+            t.paused.set(true);
+            t.state = STATE_PAUSED;
+            t.pauseTransferTiming();
+            updatePausedNotification(t);
+            notifyPanelNow();
+            Log.i(TAG, "Paused download id=" + t.id + " done=" + t.getDownloadedBytes() + "/" + t.totalBytes);
+        }
+    }
+
+    public static void resumeDownload(String taskId) {
+        final DownloadTask t = findTask(taskId);
+        if (t == null) return;
+        if (t.state != STATE_PAUSED) return;
+        if (t.session == null) {
+            retryDownload(taskId);
+            return;
+        }
+        t.paused.set(false);
+        t.cancelled.set(false);
+        t.errorMessage = null;
+        t.parallelThreads = PatchLabPrefs.getDownloadsParallelThreads();
+        t.state = STATE_QUEUED;
+        notifyPanelNow();
+        submitTaskExecution(t);
+        Log.i(TAG, "Resumed download id=" + t.id + " from " + t.getDownloadedBytes() + "/" + t.totalBytes);
+    }
+
+    public static void cancelDownload(String taskId) {
+        DownloadTask t = findTask(taskId);
+        if (t == null) return;
+        if (t.state == STATE_COMPLETED) return;
+        t.cancelled.set(true);
+        t.paused.set(false);
+        t.state = STATE_CANCELLED;
+        t.pauseTransferTiming();
+        if (!t.running.get() && t.session != null) {
+            t.session.deleteTempFiles();
+            t.session = null;
+        }
+        t.finishedAtMs = System.currentTimeMillis();
+        cancelNotification(t.notifId);
+        persistHistoryAsync();
+        notifyPanelNow();
+        Log.i(TAG, "Cancelled download id=" + t.id);
+    }
+
+    public static void retryDownload(final String taskId) {
+        final DownloadTask old = findTask(taskId);
+        if (old == null) return;
+        if (old.isActive()) return;
+
+        // If live session is still attached with valid option, reuse it cleanly from scratch
+        if (old.session != null && old.session.option != null) {
+            DownloadOption opt = old.session.option;
+            ClientProfile cli = old.session.videoState != null ? old.session.videoState.client : CLIENTS[0];
+            old.session.deleteTempFiles();
+            old.session = null;
+            TASKS.remove(old);
+            enqueueDownload(opt, old.title, old.videoId, cli);
+            return;
+        }
+
+        // Restored from history: re-fetch player JSON for videoId and pick closest matching option
+        old.state = STATE_QUEUED;
+        old.errorMessage = null;
+        old.downloadedBytes.set(0L);
+        old.speedBytesPerSec = 0L;
+        old.etaSeconds = -1L;
+        notifyPanelNow();
+
+        FETCH_EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    CachedPlayer fresh = fetchPlayerResponse(old.videoId, true);
+                    if (fresh == null || fresh.json == null) {
+                        throw new IOException("Could not load video metadata");
+                    }
+                    List<DownloadOption> opts = buildOptions(fresh.json);
+                    DownloadOption picked = pickMatchingOption(opts, old.kind, old.height, old.outExtension);
+                    if (picked == null) {
+                        throw new IOException("No downloadable stream found");
+                    }
+                    TASKS.remove(old);
+                    enqueueDownload(picked, old.title, old.videoId, fresh.client);
+                } catch (Throwable t) {
+                    old.state = STATE_FAILED;
+                    old.errorMessage = t.getMessage() != null ? t.getMessage() : "Error";
+                    old.finishedAtMs = System.currentTimeMillis();
+                    persistHistoryAsync();
+                    notifyPanelNow();
+                }
+            }
+        });
+    }
+
+    public static void removeTask(String taskId, boolean deleteFile) {
+        DownloadTask t = findTask(taskId);
+        if (t == null) return;
+        if (t.isActive()) {
+            cancelDownload(taskId);
+        }
+        if (t.session != null) {
+            t.session.deleteTempFiles();
+            t.session = null;
+        }
+        if (deleteFile) {
+            deletePublishedMedia(t);
+        }
+        TASKS.remove(t);
+        persistHistoryAsync();
+        notifyPanelNow();
+    }
+
+    public static void clearFinishedHistory() {
+        ensureHistoryLoaded();
+        List<DownloadTask> toRemove = new ArrayList<DownloadTask>();
+        for (DownloadTask t : TASKS) {
+            if (t.state == STATE_COMPLETED || t.state == STATE_FAILED || t.state == STATE_CANCELLED) {
+                toRemove.add(t);
+            }
+        }
+        if (!toRemove.isEmpty()) {
+            TASKS.removeAll(toRemove);
+            persistHistoryAsync();
+            notifyPanelNow();
+        }
+    }
+
+    private static DownloadTask findTask(String id) {
+        if (id == null) return null;
+        ensureHistoryLoaded();
+        for (DownloadTask t : TASKS) {
+            if (id.equals(t.id)) return t;
+        }
+        return null;
+    }
+
+    private static void deletePublishedMedia(DownloadTask t) {
+        try {
+            Context ctx = PatchLabPrefs.getAppContext();
+            if (ctx != null && t.contentUri != null && !t.contentUri.isEmpty()) {
+                ctx.getContentResolver().delete(Uri.parse(t.contentUri), null, null);
+            }
+        } catch (Throwable ignored) {}
+        try {
+            if (t.filePath != null && !t.filePath.isEmpty()) {
+                deleteQuietly(new File(t.filePath));
+            }
+        } catch (Throwable ignored) {}
     }
 
     /**
@@ -220,7 +751,7 @@ public final class DownloadsEngine {
             }
         });
 
-        EXECUTOR.execute(new Runnable() {
+        FETCH_EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
                 CachedPlayer result = null;
@@ -271,11 +802,7 @@ public final class DownloadsEngine {
 
     /**
      * Called from YouTube's Command router (`ResolveCommandFingerprint`).
-     * Intercepts `OfflineDownloadActionCommand` (field 382320942 — watch-page Download button)
-     * and `OfflineUpsellCommand` (field 133724106 — feed/menu Download item for non-Premium accounts)
-     * BEFORE YouTube queries the server for a Premium upsell dialog, and opens PatchLab's quality sheet.
-     *
-     * @return true when handled by PatchLab (caller returns immediately), false to keep native routing.
+     * Intercepts `OfflineDownloadActionCommand` (382320942) and `OfflineUpsellCommand` (133724106).
      */
     public static boolean maybeInterceptCommand(byte[] protoBytes) {
         if (protoBytes == null || protoBytes.length < 6) return false;
@@ -357,7 +884,6 @@ public final class DownloadsEngine {
                 if (fieldNum == 1 && len > 0 && len <= 64) {
                     videoId = new String(buf, pos, len, StandardCharsets.UTF_8).trim();
                 } else if (fieldNum == 2 && len > 0) {
-                    // Playlist download command — let YouTube handle playlists natively.
                     return null;
                 }
                 pos += len;
@@ -413,8 +939,7 @@ public final class DownloadsEngine {
                 if (loc.getLanguage() != null && !loc.getLanguage().isEmpty()) hl = loc.getLanguage();
                 if (loc.getCountry() != null && !loc.getCountry().isEmpty()) gl = loc.getCountry();
             }
-        } catch (Throwable ignored) {
-        }
+        } catch (Throwable ignored) {}
 
         for (ClientProfile client : CLIENTS) {
             if (excludeClientIds != null && excludeClientIds.contains(client.id)) {
@@ -578,7 +1103,7 @@ public final class DownloadsEngine {
         InputStream is = (enc != null && enc.toLowerCase(Locale.US).contains("gzip"))
                 ? new GZIPInputStream(raw) : raw;
         ByteArrayOutputStream baos = new ByteArrayOutputStream(16384);
-        byte[] buf = new byte[8192];
+        byte[] buf = new byte[16384];
         int n;
         try {
             while ((n = is.read(buf)) > 0) {
@@ -595,9 +1120,9 @@ public final class DownloadsEngine {
     private static final class StreamInfo {
         final String itag;
         final String url;
-        final String mimeType;      // full mime with codecs
-        final String baseMime;      // e.g. "video/mp4", "audio/mp4", "video/webm", "audio/webm"
-        final String codec;         // e.g. "H.264", "VP9", "AV1", "AAC", "Opus"
+        final String mimeType;
+        final String baseMime;
+        final String codec;
         final int height;
         final int fps;
         final long bitrate;
@@ -631,7 +1156,7 @@ public final class DownloadsEngine {
         final String title;
         final String subtitle;
         final StreamInfo primary;
-        final StreamInfo pairedAudio; // non-null for muxed video+audio
+        final StreamInfo pairedAudio;
         final String outExtension;
         final String outMime;
         final int height;
@@ -708,7 +1233,6 @@ public final class DownloadsEngine {
         StreamInfo bestMp4Audio = pickBestAudio(mp4Audio);
         StreamInfo bestWebmAudio = pickBestAudio(webmAudio);
 
-        // Sort videos: highest resolution first, prefer H.264 MP4 > VP9 WebM > AV1 MP4 for compatibility, then higher fps
         Collections.sort(videoStreams, new Comparator<StreamInfo>() {
             @Override
             public int compare(StreamInfo a, StreamInfo b) {
@@ -722,23 +1246,16 @@ public final class DownloadsEngine {
 
         List<DownloadOption> options = new ArrayList<DownloadOption>();
 
-        // 1. Muxed Video + Audio options (one best stream per resolution: 2160p, 1440p, 1080p, 720p, 480p, 360p, 240p)
         Map<Integer, StreamInfo> bestByHeight = new LinkedHashMap<Integer, StreamInfo>();
         for (StreamInfo v : videoStreams) {
             if (v.height < 144) continue;
-            // Ensure we have a compatible audio partner for Android MediaMuxer
             boolean isMp4Compat = "video/mp4".equals(v.baseMime) && bestMp4Audio != null;
             boolean isWebmCompat = "video/webm".equals(v.baseMime) && bestWebmAudio != null;
             if (!isMp4Compat && !isWebmCompat) continue;
 
             StreamInfo existing = bestByHeight.get(v.height);
-            if (existing == null) {
+            if (existing == null || codecPriority(v.codec) > codecPriority(existing.codec)) {
                 bestByHeight.put(v.height, v);
-            } else {
-                // Prefer MP4 H.264 over WebM VP9 / AV1 at the same resolution for universal gallery playback
-                if (codecPriority(v.codec) > codecPriority(existing.codec)) {
-                    bestByHeight.put(v.height, v);
-                }
             }
         }
 
@@ -762,14 +1279,11 @@ public final class DownloadsEngine {
             sub.append(" · ").append(PatchLabPrefs.tr("video y audio"));
 
             options.add(new DownloadOption(
-                    0,
-                    "Video " + qLabel,
-                    sub.toString(),
+                    0, "Video " + qLabel, sub.toString(),
                     v, aud, ext, outMime, v.height, totalBytes));
             videoCount++;
         }
 
-        // 2. Audio-only options (best M4A AAC + best WebM Opus)
         if (bestMp4Audio != null) {
             options.add(makeAudioOption(bestMp4Audio, ".m4a", "audio/mp4", "M4A"));
         }
@@ -777,7 +1291,6 @@ public final class DownloadsEngine {
             options.add(makeAudioOption(bestWebmAudio, ".webm", "audio/webm", "WebM"));
         }
 
-        // 3. Fallback: if somehow no muxable options were built, add top standalone video streams
         if (options.isEmpty()) {
             for (int i = 0; i < Math.min(4, videoStreams.size()); i++) {
                 StreamInfo v = videoStreams.get(i);
@@ -795,6 +1308,27 @@ public final class DownloadsEngine {
         return options;
     }
 
+    private static DownloadOption pickMatchingOption(List<DownloadOption> options, int kind,
+                                                     int height, String ext) {
+        if (options == null || options.isEmpty()) return null;
+        DownloadOption best = null;
+        int bestDiff = Integer.MAX_VALUE;
+        for (DownloadOption o : options) {
+            if (o.kind != kind) continue;
+            if (kind == 1) {
+                if (ext != null && ext.equals(o.outExtension)) return o;
+                if (best == null) best = o;
+            } else {
+                int diff = Math.abs(o.height - height);
+                if (best == null || diff < bestDiff) {
+                    best = o;
+                    bestDiff = diff;
+                }
+            }
+        }
+        return best != null ? best : options.get(0);
+    }
+
     private static DownloadOption makeAudioOption(StreamInfo a, String ext, String outMime, String container) {
         long kbps = a.bitrate > 0 ? Math.round(a.bitrate / 1000.0) : 0L;
         String title = PatchLabPrefs.tr("Audio") + " (" + container + ")"
@@ -810,11 +1344,7 @@ public final class DownloadsEngine {
         if (list.isEmpty()) return null;
         StreamInfo best = null;
         for (StreamInfo s : list) {
-            if (best == null) {
-                best = s;
-                continue;
-            }
-            // Prefer default language track, then non-DRC, then higher bitrate
+            if (best == null) { best = s; continue; }
             if (s.isDefaultAudio != best.isDefaultAudio) {
                 if (s.isDefaultAudio) best = s;
                 continue;
@@ -823,9 +1353,7 @@ public final class DownloadsEngine {
                 if (!s.isDrc) best = s;
                 continue;
             }
-            if (s.bitrate > best.bitrate) {
-                best = s;
-            }
+            if (s.bitrate > best.bitrate) best = s;
         }
         return best;
     }
@@ -842,7 +1370,6 @@ public final class DownloadsEngine {
         if (!url.isEmpty()) return url;
         String cipher = f.optString("signatureCipher", f.optString("cipher", ""));
         if (cipher.isEmpty()) return "";
-        // Note: if signatureCipher contains "s=" it requires JS signature deciphering; only use plain url if no s=
         if (cipher.contains("&s=") || cipher.startsWith("s=")) return "";
         int idx = cipher.indexOf("url=");
         if (idx < 0) return "";
@@ -899,7 +1426,8 @@ public final class DownloadsEngine {
         try { return Long.parseLong(s.trim()); } catch (Throwable t) { return def; }
     }
 
-    private static String formatSize(long bytes) {
+    public static String formatSize(long bytes) {
+        if (bytes < 0L) bytes = 0L;
         if (bytes >= 1024L * 1024L * 1024L) {
             return String.format(Locale.US, "%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0));
         }
@@ -907,6 +1435,25 @@ public final class DownloadsEngine {
             return String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0));
         }
         return String.format(Locale.US, "%.0f KB", bytes / 1024.0);
+    }
+
+    public static String formatSpeed(long bytesPerSec) {
+        if (bytesPerSec <= 0L) return "0 KB/s";
+        if (bytesPerSec >= 1024L * 1024L) {
+            return String.format(Locale.US, "%.1f MB/s", bytesPerSec / (1024.0 * 1024.0));
+        }
+        return String.format(Locale.US, "%.0f KB/s", bytesPerSec / 1024.0);
+    }
+
+    public static String formatEta(long seconds) {
+        if (seconds < 0L) return "—";
+        if (seconds < 60L) return "~" + seconds + "s";
+        long mins = seconds / 60L;
+        long rem = seconds % 60L;
+        if (mins < 60L) return String.format(Locale.US, "~%dm %02ds", mins, rem);
+        long hrs = mins / 60L;
+        long remM = mins % 60L;
+        return String.format(Locale.US, "~%dh %02dm", hrs, remM);
     }
 
     // ---- Native PatchLab Quality Sheet UI ----
@@ -990,12 +1537,32 @@ public final class DownloadsEngine {
         header.setOrientation(LinearLayout.VERTICAL);
         header.setPadding(dp(activity, 20), dp(activity, 18), dp(activity, 20), dp(activity, 12));
 
+        LinearLayout topRow = new LinearLayout(activity);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.CENTER_VERTICAL);
+
         TextView titleTv = new TextView(activity);
         titleTv.setText(PatchLabPrefs.tr("Descargar con PatchLab"));
         titleTv.setTextColor(accent);
         titleTv.setTextSize(18f);
         titleTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        header.addView(titleTv);
+        titleTv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        topRow.addView(titleTv);
+
+        int threads = PatchLabPrefs.getDownloadsParallelThreads();
+        TextView speedBadge = new TextView(activity);
+        speedBadge.setText(threads + "x");
+        speedBadge.setTextColor(accent);
+        speedBadge.setTextSize(12f);
+        speedBadge.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        speedBadge.setPadding(dp(activity, 9), dp(activity, 3), dp(activity, 9), dp(activity, 3));
+        GradientDrawable badgeBg = new GradientDrawable();
+        badgeBg.setColor(cardBg);
+        badgeBg.setCornerRadius(dp(activity, 10));
+        badgeBg.setStroke(dp(activity, 1), accent);
+        speedBadge.setBackground(badgeBg);
+        topRow.addView(speedBadge);
+        header.addView(topRow);
 
         if (!TextUtils.isEmpty(title)) {
             TextView vidTitleTv = new TextView(activity);
@@ -1007,14 +1574,14 @@ public final class DownloadsEngine {
             vidTitleTv.setPadding(0, dp(activity, 6), 0, 0);
             header.addView(vidTitleTv);
         }
-        if (!TextUtils.isEmpty(author)) {
-            TextView authorTv = new TextView(activity);
-            authorTv.setText(author + " · Download/PatchLab");
-            authorTv.setTextColor(mutedColor);
-            authorTv.setTextSize(12f);
-            authorTv.setPadding(0, dp(activity, 2), 0, 0);
-            header.addView(authorTv);
-        }
+        TextView authorTv = new TextView(activity);
+        String metaLine = (!TextUtils.isEmpty(author) ? (author + " · ") : "")
+                + PatchLabPrefs.downloadsSpeedModeLabel(threads) + " · " + FOLDER_RELATIVE_PATH;
+        authorTv.setText(metaLine);
+        authorTv.setTextColor(mutedColor);
+        authorTv.setTextSize(12f);
+        authorTv.setPadding(0, dp(activity, 2), 0, 0);
+        header.addView(authorTv);
         root.addView(header);
 
         View topLine = new View(activity);
@@ -1095,13 +1662,32 @@ public final class DownloadsEngine {
 
         LinearLayout footer = new LinearLayout(activity);
         footer.setOrientation(LinearLayout.HORIZONTAL);
-        footer.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
         footer.setPadding(dp(activity, 16), dp(activity, 8), dp(activity, 16), dp(activity, 10));
+
+        int activeCount = getActiveCount();
+        String mgrLabel = PatchLabPrefs.tr("Panel de descargas")
+                + (activeCount > 0 ? (" (" + activeCount + ")") : "");
+        TextView mgrBtn = new TextView(activity);
+        mgrBtn.setText(mgrLabel);
+        mgrBtn.setTextColor(accent);
+        mgrBtn.setTextSize(13.5f);
+        mgrBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        mgrBtn.setPadding(dp(activity, 8), dp(activity, 8), dp(activity, 12), dp(activity, 8));
+        mgrBtn.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        mgrBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+                DownloadManagerPanel.show(activity);
+            }
+        });
+        footer.addView(mgrBtn);
 
         TextView cancelBtn = new TextView(activity);
         cancelBtn.setText(PatchLabPrefs.tr("Cancelar").toUpperCase(Locale.ROOT));
-        cancelBtn.setTextColor(accent);
-        cancelBtn.setTextSize(14f);
+        cancelBtn.setTextColor(mutedColor);
+        cancelBtn.setTextSize(13.5f);
         cancelBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         cancelBtn.setPadding(dp(activity, 12), dp(activity, 8), dp(activity, 12), dp(activity, 8));
         cancelBtn.setOnClickListener(new View.OnClickListener() {
@@ -1159,235 +1745,683 @@ public final class DownloadsEngine {
         enqueueDownload(option, title, videoId, client);
     }
 
-    // ---- Download & Native MediaMuxer Execution ----
+    // ---- High-Speed Parallel Download & Native MediaMuxer Execution ----
 
     private static void enqueueDownload(final DownloadOption option, final String title,
                                         final String videoId, final ClientProfile client) {
-        final int notifId = NEXT_NOTIF_ID.incrementAndGet();
+        ensureHistoryLoaded();
+        Context ctx = PatchLabPrefs.getAppContext();
+        if (ctx == null) return;
+
+        long now = System.currentTimeMillis();
+        int notifId = NEXT_NOTIF_ID.incrementAndGet();
+        int threads = PatchLabPrefs.getDownloadsParallelThreads();
+
+        String safeTitle = !TextUtils.isEmpty(title) ? title : ("video_" + videoId);
+        String base = sanitizeFileName(safeTitle);
+        String qualityTag = option.kind == 1 ? PatchLabPrefs.tr("Audio")
+                : (option.height > 0 ? (option.height + "p") : "");
+        String fileName = base + (qualityTag.isEmpty() ? "" : (" [" + qualityTag + "]")) + option.outExtension;
+
+        long totalEst = option.totalSizeBytes;
+        if (option.pairedAudio != null) {
+            totalEst = Math.max(totalEst, option.primary.sizeBytes + option.pairedAudio.sizeBytes);
+        } else {
+            totalEst = Math.max(totalEst, option.primary.sizeBytes);
+        }
+
+        File tmpDir = new File(ctx.getCacheDir(), "patchlab_dl_tmp");
+        if (!tmpDir.exists()) tmpDir.mkdirs();
+
+        String id = "dl_" + now + "_" + (notifId & 0xFFFF);
+        StreamResumeState vState = new StreamResumeState(
+                option.primary, client, new File(tmpDir, (option.pairedAudio != null ? "v_" : "s_") + id + ".tmp"));
+        StreamResumeState aState = option.pairedAudio != null
+                ? new StreamResumeState(option.pairedAudio, client, new File(tmpDir, "a_" + id + ".tmp"))
+                : null;
+        File muxTmp = option.pairedAudio != null
+                ? new File(tmpDir, "m_" + id + option.outExtension)
+                : null;
+
+        DownloadTask task = new DownloadTask(
+                id, notifId, videoId, safeTitle, option.title, option.subtitle,
+                option.kind, option.height, option.outExtension, option.outMime,
+                fileName, totalEst, threads, now);
+        task.session = new DownloadSession(option, vState, aState, muxTmp);
+
+        TASKS.add(0, task);
+        trimTaskList();
+
+        toast(PatchLabPrefs.tr("Descargando") + " " + option.title + " (" + threads + "x)…");
+        notifyPanelNow();
+        submitTaskExecution(task);
+    }
+
+    private static void submitTaskExecution(final DownloadTask task) {
+        if (!task.running.compareAndSet(false, true)) return;
         ACTIVE_DOWNLOADS.incrementAndGet();
-        EXECUTOR.execute(new Runnable() {
+        DOWNLOAD_EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
                 try {
-                    doDownload(notifId, option, title, videoId, client);
+                    executeTask(task);
+                } catch (PausedException pe) {
+                    task.state = STATE_PAUSED;
+                    task.pauseTransferTiming();
+                    updatePausedNotification(task);
+                    notifyPanelNow();
+                } catch (CancelledException ce) {
+                    task.state = STATE_CANCELLED;
+                    task.pauseTransferTiming();
+                    task.finishedAtMs = System.currentTimeMillis();
+                    if (task.session != null) {
+                        task.session.deleteTempFiles();
+                        task.session = null;
+                    }
+                    cancelNotification(task.notifId);
+                    persistHistoryAsync();
+                    notifyPanelNow();
                 } catch (Throwable t) {
-                    Log.w(TAG, "download failed for " + videoId + ": " + t.getMessage(), t);
+                    Log.w(TAG, "download failed for " + task.videoId + ": " + t.getMessage(), t);
+                    task.state = STATE_FAILED;
+                    task.pauseTransferTiming();
+                    task.finishedAtMs = System.currentTimeMillis();
                     String msg = t.getMessage();
+                    task.errorMessage = !TextUtils.isEmpty(msg) ? msg : "Connection error";
+                    if (task.session != null) {
+                        task.session.deleteTempFiles();
+                        task.session = null;
+                    }
                     if (msg != null && msg.startsWith("HTTP ")) {
                         toast(PatchLabPrefs.tr("La descarga falló") + " (" + msg + ").");
                     } else {
                         toast(PatchLabPrefs.tr("La descarga falló. Revisa tu conexión."));
                     }
-                    notifyFinished(notifId, option.title, false, null);
+                    notifyFinished(task.notifId, task.qualityLabel, false, null);
+                    persistHistoryAsync();
+                    notifyPanelNow();
                 } finally {
+                    task.running.set(false);
                     ACTIVE_DOWNLOADS.decrementAndGet();
+                    notifyPanelNow();
                 }
             }
         });
     }
 
-    private static void doDownload(final int notifId, final DownloadOption option,
-                                   final String title, final String videoId,
-                                   final ClientProfile initialClient) throws Exception {
+    private static void executeTask(final DownloadTask task) throws Exception {
         Context ctx = PatchLabPrefs.getAppContext();
         if (ctx == null) return;
+        final DownloadSession session = task.session;
+        if (session == null) throw new IOException("Missing download session");
 
-        String base = sanitizeFileName(title.isEmpty() ? ("video_" + videoId) : title);
-        String qualityTag = option.kind == 1 ? PatchLabPrefs.tr("Audio")
-                : (option.height > 0 ? (option.height + "p") : "");
-        String fileName = base + (qualityTag.isEmpty() ? "" : (" [" + qualityTag + "]")) + option.outExtension;
+        checkControlFlags(task);
+        recomputeTaskDownloadedBytes(task, session);
+        task.state = STATE_DOWNLOADING;
+        task.beginTransferTiming();
+        updateProgressNotification(task);
+        notifyPanelNow();
 
-        toast(PatchLabPrefs.tr("Descargando") + " " + option.title + "…");
-        updateProgressNotification(notifId, 0L, option.totalSizeBytes, option.title);
+        int threads = Math.max(1, Math.min(6, task.parallelThreads));
 
-        if (option.pairedAudio != null) {
-            // Muxed Video + Audio flow: download both tracks to temp cache, mux with Android MediaMuxer,
-            // then publish cleanly to Download/PatchLab via MediaStore.
-            File tmpDir = new File(ctx.getCacheDir(), "patchlab_dl_tmp");
-            if (!tmpDir.exists()) tmpDir.mkdirs();
-            long stamp = System.currentTimeMillis();
-            File tmpVideo = new File(tmpDir, "v_" + videoId + "_" + stamp + ".tmp");
-            File tmpAudio = new File(tmpDir, "a_" + videoId + "_" + stamp + ".tmp");
-            File tmpMuxed = new File(tmpDir, "m_" + videoId + "_" + stamp + option.outExtension);
-            try {
-                final long totalEst = Math.max(option.totalSizeBytes,
-                        option.primary.sizeBytes + option.pairedAudio.sizeBytes);
-                final long[] bytesDone = new long[]{0L};
-
-                downloadStreamToFile(videoId, option.primary, initialClient, tmpVideo, new ProgressCb() {
+        if (session.audioState != null) {
+            // Download Video and Audio tracks CONCURRENTLY!
+            Future<Throwable> audioFuture = null;
+            if (!session.audioState.finished) {
+                final int audioThreads = (threads >= 4 && session.audioState.totalBytes > 6L * 1024L * 1024L) ? 2 : 1;
+                audioFuture = AUDIO_EXECUTOR.submit(new Callable<Throwable>() {
                     @Override
-                    public void onBytes(long delta) {
-                        bytesDone[0] += delta;
-                        updateProgressNotification(notifId, bytesDone[0], totalEst, option.title);
+                    public Throwable call() {
+                        try {
+                            downloadStreamParallel(task, session.audioState, audioThreads, session);
+                            return null;
+                        } catch (Throwable t) {
+                            return t;
+                        }
                     }
                 });
-                downloadStreamToFile(videoId, option.pairedAudio, initialClient, tmpAudio, new ProgressCb() {
-                    @Override
-                    public void onBytes(long delta) {
-                        bytesDone[0] += delta;
-                        updateProgressNotification(notifId, bytesDone[0], totalEst, option.title);
-                    }
-                });
-
-                updateStatusNotification(notifId, PatchLabPrefs.tr("Combinando video y audio…"), option.title);
-                int muxFormat = ".webm".equals(option.outExtension)
-                        ? MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM
-                        : MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4;
-                muxVideoAndAudio(tmpVideo, tmpAudio, tmpMuxed, muxFormat);
-
-                publishFileToDownloads(ctx, tmpMuxed, fileName, option.outMime);
-                notifyFinished(notifId, fileName, true, null);
-                toast(PatchLabPrefs.tr("Descarga completa") + ": " + fileName);
-            } finally {
-                deleteQuietly(tmpVideo);
-                deleteQuietly(tmpAudio);
-                deleteQuietly(tmpMuxed);
             }
+
+            Throwable videoErr = null;
+            if (!session.videoState.finished) {
+                try {
+                    downloadStreamParallel(task, session.videoState, threads, session);
+                } catch (Throwable t) {
+                    videoErr = t;
+                }
+            }
+
+            Throwable audioErr = null;
+            if (audioFuture != null) {
+                try {
+                    audioErr = audioFuture.get();
+                } catch (Throwable t) {
+                    audioErr = t;
+                }
+            }
+
+            // Re-throw highest-priority control/error signal
+            if (task.cancelled.get()) throw new CancelledException();
+            if (task.paused.get()) throw new PausedException();
+            if (videoErr != null) {
+                if (videoErr instanceof Exception) throw (Exception) videoErr;
+                throw new IOException(videoErr);
+            }
+            if (audioErr != null) {
+                if (audioErr instanceof Exception) throw (Exception) audioErr;
+                throw new IOException(audioErr);
+            }
+
+            long finalBytes = session.videoState.tempFile.length() + session.audioState.tempFile.length();
+            task.finalizeTransferTiming(finalBytes);
+
+            checkControlFlags(task);
+            task.state = STATE_MUXING;
+            updateStatusNotification(task.notifId, PatchLabPrefs.tr("Combinando video y audio…"), task.fileName);
+            notifyPanelNow();
+
+            int muxFormat = ".webm".equals(task.outExtension)
+                    ? MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM
+                    : MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4;
+            muxVideoAndAudio(session.videoState.tempFile, session.audioState.tempFile, session.muxedTempFile, muxFormat);
+
+            PublishResult pub = publishFileToDownloads(ctx, session.muxedTempFile, task.fileName, task.outMime);
+            finishTaskSuccess(task, pub, session.muxedTempFile.length());
+            session.deleteTempFiles();
+            task.session = null;
         } else {
-            // Direct single-stream download (Audio-only M4A/WebM or fallback Video-only)
-            File tmpDir = new File(ctx.getCacheDir(), "patchlab_dl_tmp");
-            if (!tmpDir.exists()) tmpDir.mkdirs();
-            File tmpSingle = new File(tmpDir, "s_" + videoId + "_" + System.currentTimeMillis() + ".tmp");
-            try {
-                final long[] bytesDone = new long[]{0L};
-                downloadStreamToFile(videoId, option.primary, initialClient, tmpSingle, new ProgressCb() {
-                    @Override
-                    public void onBytes(long delta) {
-                        bytesDone[0] += delta;
-                        updateProgressNotification(notifId, bytesDone[0], option.primary.sizeBytes, option.title);
-                    }
-                });
-                publishFileToDownloads(ctx, tmpSingle, fileName, option.outMime);
-                notifyFinished(notifId, fileName, true, null);
-                toast(PatchLabPrefs.tr("Descarga completa") + ": " + fileName);
-            } finally {
-                deleteQuietly(tmpSingle);
+            if (!session.videoState.finished) {
+                downloadStreamParallel(task, session.videoState, threads, session);
             }
+            checkControlFlags(task);
+            long finalBytes = session.videoState.tempFile.length();
+            task.finalizeTransferTiming(finalBytes);
+
+            PublishResult pub = publishFileToDownloads(ctx, session.videoState.tempFile, task.fileName, task.outMime);
+            finishTaskSuccess(task, pub, finalBytes);
+            session.deleteTempFiles();
+            task.session = null;
         }
     }
 
-    private interface ProgressCb {
-        void onBytes(long delta);
+    private static void finishTaskSuccess(DownloadTask task, PublishResult pub, long finalSize) {
+        task.contentUri = pub.contentUri;
+        task.filePath = pub.filePath;
+        if (finalSize > 0L) {
+            task.totalBytes = Math.max(task.totalBytes, finalSize);
+            task.downloadedBytes.set(task.totalBytes);
+        }
+        task.state = STATE_COMPLETED;
+        task.finishedAtMs = System.currentTimeMillis();
+        LAST_COMPLETED_UPTIME_MS.set(SystemClock.uptimeMillis());
+        Log.i(TAG, "Published download: " + task.fileName
+                + " (" + finalSize + " bytes, threads=" + task.parallelThreads
+                + "x, avg=" + formatSpeed(task.avgSpeedBytesPerSec)
+                + ", peak=" + formatSpeed(task.peakSpeedBytesPerSec) + ")");
+        notifyFinished(task.notifId, task.fileName, true,
+                formatSize(finalSize) + " · " + formatSpeed(task.avgSpeedBytesPerSec));
+        toast(PatchLabPrefs.tr("Descarga completa") + ": " + task.fileName);
+        persistHistoryAsync();
+        notifyPanelNow();
+    }
+
+    private static void checkControlFlags(DownloadTask task) throws PausedException, CancelledException {
+        if (task.cancelled.get()) throw new CancelledException();
+        if (task.paused.get()) throw new PausedException();
     }
 
     /**
-     * Downloads a googlevideo stream in bounded Range chunks (4 MB), accepting BOTH HTTP 200
-     * and HTTP 206 Partial Content. On HTTP 403/410, refreshes the player response once and
-     * resumes cleanly from the exact byte offset already downloaded.
+     * Multi-connection parallel segmented Range downloader with true Pause/Resume and coordinated
+     * HTTP 403/410 URL refresh / client fallback.
      */
-    private static void downloadStreamToFile(String videoId, StreamInfo stream,
-                                             ClientProfile client, File destFile,
-                                             ProgressCb cb) throws Exception {
-        ClientProfile curClient = client;
-        String currentUrl = stream.url;
-        String currentUa = curClient.userAgent;
-        String currentItag = stream.itag;
-        long expectedTotal = stream.sizeBytes;
-        long offset = 0L;
-        boolean refreshedSameClient = false;
-        Set<String> failedClientIds = new HashSet<String>();
+    private static void downloadStreamParallel(final DownloadTask task,
+                                               final StreamResumeState st,
+                                               final int requestedThreads,
+                                               final DownloadSession session) throws Exception {
+        final int maxRestarts = 3;
+        for (int restart = 0; restart < maxRestarts; restart++) {
+            checkControlFlags(task);
+            try {
+                runStreamDownloadPass(task, st, requestedThreads, session);
+                st.finished = true;
+                return;
+            } catch (StreamSwitchedException sse) {
+                Log.i(TAG, "Restarting stream pass after client/itag switch for " + task.videoId);
+                st.completedChunks = null;
+                deleteQuietly(st.tempFile);
+                recomputeTaskDownloadedBytes(task, session);
+            }
+        }
+        throw new IOException("Too many stream client switches");
+    }
 
-        FileOutputStream fos = new FileOutputStream(destFile);
-        byte[] buf = new byte[64 * 1024];
-        try {
+    private static void runStreamDownloadPass(final DownloadTask task,
+                                              final StreamResumeState st,
+                                              final int requestedThreads,
+                                              final DownloadSession session) throws Exception {
+        final long chunkSize = requestedThreads > 1 ? PARALLEL_CHUNK_BYTES : SEQUENTIAL_CHUNK_BYTES;
+        if (st.chunkSize <= 0L) st.chunkSize = chunkSize;
+        final long effChunkSize = st.chunkSize;
+
+        // Fresh download (or chunk 0 not completed yet): probe chunk 0 first to determine exact
+        // total length, verify HTTP 206 vs 200 support, and handle immediate 403/410 fallback.
+        if (st.completedChunks == null || st.completedChunks.length() == 0 || st.completedChunks.get(0) == 0) {
+            long firstEnd = (st.totalBytes > 0L)
+                    ? Math.min(st.totalBytes - 1L, effChunkSize - 1L)
+                    : (effChunkSize - 1L);
+
             while (true) {
-                long end = (expectedTotal > 0)
-                        ? Math.min(expectedTotal - 1L, offset + RANGE_CHUNK_BYTES - 1L)
-                        : (offset + RANGE_CHUNK_BYTES - 1L);
-
-                HttpURLConnection conn = openRangeStream(currentUrl, currentUa, offset, end);
+                checkControlFlags(task);
+                int gen = st.urlGeneration.get();
+                HttpURLConnection conn = openRangeStream(st.url, st.client.userAgent, 0L, firstEnd);
                 int code = conn.getResponseCode();
 
                 if (code == 403 || code == 410) {
                     disconnectQuietly(conn);
-                    RESPONSE_CACHE.remove(videoId);
-                    CachedPlayer fresh = null;
-                    if (offset > 0 && !refreshedSameClient) {
-                        refreshedSameClient = true;
-                        Log.w(TAG, "stream HTTP " + code + " for itag=" + currentItag
-                                + " at offset=" + offset + " on " + curClient.id + ", refreshing same client");
-                        fresh = fetchPlayerResponseForClient(videoId, curClient, "en", "US");
-                    } else {
-                        failedClientIds.add(curClient.id);
-                        Log.w(TAG, "stream HTTP " + code + " for itag=" + currentItag
-                                + " on " + curClient.id + ", falling back to next client (excluded=" + failedClientIds + ")");
-                        fresh = fetchPlayerResponseExcluding(videoId, true, failedClientIds);
-                    }
-                    StreamInfo freshStream = fresh != null ? findMatchingStream(fresh.json, stream) : null;
-                    if (fresh == null || freshStream == null) {
-                        throw new IOException("HTTP " + code);
-                    }
-                    boolean switchedStream = !fresh.client.id.equals(curClient.id)
-                            || !freshStream.itag.equals(currentItag);
-                    curClient = fresh.client;
-                    currentUrl = freshStream.url;
-                    currentUa = curClient.userAgent;
-                    currentItag = freshStream.itag;
-                    expectedTotal = freshStream.sizeBytes;
-                    if (switchedStream && offset > 0) {
-                        // Stream/client changed mid-download: restart cleanly from byte 0
-                        fos.flush();
-                        fos.getChannel().truncate(0L);
-                        fos.getChannel().position(0L);
-                        offset = 0L;
-                    }
-                    Log.i(TAG, "Retrying stream via " + curClient.id + " itag=" + currentItag);
+                    refreshStreamUrl(task.videoId, st, gen, false);
+                    firstEnd = (st.totalBytes > 0L)
+                            ? Math.min(st.totalBytes - 1L, effChunkSize - 1L)
+                            : (effChunkSize - 1L);
                     continue;
                 }
-
-                if (code == 416 && offset > 0) {
-                    // Requested range past EOF -> stream already complete
-                    disconnectQuietly(conn);
-                    break;
-                }
-
                 if (code != 200 && code != 206) {
                     disconnectQuietly(conn);
                     throw new IOException("HTTP " + code);
                 }
 
-                // Discover exact total length from Content-Range ("bytes 0-65535/123456") or Content-Length
                 long crTotal = parseContentRangeTotal(conn.getHeaderField("Content-Range"));
-                if (crTotal > 0) {
-                    expectedTotal = crTotal;
-                } else if (code == 200 && conn.getContentLengthLong() > 0) {
-                    expectedTotal = conn.getContentLengthLong();
+                if (crTotal > 0L) {
+                    st.totalBytes = crTotal;
+                } else if (code == 200 && conn.getContentLengthLong() > 0L) {
+                    st.totalBytes = conn.getContentLengthLong();
                 }
-
-                long chunkRead = 0L;
-                InputStream is = conn.getInputStream();
-                try {
-                    int n;
-                    while ((n = is.read(buf)) > 0) {
-                        fos.write(buf, 0, n);
-                        offset += n;
-                        chunkRead += n;
-                        if (cb != null) cb.onBytes(n);
-                    }
-                } finally {
-                    try { is.close(); } catch (Throwable ignored) {}
-                    disconnectQuietly(conn);
-                }
+                updateTaskTotalEstimate(task, session);
 
                 if (code == 200) {
-                    // Server ignored Range and returned the full body in one shot
-                    break;
+                    // Server ignored Range and returned entire body: stream sequentially once
+                    streamFullHttp200Body(task, conn, st.tempFile);
+                    AtomicIntegerArray single = new AtomicIntegerArray(1);
+                    single.set(0, 1);
+                    st.completedChunks = single;
+                    if (st.tempFile.length() <= 0L) {
+                        throw new IOException("Empty downloaded stream for itag=" + st.itag);
+                    }
+                    return;
                 }
-                if (expectedTotal > 0 && offset >= expectedTotal) {
-                    break;
+
+                // HTTP 206 Partial Content!
+                if (st.totalBytes <= 0L) {
+                    // Unknown total length: write chunk 0 and continue sequentially
+                    writeFirstAndSequentialChunks(task, st, conn, effChunkSize);
+                    return;
                 }
-                if (chunkRead <= 0) {
+
+                int numChunks = (int) ((st.totalBytes + effChunkSize - 1L) / effChunkSize);
+                if (st.completedChunks == null || st.completedChunks.length() != numChunks) {
+                    st.completedChunks = new AtomicIntegerArray(numChunks);
+                }
+
+                RandomAccessFile raf = new RandomAccessFile(st.tempFile, "rw");
+                try {
+                    if (raf.length() != st.totalBytes) {
+                        raf.setLength(st.totalBytes);
+                    }
+                    FileChannel ch = raf.getChannel();
+                    long written = drainInputToChannel(task, conn, ch, 0L);
+                    if (written <= 0L) throw new IOException("Empty chunk 0");
+                    st.completedChunks.set(0, 1);
+                } finally {
+                    disconnectQuietly(conn);
+                    try { raf.close(); } catch (Throwable ignored) {}
+                }
+                break;
+            }
+        }
+
+        // Now download all remaining incomplete chunks in parallel!
+        final AtomicIntegerArray done = st.completedChunks;
+        final int numChunks = done.length();
+        final ConcurrentLinkedQueue<Integer> pending = new ConcurrentLinkedQueue<Integer>();
+        for (int i = 0; i < numChunks; i++) {
+            if (done.get(i) == 0) pending.add(Integer.valueOf(i));
+        }
+        if (pending.isEmpty()) {
+            if (st.tempFile.length() <= 0L) throw new IOException("Empty file for itag=" + st.itag);
+            return;
+        }
+
+        final int workerCount = Math.max(1, Math.min(requestedThreads, pending.size()));
+        final RandomAccessFile raf = new RandomAccessFile(st.tempFile, "rw");
+        try {
+            if (st.totalBytes > 0L && raf.length() < st.totalBytes) {
+                raf.setLength(st.totalBytes);
+            }
+            final FileChannel channel = raf.getChannel();
+            final AtomicReference<Throwable> firstError = new AtomicReference<Throwable>(null);
+
+            if (workerCount == 1) {
+                runChunkWorkerLoop(task, st, effChunkSize, pending, channel, firstError);
+            } else {
+                List<Future<?>> futures = new ArrayList<Future<?>>(workerCount);
+                for (int w = 0; w < workerCount; w++) {
+                    futures.add(CHUNK_EXECUTOR.submit(new Runnable() {
+                        @Override
+                        public void run() {
+                            runChunkWorkerLoop(task, st, effChunkSize, pending, channel, firstError);
+                        }
+                    }));
+                }
+                for (Future<?> f : futures) {
+                    try {
+                        f.get();
+                    } catch (Throwable t) {
+                        firstError.compareAndSet(null, t);
+                    }
+                }
+            }
+
+            Throwable err = firstError.get();
+            if (task.cancelled.get()) throw new CancelledException();
+            if (task.paused.get()) throw new PausedException();
+            if (err != null) {
+                if (err instanceof Exception) throw (Exception) err;
+                throw new IOException(err);
+            }
+            channel.force(false);
+        } finally {
+            try { raf.close(); } catch (Throwable ignored) {}
+        }
+
+        if (st.tempFile.length() <= 0L) {
+            throw new IOException("Empty downloaded stream for itag=" + st.itag);
+        }
+    }
+
+    private static void runChunkWorkerLoop(final DownloadTask task,
+                                           final StreamResumeState st,
+                                           final long chunkSize,
+                                           final ConcurrentLinkedQueue<Integer> pending,
+                                           final FileChannel channel,
+                                           final AtomicReference<Throwable> firstError) {
+        byte[] buf = new byte[READ_BUFFER_BYTES];
+        while (firstError.get() == null) {
+            if (task.cancelled.get() || task.paused.get()) return;
+            Integer idxObj = pending.poll();
+            if (idxObj == null) return;
+            int chunkIdx = idxObj.intValue();
+            long start = (long) chunkIdx * chunkSize;
+            long end = Math.min(st.totalBytes - 1L, start + chunkSize - 1L);
+            if (start > end) {
+                st.completedChunks.set(chunkIdx, 1);
+                continue;
+            }
+
+            boolean ok = false;
+            Throwable lastErr = null;
+            for (int attempt = 0; attempt < MAX_CHUNK_RETRIES && firstError.get() == null; attempt++) {
+                if (task.cancelled.get() || task.paused.get()) return;
+                HttpURLConnection conn = null;
+                long chunkWritten = 0L;
+                try {
+                    int gen = st.urlGeneration.get();
+                    conn = openRangeStream(st.url, st.client.userAgent, start, end);
+                    int code = conn.getResponseCode();
+
+                    if (code == 403 || code == 410) {
+                        disconnectQuietly(conn);
+                        conn = null;
+                        boolean switched = refreshStreamUrl(task.videoId, st, gen, true);
+                        if (switched) {
+                            firstError.compareAndSet(null, new StreamSwitchedException());
+                            return;
+                        }
+                        continue;
+                    }
+                    if (code == 416) {
+                        disconnectQuietly(conn);
+                        conn = null;
+                        st.completedChunks.set(chunkIdx, 1);
+                        ok = true;
+                        break;
+                    }
+                    if (code != 206) {
+                        throw new IOException("HTTP " + code);
+                    }
+
+                    InputStream is = conn.getInputStream();
+                    long writePos = start;
+                    long expectedLen = end - start + 1L;
+                    try {
+                        int n;
+                        while ((n = is.read(buf)) > 0) {
+                            if (task.cancelled.get() || task.paused.get()) {
+                                if (chunkWritten > 0L) {
+                                    task.downloadedBytes.addAndGet(-chunkWritten);
+                                }
+                                return;
+                            }
+                            if (firstError.get() != null) return;
+                            int toWrite = (int) Math.min(n, Math.max(0L, expectedLen - chunkWritten));
+                            if (toWrite > 0) {
+                                writeFullyToChannel(channel, buf, toWrite, writePos);
+                                writePos += toWrite;
+                                chunkWritten += toWrite;
+                                task.addDownloadedBytes(toWrite);
+                            }
+                            if (chunkWritten >= expectedLen) break;
+                        }
+                    } finally {
+                        try { is.close(); } catch (Throwable ignored) {}
+                    }
+
+                    if (chunkWritten < expectedLen) {
+                        if (chunkWritten > 0L) task.downloadedBytes.addAndGet(-chunkWritten);
+                        throw new IOException("Truncated chunk " + chunkIdx + " (" + chunkWritten + "/" + expectedLen + ")");
+                    }
+                    st.completedChunks.set(chunkIdx, 1);
+                    ok = true;
                     break;
+                } catch (Throwable t) {
+                    lastErr = t;
+                    if (chunkWritten > 0L && st.completedChunks.get(chunkIdx) == 0) {
+                        task.downloadedBytes.addAndGet(-chunkWritten);
+                    }
+                    if (t instanceof StreamSwitchedException) {
+                        firstError.compareAndSet(null, t);
+                        return;
+                    }
+                    if (attempt + 1 < MAX_CHUNK_RETRIES && !task.cancelled.get() && !task.paused.get()) {
+                        try { Thread.sleep(300L * (attempt + 1)); } catch (InterruptedException ie) { return; }
+                    }
+                } finally {
+                    disconnectQuietly(conn);
+                }
+            }
+
+            if (!ok) {
+                firstError.compareAndSet(null, lastErr != null ? lastErr : new IOException("Chunk " + chunkIdx + " failed"));
+                return;
+            }
+        }
+    }
+
+    /**
+     * Thread-safe URL refresh on HTTP 403/410. Returns true if the stream/client/size switched
+     * and requires restarting from byte 0.
+     */
+    private static boolean refreshStreamUrl(String videoId, StreamResumeState st,
+                                            int seenGeneration, boolean hadProgress) throws IOException {
+        synchronized (st.refreshLock) {
+            if (st.urlGeneration.get() != seenGeneration) {
+                // Another chunk worker already refreshed the URL cleanly
+                return false;
+            }
+            RESPONSE_CACHE.remove(videoId);
+            CachedPlayer fresh = null;
+            if (hadProgress && !st.refreshedSameClient) {
+                st.refreshedSameClient = true;
+                Log.w(TAG, "stream HTTP 403/410 for itag=" + st.itag + " on " + st.client.id + ", refreshing same client");
+                fresh = fetchPlayerResponseForClient(videoId, st.client, "en", "US");
+            }
+            if (fresh == null) {
+                st.failedClientIds.add(st.client.id);
+                Log.w(TAG, "stream HTTP 403/410 for itag=" + st.itag + " on " + st.client.id
+                        + ", falling back (excluded=" + st.failedClientIds + ")");
+                fresh = fetchPlayerResponseExcluding(videoId, true, st.failedClientIds);
+            }
+            StreamInfo freshStream = fresh != null ? findMatchingStream(fresh.json, st.originalStream) : null;
+            if (fresh == null || freshStream == null) {
+                throw new IOException("HTTP 403");
+            }
+            boolean switched = !fresh.client.id.equals(st.client.id)
+                    || !freshStream.itag.equals(st.itag)
+                    || (st.totalBytes > 0L && freshStream.sizeBytes > 0L && freshStream.sizeBytes != st.totalBytes);
+            st.client = fresh.client;
+            st.url = freshStream.url;
+            st.itag = freshStream.itag;
+            if (freshStream.sizeBytes > 0L) st.totalBytes = freshStream.sizeBytes;
+            st.urlGeneration.incrementAndGet();
+            Log.i(TAG, "Refreshed stream URL via " + st.client.id + " itag=" + st.itag + " switched=" + switched);
+            return switched;
+        }
+    }
+
+    private static void streamFullHttp200Body(DownloadTask task, HttpURLConnection conn, File destFile)
+            throws Exception {
+        FileOutputStream fos = new FileOutputStream(destFile);
+        byte[] buf = new byte[READ_BUFFER_BYTES];
+        InputStream is = conn.getInputStream();
+        try {
+            int n;
+            while ((n = is.read(buf)) > 0) {
+                checkControlFlags(task);
+                fos.write(buf, 0, n);
+                task.addDownloadedBytes(n);
+            }
+            fos.flush();
+        } finally {
+            try { is.close(); } catch (Throwable ignored) {}
+            try { fos.close(); } catch (Throwable ignored) {}
+            disconnectQuietly(conn);
+        }
+    }
+
+    private static void writeFirstAndSequentialChunks(DownloadTask task, StreamResumeState st,
+                                                      HttpURLConnection firstConn, long chunkSize) throws Exception {
+        FileOutputStream fos = new FileOutputStream(st.tempFile);
+        byte[] buf = new byte[READ_BUFFER_BYTES];
+        long offset = 0L;
+        try {
+            InputStream is = firstConn.getInputStream();
+            try {
+                int n;
+                while ((n = is.read(buf)) > 0) {
+                    checkControlFlags(task);
+                    fos.write(buf, 0, n);
+                    offset += n;
+                    task.addDownloadedBytes(n);
+                }
+            } finally {
+                try { is.close(); } catch (Throwable ignored) {}
+                disconnectQuietly(firstConn);
+            }
+
+            while (true) {
+                checkControlFlags(task);
+                HttpURLConnection c = openRangeStream(st.url, st.client.userAgent, offset, offset + chunkSize - 1L);
+                try {
+                    int code = c.getResponseCode();
+                    if (code == 416) break;
+                    if (code != 206 && code != 200) throw new IOException("HTTP " + code);
+                    long crTotal = parseContentRangeTotal(c.getHeaderField("Content-Range"));
+                    if (crTotal > 0L) st.totalBytes = crTotal;
+                    long readThis = 0L;
+                    InputStream cis = c.getInputStream();
+                    try {
+                        int n;
+                        while ((n = cis.read(buf)) > 0) {
+                            checkControlFlags(task);
+                            fos.write(buf, 0, n);
+                            offset += n;
+                            readThis += n;
+                            task.addDownloadedBytes(n);
+                        }
+                    } finally {
+                        try { cis.close(); } catch (Throwable ignored) {}
+                    }
+                    if (code == 200 || readThis <= 0L || (st.totalBytes > 0L && offset >= st.totalBytes)) break;
+                } finally {
+                    disconnectQuietly(c);
                 }
             }
             fos.flush();
         } finally {
             try { fos.close(); } catch (Throwable ignored) {}
         }
+    }
 
-        if (destFile.length() <= 0L) {
-            throw new IOException("Empty downloaded stream for itag=" + stream.itag);
+    private static long drainInputToChannel(DownloadTask task, HttpURLConnection conn,
+                                            FileChannel ch, long startPos) throws Exception {
+        byte[] buf = new byte[READ_BUFFER_BYTES];
+        long pos = startPos;
+        long totalWritten = 0L;
+        InputStream is = conn.getInputStream();
+        try {
+            int n;
+            while ((n = is.read(buf)) > 0) {
+                if (task.cancelled.get() || task.paused.get()) {
+                    if (totalWritten > 0L) task.downloadedBytes.addAndGet(-totalWritten);
+                    checkControlFlags(task);
+                }
+                writeFullyToChannel(ch, buf, n, pos);
+                pos += n;
+                totalWritten += n;
+                task.addDownloadedBytes(n);
+            }
+        } finally {
+            try { is.close(); } catch (Throwable ignored) {}
         }
+        return totalWritten;
+    }
+
+    private static void writeFullyToChannel(FileChannel ch, byte[] buf, int len, long pos) throws IOException {
+        ByteBuffer bb = ByteBuffer.wrap(buf, 0, len);
+        long p = pos;
+        while (bb.hasRemaining()) {
+            int w = ch.write(bb, p);
+            if (w <= 0) throw new IOException("FileChannel zero write");
+            p += w;
+        }
+    }
+
+    private static void updateTaskTotalEstimate(DownloadTask task, DownloadSession session) {
+        long tot = 0L;
+        if (session.videoState != null && session.videoState.totalBytes > 0L) tot += session.videoState.totalBytes;
+        if (session.audioState != null && session.audioState.totalBytes > 0L) tot += session.audioState.totalBytes;
+        if (tot > 0L) task.totalBytes = tot;
+    }
+
+    private static void recomputeTaskDownloadedBytes(DownloadTask task, DownloadSession session) {
+        long done = 0L;
+        done += completedBytesOf(session.videoState);
+        done += completedBytesOf(session.audioState);
+        task.downloadedBytes.set(done);
+    }
+
+    private static long completedBytesOf(StreamResumeState st) {
+        if (st == null) return 0L;
+        if (st.finished) return st.tempFile.length();
+        AtomicIntegerArray flags = st.completedChunks;
+        if (flags == null || st.chunkSize <= 0L) return 0L;
+        long sum = 0L;
+        int len = flags.length();
+        for (int i = 0; i < len; i++) {
+            if (flags.get(i) == 0) continue;
+            long start = (long) i * st.chunkSize;
+            long end = st.totalBytes > 0L ? Math.min(st.totalBytes, start + st.chunkSize) : (start + st.chunkSize);
+            sum += Math.max(0L, end - start);
+        }
+        return sum;
     }
 
     private static HttpURLConnection openRangeStream(String url, String userAgent,
@@ -1413,13 +2447,11 @@ public final class DownloadsEngine {
     private static StreamInfo findMatchingStream(JSONObject response, StreamInfo target) {
         if (target == null) return null;
         List<StreamInfo> all = parseAdaptiveStreams(response);
-        // 1. Exact itag match
         if (target.itag != null && !target.itag.isEmpty()) {
             for (StreamInfo s : all) {
                 if (target.itag.equals(s.itag)) return s;
             }
         }
-        // 2. Fallback: best stream with same isAudio + compatible container MIME + closest height
         List<StreamInfo> sameContainer = new ArrayList<StreamInfo>();
         for (StreamInfo s : all) {
             if (s.isAudio == target.isAudio && target.baseMime.equals(s.baseMime)) {
@@ -1432,7 +2464,8 @@ public final class DownloadsEngine {
         int bestDiff = Integer.MAX_VALUE;
         for (StreamInfo s : sameContainer) {
             int diff = Math.abs(s.height - target.height);
-            if (best == null || diff < bestDiff || (diff == bestDiff && codecPriority(s.codec) > codecPriority(best.codec))) {
+            if (best == null || diff < bestDiff
+                    || (diff == bestDiff && codecPriority(s.codec) > codecPriority(best.codec))) {
                 best = s;
                 bestDiff = diff;
             }
@@ -1441,8 +2474,7 @@ public final class DownloadsEngine {
     }
 
     /**
-     * Remuxes separate video and audio files into one container using Android's native
-     * MediaExtractor + MediaMuxer (no re-encoding, lossless, ~100 MB/s).
+     * Lossless native remux using Android MediaExtractor + MediaMuxer (4 MB buffer).
      */
     private static void muxVideoAndAudio(File videoFile, File audioFile,
                                          File outFile, int muxFormat) throws Exception {
@@ -1532,12 +2564,13 @@ public final class DownloadsEngine {
 
     /**
      * Publishes a finished file into Download/PatchLab via MediaStore (API 29+ with IS_PENDING)
-     * or falls back cleanly to external app Movies/PatchLab storage.
+     * or falls back to external app Movies/PatchLab storage. Returns URI & path for Open/Share.
      */
-    private static void publishFileToDownloads(Context ctx, File srcFile,
-                                               String fileName, String cleanMime) throws Exception {
+    private static PublishResult publishFileToDownloads(Context ctx, File srcFile,
+                                                        String fileName, String cleanMime) throws Exception {
         ContentResolver resolver = ctx.getContentResolver();
         Uri target = null;
+        File fallbackFile = null;
         OutputStream os = null;
         boolean published = false;
         try {
@@ -1556,12 +2589,12 @@ public final class DownloadsEngine {
                 target = null;
                 File dir = new File(ctx.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "PatchLab");
                 if (!dir.exists()) dir.mkdirs();
-                File file = uniqueFile(dir, fileName);
-                os = new FileOutputStream(file);
+                fallbackFile = uniqueFile(dir, fileName);
+                os = new FileOutputStream(fallbackFile);
             }
 
             InputStream is = new FileInputStream(srcFile);
-            byte[] buf = new byte[64 * 1024];
+            byte[] buf = new byte[PUBLISH_BUFFER_BYTES];
             int n;
             try {
                 while ((n = is.read(buf)) > 0) {
@@ -1580,7 +2613,12 @@ public final class DownloadsEngine {
                 resolver.update(target, done, null, null);
             }
             published = true;
-            Log.i(TAG, "Published download: " + fileName + " (" + srcFile.length() + " bytes)");
+            String uriStr = target != null ? target.toString() : null;
+            String pathStr = fallbackFile != null
+                    ? fallbackFile.getAbsolutePath()
+                    : (Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).getAbsolutePath()
+                            + "/PatchLab/" + fileName);
+            return new PublishResult(uriStr, pathStr);
         } finally {
             try { if (os != null) os.close(); } catch (Throwable ignored) {}
             if (!published && target != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -1613,6 +2651,131 @@ public final class DownloadsEngine {
         return s.isEmpty() ? "video" : s;
     }
 
+    // ---- Persisted History (lazy load, async save) ----
+
+    private static void ensureHistoryLoaded() {
+        if (historyLoaded) return;
+        synchronized (HISTORY_LOCK) {
+            if (historyLoaded) return;
+            historyLoaded = true;
+            try {
+                Context ctx = PatchLabPrefs.getAppContext();
+                if (ctx == null) return;
+                SharedPreferences sp = ctx.getSharedPreferences(HISTORY_PREFS, Context.MODE_PRIVATE);
+                String raw = sp.getString(HISTORY_KEY, "");
+                if (raw == null || raw.isEmpty()) return;
+                JSONArray arr = new JSONArray(raw);
+                for (int i = 0; i < arr.length() && i < MAX_HISTORY_ITEMS; i++) {
+                    JSONObject o = arr.optJSONObject(i);
+                    if (o == null) continue;
+                    int st = o.optInt("state", STATE_COMPLETED);
+                    // Only restore terminal tasks; stale in-flight tasks from prior process become FAILED
+                    if (st == STATE_QUEUED || st == STATE_DOWNLOADING || st == STATE_MUXING || st == STATE_PAUSED) {
+                        st = STATE_FAILED;
+                    }
+                    DownloadTask t = new DownloadTask(
+                            o.optString("id", "hist_" + i),
+                            0,
+                            o.optString("videoId", ""),
+                            o.optString("title", ""),
+                            o.optString("qualityLabel", ""),
+                            o.optString("subtitle", ""),
+                            o.optInt("kind", 0),
+                            o.optInt("height", 0),
+                            o.optString("outExtension", ".mp4"),
+                            o.optString("outMime", "video/mp4"),
+                            o.optString("fileName", ""),
+                            o.optLong("totalBytes", 0L),
+                            o.optInt("parallelThreads", 4),
+                            o.optLong("createdAtMs", 0L));
+                    t.state = st;
+                    t.downloadedBytes.set(o.optLong("downloadedBytes", t.totalBytes));
+                    t.avgSpeedBytesPerSec = o.optLong("avgSpeedBytesPerSec", 0L);
+                    t.contentUri = o.optString("contentUri", null);
+                    t.filePath = o.optString("filePath", null);
+                    t.errorMessage = o.optString("errorMessage", null);
+                    t.finishedAtMs = o.optLong("finishedAtMs", 0L);
+                    TASKS.add(t);
+                }
+            } catch (Throwable t) {
+                Log.w(TAG, "history load skipped: " + t.getMessage());
+            }
+        }
+    }
+
+    private static void trimTaskList() {
+        while (TASKS.size() > MAX_HISTORY_ITEMS) {
+            DownloadTask last = TASKS.get(TASKS.size() - 1);
+            if (!last.isActive() && !last.isPaused()) {
+                TASKS.remove(last);
+            } else {
+                break;
+            }
+        }
+    }
+
+    private static void persistHistoryAsync() {
+        FETCH_EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                synchronized (HISTORY_LOCK) {
+                    try {
+                        Context ctx = PatchLabPrefs.getAppContext();
+                        if (ctx == null) return;
+                        JSONArray arr = new JSONArray();
+                        int count = 0;
+                        for (DownloadTask t : TASKS) {
+                            if (count >= MAX_HISTORY_ITEMS) break;
+                            if (t.state != STATE_COMPLETED && t.state != STATE_FAILED && t.state != STATE_CANCELLED) {
+                                continue;
+                            }
+                            JSONObject o = new JSONObject();
+                            o.put("id", t.id);
+                            o.put("videoId", t.videoId);
+                            o.put("title", t.title);
+                            o.put("qualityLabel", t.qualityLabel);
+                            o.put("subtitle", t.subtitle);
+                            o.put("kind", t.kind);
+                            o.put("height", t.height);
+                            o.put("outExtension", t.outExtension);
+                            o.put("outMime", t.outMime);
+                            o.put("fileName", t.fileName);
+                            o.put("state", t.state);
+                            o.put("totalBytes", t.totalBytes);
+                            o.put("downloadedBytes", t.downloadedBytes.get());
+                            o.put("parallelThreads", t.parallelThreads);
+                            o.put("avgSpeedBytesPerSec", t.avgSpeedBytesPerSec);
+                            if (t.contentUri != null) o.put("contentUri", t.contentUri);
+                            if (t.filePath != null) o.put("filePath", t.filePath);
+                            if (t.errorMessage != null) o.put("errorMessage", t.errorMessage);
+                            o.put("createdAtMs", t.createdAtMs);
+                            o.put("finishedAtMs", t.finishedAtMs);
+                            arr.put(o);
+                            count++;
+                        }
+                        ctx.getSharedPreferences(HISTORY_PREFS, Context.MODE_PRIVATE)
+                                .edit().putString(HISTORY_KEY, arr.toString()).apply();
+                    } catch (Throwable ignored) {}
+                }
+            }
+        });
+    }
+
+    // ---- Panel notifications ----
+
+    private static void notifyPanelThrottled() {
+        long now = SystemClock.uptimeMillis();
+        long prev = LAST_PANEL_NOTIFY_MS.get();
+        if (now - prev >= 250L && LAST_PANEL_NOTIFY_MS.compareAndSet(prev, now)) {
+            DownloadManagerPanel.onTasksChanged();
+        }
+    }
+
+    private static void notifyPanelNow() {
+        LAST_PANEL_NOTIFY_MS.set(SystemClock.uptimeMillis());
+        DownloadManagerPanel.onTasksChanged();
+    }
+
     // ---- Connectivity, Notifications & Helpers ----
 
     private static boolean isWifiConnected(Context ctx) {
@@ -1629,8 +2792,6 @@ public final class DownloadsEngine {
             return true;
         }
     }
-
-    private static volatile long lastNotifUpdateMs = 0L;
 
     private static NotificationManager notificationManager() {
         try {
@@ -1651,25 +2812,41 @@ public final class DownloadsEngine {
         }
     }
 
-    private static void updateProgressNotification(int notifId, long written, long total, String label) {
-        long now = SystemClock.uptimeMillis();
-        if (written > 0 && now - lastNotifUpdateMs < 400L) return;
-        lastNotifUpdateMs = now;
+    private static void updateProgressNotification(DownloadTask task) {
         NotificationManager nm = notificationManager();
         Context ctx = PatchLabPrefs.getAppContext();
         if (nm == null || ctx == null) return;
-        int pct = total > 0 ? (int) Math.min(100L, written * 100L / total) : 0;
-        String text = label + " · " + formatSize(written)
-                + (total > 0 ? (" / " + formatSize(total)) : "");
+        long written = task.downloadedBytes.get();
+        long total = task.totalBytes;
+        int pct = task.getProgressPercent();
+        StringBuilder text = new StringBuilder();
+        text.append(task.qualityLabel).append(" · ").append(formatSize(written));
+        if (total > 0L) text.append(" / ").append(formatSize(total));
+        if (task.speedBytesPerSec > 0L) text.append(" · ").append(formatSpeed(task.speedBytesPerSec));
         Notification.Builder b = new Notification.Builder(ctx, CHANNEL_ID)
-                .setContentTitle(total > 0
-                        ? (PatchLabPrefs.tr("Descargando") + " " + pct + "%")
+                .setContentTitle(total > 0L
+                        ? (PatchLabPrefs.tr("Descargando") + " " + pct + "% (" + task.parallelThreads + "x)")
                         : PatchLabPrefs.tr("Descargando…"))
-                .setContentText(text)
+                .setContentText(text.toString())
                 .setSmallIcon(android.R.drawable.stat_sys_download)
-                .setProgress(100, pct, total <= 0)
+                .setProgress(100, pct, total <= 0L)
                 .setOngoing(true);
-        try { nm.notify(notifId, b.build()); } catch (Throwable ignored) {}
+        try { nm.notify(task.notifId, b.build()); } catch (Throwable ignored) {}
+    }
+
+    private static void updatePausedNotification(DownloadTask task) {
+        NotificationManager nm = notificationManager();
+        Context ctx = PatchLabPrefs.getAppContext();
+        if (nm == null || ctx == null) return;
+        Notification n = new Notification.Builder(ctx, CHANNEL_ID)
+                .setContentTitle(PatchLabPrefs.tr("Pausado") + " (" + task.getProgressPercent() + "%)")
+                .setContentText(task.fileName)
+                .setSmallIcon(android.R.drawable.stat_sys_download)
+                .setProgress(100, task.getProgressPercent(), false)
+                .setOngoing(false)
+                .setAutoCancel(true)
+                .build();
+        try { nm.notify(task.notifId, n); } catch (Throwable ignored) {}
     }
 
     private static void updateStatusNotification(int notifId, String title, String text) {
@@ -1693,13 +2870,21 @@ public final class DownloadsEngine {
         Notification n = new Notification.Builder(ctx, CHANNEL_ID)
                 .setContentTitle(ok ? PatchLabPrefs.tr("Descarga completa")
                         : PatchLabPrefs.tr("La descarga falló"))
-                .setContentText(detail != null ? detail : name)
+                .setContentText(detail != null ? (name + " · " + detail) : name)
                 .setSmallIcon(ok ? android.R.drawable.stat_sys_download_done
                         : android.R.drawable.stat_notify_error)
                 .setAutoCancel(true)
                 .setOngoing(false)
                 .build();
         try { nm.notify(notifId, n); } catch (Throwable ignored) {}
+    }
+
+    private static void cancelNotification(int notifId) {
+        if (notifId == 0) return;
+        NotificationManager nm = notificationManager();
+        if (nm != null) {
+            try { nm.cancel(notifId); } catch (Throwable ignored) {}
+        }
     }
 
     private static void toast(final String msg) {
