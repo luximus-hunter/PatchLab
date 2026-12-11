@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.31.0** (`main`) · **122 patches** across **6 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.32.0** (`main`) · **122 patches** across **6 apps** · back to [README](README.md)
 
 ---
 
@@ -136,7 +136,7 @@
 | **Hide Shorts components** | Hides the Subscribe button overlay inside Shorts and removes Shorts shelves and cards from feeds. |
 | **Hide cinematic ambient backdrop** | Hides the blurred `CinematicImageView` backdrop behind watch pages to reduce GPU/battery usage. |
 | **Hide live chat components** | Hides the live chat message list (`LiveChatRecyclerView`), banners, and swipeable container. Choosing this removes the in-chat UI for live streams. |
-| **Hide promos and popups** | Hides bottom promo banners (`Mealbar`), first-run tutorial coach marks (`ClingTutorialView`, `ClingView`), and HATS survey prompts. |
+| **Hide promos and popups** | Hides all YouTube Premium upsells, free-trial banners, 'Background play is on' Premium dialogs, YPC offers sheets, Settings Premium/Experimental/Promotions rows, Mealbar banners, tutorial coach marks, and HATS survey prompts. |
 | **Memory optimization** | Scales YouTube's Glide image memory cache and bitmap pool budgets according to the active PatchLab performance profile (Balanced default) and trims PatchLab runtime caches on Android onTrimMemory events. |
 | **Network optimization** | Adds configurable QUIC control on YouTube's CronetEngine, skips ad/telemetry QUIC preconnect hints cleanly without passing empty hosts to Cronet, and monitors connectivity transitions. |
 | **PatchLab Advanced Audio Engine** | Integrates native Android 5-to-10 band Equalizer, BassBoost, LoudnessEnhancer normalization with anti-clipping protection, live hardware stereo balance, audio profiles, and Bluetooth awareness directly onto YouTube's ExoPlayer AudioTrack/AudioSessionId. Performs zero processing when disabled. |
