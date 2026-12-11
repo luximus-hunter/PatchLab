@@ -16,6 +16,7 @@ import app.patchlab.youtube.audio.AudioEngine;
 import app.patchlab.youtube.downloads.DownloadsEngine;
 import app.patchlab.youtube.feed.SmartFeedEngine;
 import app.patchlab.youtube.perf.PerformanceEngine;
+import app.patchlab.youtube.promo.PromoBlocker;
 import app.patchlab.youtube.ryd.RydEngine;
 
 /**
@@ -117,10 +118,17 @@ public final class PatchLabDiagnostics {
         sb.append("Memoria JVM: ").append(usedMb).append(" / ").append(maxMb).append(" MB | Nativa: ").append(nativeMb).append(" MB\n");
         sb.append("Perfil rendimiento: ").append(PatchLabPrefs.getPerfProfile())
                 .append(" | Red: ").append(PerformanceEngine.getConnectionLabel())
+                .append(" | RAM clase: ").append(PerformanceEngine.getMemoryClassMb()).append(" MB")
+                .append(" | Caché HTTP: ").append(PerformanceEngine.getActiveHttpDiskCacheMb()).append(" MB")
+                .append(" | QUIC ads bloq.: ").append(PerformanceEngine.getBlockedQuicHints())
+                .append(" | Telemetría omitida: ").append(PerformanceEngine.getTelemetryListenersSkipped())
                 .append(" | TrimMem: ").append(PerformanceEngine.getTrimEventsHandled()).append('\n');
         sb.append("Audio: ").append(AudioEngine.getAudioRouteSummary(ctx)).append('\n');
         sb.append("RYD caché: ").append(RydEngine.getCacheSize()).append(" videos\n");
-        sb.append("Descargas activas: ").append(DownloadsEngine.getActiveDownloadCount()).append('\n');
+        sb.append("Descargas: ").append(DownloadsEngine.getActiveCount()).append(" activas, ")
+                .append(DownloadsEngine.getCompletedCount()).append(" completadas (")
+                .append(PatchLabPrefs.getDownloadsParallelThreads()).append("x)\n");
+        sb.append("Promos/Premium bloqueadas: ").append(PromoBlocker.getBlockedCount()).append('\n');
         sb.append("Smart Feed filtrados: ").append(SmartFeedEngine.getFilteredCount()).append('\n');
         sb.append("Parches activos (").append(patches.size()).append("): ").append(patches.toString()).append('\n');
         sb.append("Crashes registrados: ").append(crashes).append(" | Último módulo: ").append(lastMod).append('\n');

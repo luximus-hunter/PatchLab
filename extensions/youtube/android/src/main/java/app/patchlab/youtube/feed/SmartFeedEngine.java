@@ -73,19 +73,22 @@ public final class SmartFeedEngine {
     /**
      * Litho component filter predicate called by PatchLabSmartFeedPatch.
      * Strictly guards navigation, player controls, settings, and watch header from filtering.
+     * Optimized for zero allocation on non-feed Litho components (fast indexOf scan before toString).
      */
     public static boolean shouldFilterComponent(String identifier, StringBuilder path, String rootTemplate) {
         if (!PatchLabPrefs.isSmartFeedEnabled()) return false;
         String id = identifier != null ? identifier : "";
-        String p = path != null ? path.toString() : "";
 
-        // Fast exit: only evaluate feed cards / shelves / lockups before allocating combined lowercase string.
+        // Zero-allocation fast exit: scan identifier & StringBuilder directly before allocating path.toString()
         boolean isFeedCard = id.contains("video_lockup") || id.contains("home_video")
                 || id.contains("compact_video") || id.contains("grid_video")
                 || id.contains("shelf") || id.contains("post_") || id.contains("reel_")
-                || p.contains("video_lockup") || p.contains("home_video") || p.contains("feed");
+                || (path != null && (path.indexOf("video_lockup") >= 0
+                        || path.indexOf("home_video") >= 0
+                        || path.indexOf("feed") >= 0));
         if (!isFeedCard) return false;
 
+        String p = path != null ? path.toString() : "";
         String root = rootTemplate != null ? rootTemplate : "";
         String combinedLower = (id + "|" + p + "|" + root).toLowerCase(Locale.ROOT);
 

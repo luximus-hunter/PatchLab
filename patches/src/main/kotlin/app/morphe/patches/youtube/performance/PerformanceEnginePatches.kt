@@ -48,6 +48,17 @@ internal object YouTubeCronetBuilderConfigFingerprint : Fingerprint(
     ),
 )
 
+internal object CronetTelemetryListenerFingerprint : Fingerprint(
+    returnType = "Lorg/chromium/net/CronetEngine;",
+    strings = listOf("Could not create CronetEngine"),
+    filters = listOf(
+        methodCall(
+            definingClass = "Lorg/chromium/net/CronetEngine;",
+            name = "addRequestFinishedListener",
+        ),
+    ),
+)
+
 internal object LoadControlBufferDurationsFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("I", "I", "I", "I"),
@@ -131,6 +142,38 @@ val cpuAndBatteryOptimizationPatch = patch(
                 )
             }
         }
+
+        // Skip Cronet's per-request RequestFinishedInfo telemetry listener when CPU & Battery opt is active.
+        CronetTelemetryListenerFingerprint.methodOrNull?.let { method ->
+            val insns = method.instructions.toList()
+            val listenerSites = insns.indices.filter { idx ->
+                val insn = insns[idx]
+                (insn.opcode == Opcode.INVOKE_VIRTUAL || insn.opcode == Opcode.INVOKE_VIRTUAL_RANGE) &&
+                    insn.getReference<MethodReference>()?.let {
+                        it.definingClass == "Lorg/chromium/net/CronetEngine;" &&
+                            it.name == "addRequestFinishedListener"
+                    } == true
+            }
+            for (idx in listenerSites.asReversed()) {
+                when (val insn = insns[idx]) {
+                    is FiveRegisterInstruction -> {
+                        method.replaceInstruction(
+                            idx,
+                            "invoke-static { v${insn.registerC}, v${insn.registerD} }, " +
+                                "$PERF_ENGINE_DESCRIPTOR->maybeAddRequestFinishedListener(Ljava/lang/Object;Ljava/lang/Object;)V",
+                        )
+                    }
+                    is RegisterRangeInstruction -> {
+                        val s = insn.startRegister
+                        method.replaceInstruction(
+                            idx,
+                            "invoke-static/range { v$s .. v${s + 1} }, " +
+                                "$PERF_ENGINE_DESCRIPTOR->maybeAddRequestFinishedListener(Ljava/lang/Object;Ljava/lang/Object;)V",
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -206,7 +249,43 @@ val networkOptimizationPatch = patch(
                 }
             }
 
-            // 2. Route enableQuic(Z) argument through PerformanceEngine.shouldEnableQuic(Z)Z.
+            // 2. Upgrade Cronet's HTTP_CACHE_DISK_NO_HTTP (2, 0L) into HTTP_CACHE_DISK (3, 8-32 MB)
+            //    so thumbnails and static metadata reuse disk cache across sessions.
+            val httpCacheIdx = method.instructions.indexOfFirst { insn ->
+                (insn.opcode == Opcode.INVOKE_VIRTUAL || insn.opcode == Opcode.INVOKE_VIRTUAL_RANGE) &&
+                    insn.getReference<MethodReference>()?.let {
+                        it.definingClass.endsWith("CronetEngine\$Builder;") &&
+                            it.name == "enableHttpCache"
+                    } == true
+            }
+            if (httpCacheIdx >= 0) {
+                val curInsns = method.instructions.toList()
+                val cacheInsn = curInsns[httpCacheIdx]
+                val nextIsMoveResult = httpCacheIdx + 1 < curInsns.size &&
+                    curInsns[httpCacheIdx + 1].opcode == Opcode.MOVE_RESULT_OBJECT
+                val targetSig = if (nextIsMoveResult) {
+                    "$PERF_ENGINE_DESCRIPTOR->maybeEnableHttpCacheReturn(Ljava/lang/Object;IJ)Ljava/lang/Object;"
+                } else {
+                    "$PERF_ENGINE_DESCRIPTOR->maybeEnableHttpCache(Ljava/lang/Object;IJ)V"
+                }
+                when (cacheInsn) {
+                    is FiveRegisterInstruction -> {
+                        method.replaceInstruction(
+                            httpCacheIdx,
+                            "invoke-static { v${cacheInsn.registerC}, v${cacheInsn.registerD}, v${cacheInsn.registerE}, v${cacheInsn.registerF} }, $targetSig",
+                        )
+                    }
+                    is RegisterRangeInstruction -> {
+                        val s = cacheInsn.startRegister
+                        method.replaceInstruction(
+                            httpCacheIdx,
+                            "invoke-static/range { v$s .. v${s + 3} }, $targetSig",
+                        )
+                    }
+                }
+            }
+
+            // 3. Route enableQuic(Z) argument through PerformanceEngine.shouldEnableQuic(Z)Z.
             val quicIdx = method.indexOfFirstInstructionOrThrow {
                 (opcode == Opcode.INVOKE_VIRTUAL || opcode == Opcode.INVOKE_VIRTUAL_RANGE) &&
                     getReference<MethodReference>()?.let {
