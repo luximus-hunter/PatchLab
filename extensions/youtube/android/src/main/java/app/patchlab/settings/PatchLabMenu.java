@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Locale;
 
 import app.patchlab.youtube.audio.AudioEngine;
+import app.patchlab.youtube.downloads.DownloadManagerPanel;
 import app.patchlab.youtube.downloads.DownloadsEngine;
 import app.patchlab.youtube.diag.PatchLabDiagnostics;
 import app.patchlab.youtube.feed.SmartFeedEngine;
@@ -354,7 +355,7 @@ public final class PatchLabMenu {
                         "Oculta el botón de transmisión en la barra superior y el reproductor",
                         "hide_cast", true)
                 .toggle("hide_promos", "filter", "Ocultar promociones y encuestas",
-                        "Bloquea banners Mealbar y encuestas HATS",
+                        "Bloquea banners Mealbar, encuestas HATS y avisos de YouTube Premium",
                         "hide_promos", true)
                 .toggle("hide_live_chat", "video", "Ocultar chat en directo",
                         "Oculta mensajes y banners en transmisiones en vivo",
@@ -421,9 +422,38 @@ public final class PatchLabMenu {
 
         // 3b. Descargas
         groups.add(new SettingGroup(PatchLabPrefs.tr("Descargas"), "download")
+                .action("downloads", "download", PatchLabPrefs.tr("Administrador de descargas"),
+                        DownloadsEngine.getManagerSummaryText(),
+                        new Runnable() { @Override public void run() {
+                            hostDialog.dismiss();
+                            DownloadManagerPanel.show(ctx);
+                        } })
                 .toggle("downloads", "download", PatchLabPrefs.tr("Descargas en la app"),
                         PatchLabPrefs.tr("El botón Descargar abre un menú de calidades (video, música y más)"),
-                        "downloads_enabled", true)
+                        "downloads_enabled", true, new CompoundButton.OnCheckedChangeListener() {
+                            @Override public void onCheckedChanged(CompoundButton b, boolean c) {
+                                DownloadManagerPanel.refreshFloatingPill();
+                            }
+                        })
+                .action("downloads", "perf", PatchLabPrefs.tr("Velocidad de descarga (conexiones)"),
+                        PatchLabPrefs.downloadsSpeedModeLabel(PatchLabPrefs.getDownloadsParallelThreads()),
+                        new Runnable() { @Override public void run() {
+                            DownloadManagerPanel.showSpeedModePicker(ctx, refresh);
+                        } })
+                .toggle("downloads", "layers", PatchLabPrefs.tr("Panel flotante durante descargas"),
+                        PatchLabPrefs.tr("Muestra una píldora flotante con velocidad y progreso para abrir el panel al instante"),
+                        "downloads_floating_panel", true, new CompoundButton.OnCheckedChangeListener() {
+                            @Override public void onCheckedChanged(CompoundButton b, boolean c) {
+                                DownloadManagerPanel.refreshFloatingPill();
+                            }
+                        })
+                .toggle("downloads", "layers", PatchLabPrefs.tr("Fijar acceso flotante de descargas"),
+                        PatchLabPrefs.tr("Mantiene el botón flotante de descargas visible incluso sin descargas activas"),
+                        "downloads_panel_pinned", false, new CompoundButton.OnCheckedChangeListener() {
+                            @Override public void onCheckedChanged(CompoundButton b, boolean c) {
+                                DownloadManagerPanel.refreshFloatingPill();
+                            }
+                        })
                 .toggle("downloads", "download", PatchLabPrefs.tr("Solo Wi-Fi"),
                         PatchLabPrefs.tr("Pide confirmación para descargar con datos móviles"),
                         "downloads_wifi_only", false)
@@ -477,13 +507,21 @@ public final class PatchLabMenu {
         // 5. Rendimiento
         groups.add(new SettingGroup(PatchLabPrefs.tr("Rendimiento"), "perf")
                 .action("perf_engine", "perf", "Perfil de rendimiento",
-                        "Actual: " + perfProfileLabel(PatchLabPrefs.getPerfProfile()),
+                        "Actual: " + perfProfileLabel(PatchLabPrefs.getPerfProfile())
+                                + " · " + PerformanceEngine.getLiveStatusSummary(),
                         new Runnable() { @Override public void run() { showPerfProfileDialog(ctx, refresh); } })
                 .toggle("perf_engine", "perf", "Optimización de memoria (RAM y caché)",
-                        "Escala la caché de Glide y pool de bitmaps con liberación controlada",
+                        "Escala la caché de Glide y pool de bitmaps según perfil y RAM del equipo",
                         "perf_memory_opt", true)
+                .action("perf_engine", "repeat", PatchLabPrefs.tr("Optimizar memoria ahora"),
+                        PatchLabPrefs.tr("Libera cachés de imágenes, RYD, Smart Feed y archivos temporales"),
+                        new Runnable() { @Override public void run() {
+                            String res = PerformanceEngine.optimizeMemoryNow(ctx);
+                            Toast.makeText(ctx, res, Toast.LENGTH_LONG).show();
+                            refresh.run();
+                        } })
                 .toggle("perf_engine", "perf", "Optimización de CPU y batería",
-                        "Reduce trabajo en segundo plano, inicio más ágil y menor consumo",
+                        "Ajusta hilos Cronet y omite telemetría de red por petición",
                         "perf_cpu_battery_opt", true)
                 .toggle("remove_ads", "sponsor", "Bloqueo de anuncios",
                         "Elimina anuncios de video, feed, banners y WebViews publicitarios",
@@ -493,8 +531,11 @@ public final class PatchLabMenu {
         // 6. Red y conectividad
         groups.add(new SettingGroup(PatchLabPrefs.tr("Red y conectividad"), "network")
                 .toggle("perf_engine", "network", "Optimización de red",
-                        "Filtra hints publicitarios en Cronet y mejora recuperación de red",
+                        "Filtra hints publicitarios/telemetría en Cronet y acelera recuperación de red",
                         "perf_network_opt", true)
+                .toggle("perf_engine", "network", PatchLabPrefs.tr("Caché HTTP en disco (Cronet)"),
+                        PatchLabPrefs.tr("Acelera carga de miniaturas y feeds reduciendo tráfico repetido"),
+                        "perf_http_cache", true)
                 .toggle("perf_engine", "network", "Habilitar QUIC / HTTP3",
                         "Configuración opcional de QUIC en CronetEngine",
                         "perf_quic_enabled", true)
