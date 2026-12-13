@@ -74,9 +74,9 @@ internal object CobaltActivityOnKeyDownFingerprint : Fingerprint(
 @Suppress("unused")
 val patchLabTvCorePatch = patch(
     name = "PatchLab TV core & settings",
-    description = "Core runtime, native Android TV D-Pad settings menu (press MENU, SETTINGS, INFO, or Blue key), " +
-        "Chrobalt WebContents JavaScript bridge (window.PatchLabTV), and navigation lifecycle hooks required by " +
-        "PatchLab YouTube for Android TV patches.",
+    description = "[Experimental] Core runtime, native Android TV D-Pad settings menu (press MENU, SETTINGS, " +
+        "INFO, Blue key, or long-press BACK), Chrobalt WebContents JavaScript bridge (window.PatchLabTV), and " +
+        "navigation lifecycle hooks required by PatchLab YouTube for Android TV patches.",
     default = true,
 ) {
     category("Settings")

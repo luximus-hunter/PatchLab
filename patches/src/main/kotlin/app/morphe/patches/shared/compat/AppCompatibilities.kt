@@ -154,6 +154,7 @@ internal object AppCompatibilities {
         Compatibility(
             name = YOUTUBE_TV_NAME,
             packageName = YOUTUBE_TV_PACKAGE,
+            description = "Experimental PatchLab support for YouTube for Android TV (Chrobalt).",
             apkFileType = ApkFileType.APKM,
             appIconColor = YOUTUBE_TV_COLOR,
             signatures = setOf(YOUTUBE_TV_SIGNER_SHA256),
@@ -162,7 +163,9 @@ internal object AppCompatibilities {
                 AppTarget(
                     version = "8.05.300",
                     versionCode = YOUTUBE_TV_8_05_300_VERSION_CODE,
+                    isExperimental = true,
                     minSdk = YOUTUBE_TV_8_05_300_MIN_SDK,
+                    description = "Experimental Chrobalt TV build (armeabi-v7a). Bytecode, V8 JS engine, and Android 15 extension UI verified; physical TV hardware testing recommended.",
                 ),
             ),
         ),

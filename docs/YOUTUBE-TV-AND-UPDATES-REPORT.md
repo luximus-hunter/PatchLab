@@ -1,53 +1,58 @@
-# PatchLab App Updates & YouTube for Android TV 8.05.300 — Verification Report
+# PatchLab App Updates & YouTube for Android TV 8.05.300 [Experimental] — Verification Report
 
 - **Date:** 2026-12-13
 - **Build Environment:** Local VPS (Ubuntu 24.04 x86_64, OpenJDK 21, Android SDK 35 / build-tools 35.0.0, Kotlin 2.5.0, Morphe CLI 2.7.0)
 - **Active Limrun Instances After Runs:** **0**
 
-## 1. Updated Target Compatibility & Fixes
+## 1. Updated Target Compatibility & Summary
 
-| App | Package | Target Version | Version Code | Min SDK | Patches Applied | Signature (`apksigner`) |
-|---|---|---|---:|---:|---:|---|
-| **YouTube** | `com.google.android.youtube` | `21.49.128` | `1561319616` | 29 | 25/25 default (29/29 all) | Verified (minSdk 29) |
-| **YouTube Music** | `com.google.android.apps.youtube.music` | `9.50.51` | `95051240` | 29 | 15/15 default (16/16 all) | Verified (minSdk 29) |
-| **YouTube for Android TV** | `com.google.android.youtube.tv` | `8.05.300` | `805300320` | 29 | 12/12 default | Verified (minSdk 29) |
+| App | Package | Target Version | Version Code | Min SDK | Experimental | Patches Applied | Signature (`apksigner`) |
+|---|---|---|---:|---:|:---:|---:|---|
+| **YouTube** | `com.google.android.youtube` | `21.49.128` | `1561319616` | 29 | No | 25/25 default (29/29 all) | Verified (minSdk 29) |
+| **YouTube Music** | `com.google.android.apps.youtube.music` | `9.50.51` | `95051240` | 29 | No | 15/15 default (16/16 all) | Verified (minSdk 29) |
+| **YouTube for Android TV** | `com.google.android.youtube.tv` | `8.05.300` | `805300320` | 29 | **Yes (`isExperimental = true`)** | 13/13 default | Verified (minSdk 29) |
 
-### Key Compatibility Fix (YouTube Music 9.50.51)
-- In YouTube Music `9.50.51`, `LogSamplerImpl` added `c()Z`, shifting the coordinated-sampling trigger method from `c()V` to `d()V`.
-- Updated `MusicLogSamplerTriggerFingerprint` in `DisableAnalyticsAndTelemetryPatch.kt` to match by `methodCall(definingClass = "...LogSamplerImpl;", name = "nativeTriggerCoordination")` with `returnType = "V"` and `parameters = emptyList()`, ensuring compatibility across `9.47.53`, `9.50.51`, and future versions.
+## 2. Improvements Shipped
 
-## 2. New App Support: YouTube for Android TV 8.05.300 (`com.google.android.youtube.tv`)
+### YouTube (`21.49.128`, backwards-compatible with `21.49.124` / `21.46.x`)
+- **R8-resilient fingerprints (`Fingerprints.kt`, `DisableAnalyticsPatch.kt`):** Removed hardcoded `name = "a"` from `FirebaseCollectionToggleFingerprint` (now matches `(Z)V`) and `LogSamplerEnabledFingerprint` (now matches `()Z` on `LogSamplerImpl`).
+- **Coordinated telemetry trigger blocking:** Added `YouTubeLogSamplerTriggerFingerprint` matching `LogSamplerImpl.nativeTriggerCoordination` to block coordinated native telemetry sampling.
+- **Manifest telemetry hardening (`DisableAnalyticsPatch.kt`):** Added `firebase_analytics_collection_enabled="false"`, `firebase_analytics_collection_deactivated="true"`, `google_analytics_adid_collection_enabled="false"`, `google_analytics_ssaid_collection_enabled="false"`, `google_analytics_default_allow_ad_personalization_signals="false"`, `android.net.http.EnableTelemetry="false"`, and disabled `AppMeasurementReceiver`, `AppMeasurementService`, `AppMeasurementJobService`, `LifeboatReceiver`, and `PhenotypeUpdateBackgroundBroadcastReceiver`.
+- **CPU/battery & startup optimization (`PerformanceEnginePatches.kt`, `PerformanceEngine.java`):** Added `YouTubePrimesNativeCrashSidecarFingerprint` (`Primes-nativecrash-sidecar`) to skip spawning the high-priority Primes native-crash sidecar thread at startup, and expanded Cronet QUIC ad/telemetry host filtering (`google-analytics.com`, `fundingchoicesmessages.google.com`, etc.).
 
-YouTube for Android TV `8.05.300` runs **Chrobalt** (`libchrobalt.so`, Chromium Content Shell + Starboard JNI) loading `https://www.youtube.com/tv`.
+### YouTube Music (`9.50.51`, backwards-compatible with `9.47.53`)
+- **LogSamplerImpl 9.50.51 fix & complete blocking (`DisableAnalyticsAndTelemetryPatch.kt`):** Fixed `MusicLogSamplerTriggerFingerprint` to match by `nativeTriggerCoordination` (`c()V` -> `d()V` in `9.50.51`), added register-safe `MusicLogSamplerEnabledFingerprint` (`c()Z`) hooking right before `return`, and made `MusicFirebaseCollectionToggleFingerprint` match `(Z)V` without hardcoded method names.
+- **Manifest telemetry hardening (`DisableAnalyticsAndTelemetryPatch.kt`, `OptimizeStartupAndBatteryPatch.kt`):** Set `firebase_analytics_collection_enabled="false"` alongside `firebase_analytics_collection_deactivated="true"` and `android.net.http.EnableTelemetry="false"`.
+- **Network & Cronet optimization (`OptimizeNetworkAndQuicPatch.kt`):** Expanded `BLOCKED_QUIC_HINT_HOSTS` and added `MusicCronetTelemetryListenerFingerprint` to skip per-request Cronet `RequestFinishedInfo` telemetry listeners when Network/QUIC optimization is enabled.
 
-### Implemented Patches (12)
-1. **PatchLab TV core & settings** (`Settings`) — Native DEX extension (`patchlab-youtubetv-ext.dex`), `window.PatchLabTV` bridge registered via `JavascriptInjectorImpl`, `WebContentsObserverProxy` lifecycle injection hooks, and native D-Pad `PatchLabTvSettingsDialog` bound to `MENU`/`SETTINGS`/`INFO`/`PROG_BLUE`/`F12` keys.
-2. **Remove ads** (`Ads`) — Innertube JSON ad stripping (`adPlacements`, `playerAds`, `adSlots`, `tvMastheadRenderer`, `adSlotRenderer`, etc.) + active video ad-skip failsafe.
-3. **SponsorBlock** (`SponsorBlock`) — Native CORS-free HTTPS lookups to `sponsor.ajay.app` with LRU cache, automatic segment skipping, and TV HUD toast notifications.
-4. **Return YouTube Dislike** (`Interaction`) — Native CORS-free HTTPS lookups to `returnyoutubedislikeapi.com` injecting formatted dislike counts onto TV Dislike buttons.
-5. **Hide Shorts and promos** (`Layout`) — Strips YouTube Premium upsells, mealbars, and surveys; adds toggle to hide Shorts shelves and navigation entry.
-6. **Background playback** (`Playback`) — Prevents Chrobalt `shouldFreezeOnBackground`, `CobaltActivity.onPause` blur dispatch, and `Shell.onActivityVisible(false)` hidden visibility transitions.
-7. **Skip startup splash screen** (`Performance`) — Removes `Shell_loadSplashScreenWebContents` invocation and sets `cobalt.ENABLE_SPLASH_SCREEN=false`.
-8. **Optimize performance and memory** (`Performance`) — Hooks `MainActivity.getJavaSwitches()` to enable QUIC, mmap font cache, 64 MB HTTP cache, faster resource loading, and aggressive memory eviction.
-9. **Disable analytics and telemetry** (`Privacy`) — Blocks `AdvertisingId.refresh()`, suppresses `CrashAnnotatorImplFirstParty` native annotations, strips `AD_ID`, sets `android.net.http.EnableTelemetry=false`, and disables `LifeboatReceiver` & `PhenotypeUpdateBackgroundBroadcastReceiver`.
-10. **Allow screenshots and screen recording** (`Interaction`) — Clears secure mode on `VideoSurfaceView`.
-11. **Allow install on phones and tablets** (`Misc`) — Sets `android.software.leanback` `required="false"`.
-12. **Change package name** (`Misc`) — Side-by-side install under `app.patchlab.android.youtube.tv` with updated permissions, `taskAffinity`, and process names.
+### YouTube for Android TV (`8.05.300`) — Marked **Experimental** (`isExperimental = true`)
+Marked experimental in `AppCompatibilities.youtubeTv()` (`AppTarget(isExperimental = true)`) and tagged `[Experimental]` across all 13 patches:
+1. **PatchLab TV core & settings** (`Settings`) — Native DEX extension (`patchlab-youtubetv-ext.dex`, `56.8 KB`), `window.PatchLabTV` bridge via `JavascriptInjectorImpl`, `WebContentsObserverProxy` hooks, and native D-Pad `PatchLabTvSettingsDialog` with `EXPERIMENTAL` badge, category sections, Reset Defaults, and trigger via `MENU` / `SETTINGS` / `INFO` / `PROG_BLUE` / `F12` **or Long-Press `BACK`** (for minimalist Chromecast/Google TV remotes).
+2. **Remove ads** (`Ads`) — Strips ads across `JSON.parse`, `Response.json`, `Response.text`, `XMLHttpRequest.responseText`, and SSR globals (`ytInitialPlayerResponse` / `ytInitialData`) + active video ad-skip failsafe.
+3. **SponsorBlock** (`SponsorBlock`) — 7 configurable categories (`sponsor`, `selfpromo`, `intro`, `outro`, `interaction`, `preview`, `music_offtopic`) + optional **DeArrow** clean crowd-sourced titles via CORS-free native `PatchLabTvHttp`.
+4. **Return YouTube Dislike** (`Interaction`) — Native CORS-free HTTPS lookups injecting formatted dislike counts onto TV Dislike buttons.
+5. **Video codec & HDR override** (`Video`) — Hooks `HTMLMediaElementExtension.canPlayType` to choose `Auto`, `VP9 (No AV1)`, `H.264 / AVC`, or `SDR (No HDR)`.
+6. **Hide Shorts and promos** (`Layout`) — Hides Premium upsells/mealbars/surveys and adds Shorts hiding toggle.
+7. **Background playback** (`Playback`) — Keeps audio active by suppressing background freeze, blur, and visibility-hidden transitions.
+8. **Skip startup splash screen** (`Performance`) — Removes `Shell_loadSplashScreenWebContents` and sets `cobalt.ENABLE_SPLASH_SCREEN=false`.
+9. **Optimize performance and memory** (`Performance`) — Tunes Chrobalt `getJavaSwitches()` (QUIC, mmap font cache, 64 MB HTTP cache, memory eviction).
+10. **Disable analytics and telemetry** (`Privacy`) — Blocks `AdvertisingId.refresh()`, suppresses `CrashAnnotatorImplFirstParty`, strips `AD_ID`, sets `EnableTelemetry=false`, disables background telemetry receivers.
+11. **Allow screenshots and screen recording** (`Interaction`) — Clears secure flag on `VideoSurfaceView`.
+12. **Allow install on phones and tablets** (`Misc`) — Sets `android.software.leanback` `required="false"`.
+13. **Change package name** (`Misc`) — Side-by-side install under `app.patchlab.android.youtube.tv`.
 
-## 3. Verification Results (Limrun Android 15 + Bytecode + V8)
+## 3. Final Verification Results (Limrun Android 15 + Bytecode + V8)
 
-### YouTube 21.49.128 (`app.patchlab.android.youtube`) — Limrun Android 15 (SDK 35)
-- **Install:** PASS (`Success`, `AD_ID` stripped)
-- **Cold Start:** `516 ms` · **PSS Memory:** `471,537 KB`
-- **Live Video Watch (`jNQXAC9IVRw`):** PASS — Zero ads, Return YouTube Dislike live (`20,182,629` likes / `453,551` dislikes), MicroG-RE + SpoofVideoStreams working, **0 fatal crashes**.
+### YouTube `21.49.128` (`app.patchlab.android.youtube`) — Limrun Android 15 (SDK 35)
+- **Cold Start:** `525 ms` · **PSS Memory:** `465,790 KB` (~5.7 MB lower than pre-hardening build) · **Fatal Crashes:** `0`
+- **Live Logcat Verified:** `I FA: App measurement deactivated via the manifest`, `PerformanceEngine v2 initialized`, `Primes-nativecrash-sidecar` not spawned, `PatchLab-Spoof: VISIONOS_1.06`, `PatchLab-RYD` inline dislike pill (`20,182,738` likes / `453,551` dislikes), `PatchLab-SB` active.
 
-### YouTube Music 9.50.51 (`app.patchlab.android.apps.youtube.music`) — Limrun Android 15 (SDK 35)
-- **Install:** PASS (`Success`, `AD_ID` stripped)
-- **Cold Start:** `341 ms` · **PSS Memory:** `296,171 KB`
-- **Live Verification:** PASS — MicroG-RE `gservices` OK, `PatchLabMusic` runtime initialized, floating **AI DJ** pill rendered and interactive AI DJ console sheet opened cleanly, **0 fatal crashes**.
+### YouTube Music `9.50.51` (`app.patchlab.android.apps.youtube.music`) — Limrun Android 15 (SDK 35)
+- **Cold Start:** `359 ms` · **PSS Memory:** `296,705 KB` · **Fatal Crashes:** `0`
+- **Live Logcat & UI Verified:** `I FA: App measurement deactivated via the manifest`, `PatchLabMusic` + MicroG-RE `gservices` OK, floating **AI DJ** pill and interactive **PatchLab AI DJ** console opened cleanly.
 
-### YouTube for Android TV 8.05.300 (`app.patchlab.android.youtube.tv`)
-- **Morphe Patching & Bytecode Audit:** PASS — 12/12 patches applied, `apksigner` verified, all 9 `PatchLabTvPrefs` feature gates confirmed `const/4 v0, 1`, all Chrobalt hooks (`Shell`, `WebContentsObserverProxy`, `CobaltActivity`, `MainActivity`, `AdvertisingId`, `VideoSurfaceView`) verified via `dexdump`, `AD_ID` removed, `leanback` marked optional.
-- **V8 Runtime Integration Test (`PatchLabTvScript`):** PASS — Idempotent injection, `adPlacements`/`playerAds`/`adSlots`/`tvMastheadRenderer`/`mealbarPromoRenderer`/`reelShelfRenderer` stripped (`6` ads blocked), SponsorBlock auto-skip (`15s -> 45s`), playback rate (`1.5x`), RYD badge (`453.6K`), TV HUD toast verified.
-- **Limrun Android 15 Live Extension Harness:** PASS — `PatchLabTvSettingsDialog` rendered on Android 15 via `KEYCODE_MENU`, D-Pad toggle verified (`ON -> OFF -> ON`), Chrobalt switches applied, live Android 15 HTTPS calls to SponsorBlock & RYD succeeded with **0 HTTP errors** and **0 fatal crashes**.
-- **Emulator ABI Limitation:** Google distributes YouTube for Android TV `8.05.300` as 32-bit `armeabi-v7a` only, while Limrun cloud Android 14/15 instances are 64-bit-only (`limdroid_x86_64_only`, `abilist=x86_64,arm64-v8a`, `abilist32=""`). Full native `libchrobalt.so` runtime execution therefore requires a physical Android TV or `armeabi-v7a`-capable Android device.
+### YouTube for Android TV `8.05.300` (`app.patchlab.android.youtube.tv`) `[Experimental]`
+- **Morphe Metadata & Bytecode Audit:** PASS — `list-patches -x` confirms `isExperimental = true`; 13/13 patches applied; 10/10 `PatchLabTvPrefs` gates and `HTMLMediaElementExtension.canPlayType -> filterCanPlayType` verified via `dexdump`.
+- **V8 Runtime Integration Tests (`PatchLabTvScript` v2):** PASS — SSR (`ytInitialPlayerResponse`) & XHR ad stripping, DeArrow title replacement, SponsorBlock `preview` skip, RYD badge (`420K`), and `1.25x` playback speed all passed.
+- **Limrun Android 15 Live Extension Harness:** PASS — `EXPERIMENTAL` badge, category headers, SponsorBlock sub-toggles, DeArrow, Reset Defaults rendered cleanly via `KEYCODE_MENU`; all 4 `filterCanPlayType` modes (`auto`, `vp9`, `h264`, `no_hdr`) passed (`CODEC_TESTS_PASS=true`); Chrobalt switches applied; live Android 15 HTTPS calls to SponsorBlock, RYD, and DeArrow succeeded with **0 HTTP errors** and **0 crashes**.
+- **Emulator ABI Note:** Google ships YouTube for Android TV `8.05.300` as 32-bit `armeabi-v7a` only, while Limrun cloud emulators (`limdroid_x86_64_only`) are 64-bit only (`abilist=x86_64,arm64-v8a`), so full native `libchrobalt.so` validation remains pending on physical Android TV / `armeabi-v7a` hardware (reflected by `isExperimental = true`).

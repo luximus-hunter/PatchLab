@@ -19,6 +19,7 @@ public final class PatchLabTvJsInterface {
     public static final AtomicInteger adsBlockedCount = new AtomicInteger(0);
     public static final AtomicInteger sbSkippedCount = new AtomicInteger(0);
     public static final AtomicInteger rydLoadedCount = new AtomicInteger(0);
+    public static final AtomicInteger deArrowAppliedCount = new AtomicInteger(0);
 
     @CobaltJavaScriptInterface
     public String getConfigJson() {
@@ -36,6 +37,11 @@ public final class PatchLabTvJsInterface {
     }
 
     @CobaltJavaScriptInterface
+    public void fetchDeArrow(String videoId) {
+        PatchLabTvHttp.fetchDeArrowAsync(videoId);
+    }
+
+    @CobaltJavaScriptInterface
     public void recordEvent(String kind) {
         if ("injected".equals(kind)) {
             int n = jsInjectedCount.incrementAndGet();
@@ -46,6 +52,8 @@ public final class PatchLabTvJsInterface {
             sbSkippedCount.incrementAndGet();
         } else if ("ryd".equals(kind)) {
             rydLoadedCount.incrementAndGet();
+        } else if ("dearrow".equals(kind)) {
+            deArrowAppliedCount.incrementAndGet();
         }
     }
 
@@ -83,8 +91,12 @@ public final class PatchLabTvJsInterface {
             + "\"adsBlocked\":" + adsBlockedCount.get() + ","
             + "\"sbSkipped\":" + sbSkippedCount.get() + ","
             + "\"rydLoaded\":" + rydLoadedCount.get() + ","
+            + "\"deArrowApplied\":" + deArrowAppliedCount.get() + ","
             + "\"sbLookups\":" + PatchLabTvHttp.sbLookups.get() + ","
             + "\"rydLookups\":" + PatchLabTvHttp.rydLookups.get() + ","
+            + "\"deArrowLookups\":" + PatchLabTvHttp.deArrowLookups.get() + ","
+            + "\"codecMode\":\"" + PatchLabTvPrefs.getCodecMode() + "\","
+            + "\"experimental\":true,"
             + "\"hostVersion\":\"" + PatchLabTvPrefs.getHostVersion() + "\""
             + "}";
     }

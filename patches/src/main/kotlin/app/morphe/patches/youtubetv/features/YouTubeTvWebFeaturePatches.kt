@@ -38,8 +38,9 @@ internal object TvLayoutGateFingerprint : Fingerprint(
 @Suppress("unused")
 val removeTvAdsPatch = patch(
     name = "Remove ads",
-    description = "Blocks YouTube for Android TV video preroll/midroll/postroll ads, sponsored mastheads, " +
-        "in-feed ad cards, and automatically skips fallback ad breaks while preserving full D-Pad player controls.",
+    description = "[Experimental] Blocks YouTube for Android TV video preroll/midroll/postroll ads, sponsored " +
+        "mastheads, and in-feed ad cards across JSON.parse, fetch/Response, XHR, and initial SSR data, plus " +
+        "an active video ad-skip failsafe while preserving full D-Pad player controls.",
     default = true,
 ) {
     category("Ads")
@@ -54,8 +55,9 @@ val removeTvAdsPatch = patch(
 @Suppress("unused")
 val tvSponsorBlockPatch = patch(
     name = "SponsorBlock",
-    description = "Automatically skips sponsored segments, self-promotions, intros, and outros on YouTube for " +
-        "Android TV using the SponsorBlock API via PatchLab's native CORS-free bridge with TV HUD notifications.",
+    description = "[Experimental] Automatically skips sponsored segments, self-promotions, intros, outros, " +
+        "interaction reminders, previews, and off-topic music segments on YouTube for Android TV (plus optional " +
+        "DeArrow clean titles) via PatchLab's native CORS-free bridge with TV HUD notifications.",
     default = true,
 ) {
     category("SponsorBlock")
@@ -70,8 +72,8 @@ val tvSponsorBlockPatch = patch(
 @Suppress("unused")
 val tvReturnYouTubeDislikePatch = patch(
     name = "Return YouTube Dislike",
-    description = "Displays estimated dislike counts directly on YouTube for Android TV's Dislike button via " +
-        "Return YouTube Dislike (https://returnyoutubedislikeapi.com) with local caching and zero account telemetry.",
+    description = "[Experimental] Displays estimated dislike counts directly on YouTube for Android TV's Dislike " +
+        "button via Return YouTube Dislike (https://returnyoutubedislikeapi.com) with local caching and zero account telemetry.",
     default = true,
 ) {
     category("Interaction")
@@ -86,8 +88,8 @@ val tvReturnYouTubeDislikePatch = patch(
 @Suppress("unused")
 val hideTvShortsAndPromosPatch = patch(
     name = "Hide Shorts and promos",
-    description = "Hides YouTube Premium upsell banners, mealbar promos, and survey dialogs, and adds a " +
-        "PatchLab TV settings toggle to hide Shorts shelves and the Shorts navigation entry.",
+    description = "[Experimental] Hides YouTube Premium upsell banners, mealbar promos, and survey dialogs, and " +
+        "adds a PatchLab TV settings toggle to hide Shorts shelves and the Shorts navigation entry.",
     default = true,
 ) {
     category("Layout")

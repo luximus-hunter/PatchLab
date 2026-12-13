@@ -15,9 +15,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Lightweight, privacy-respecting native HTTPS client for SponsorBlock and Return YouTube Dislike
- * APIs. Runs outside Chromium CORS/CSP restrictions with bounded LRU caching and zero Google
- * account identifiers.
+ * Lightweight, privacy-respecting native HTTPS client for SponsorBlock, DeArrow, and
+ * Return YouTube Dislike APIs. Runs outside Chromium CORS/CSP restrictions with bounded LRU
+ * caching and zero Google account identifiers.
  */
 public final class PatchLabTvHttp {
     private static final String TAG = "PatchLabTV";
@@ -51,8 +51,16 @@ public final class PatchLabTvHttp {
         }
     };
 
+    private static final Map<String, CacheEntry> DEARROW_CACHE = new LinkedHashMap<String, CacheEntry>(MAX_CACHE, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, CacheEntry> eldest) {
+            return size() > MAX_CACHE;
+        }
+    };
+
     public static final AtomicInteger sbLookups = new AtomicInteger(0);
     public static final AtomicInteger rydLookups = new AtomicInteger(0);
+    public static final AtomicInteger deArrowLookups = new AtomicInteger(0);
 
     private PatchLabTvHttp() {
     }
@@ -129,6 +137,33 @@ public final class PatchLabTvHttp {
         });
     }
 
+    public static void fetchDeArrowAsync(final String videoId) {
+        if (!isValidVideoId(videoId)) return;
+        final String cached = getCached(DEARROW_CACHE, videoId);
+        if (cached != null) {
+            PatchLabTvRuntime.deliverJsCallback("__patchlabOnDeArrow", videoId, cached);
+            return;
+        }
+        EXECUTOR.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    deArrowLookups.incrementAndGet();
+                    String url = "https://sponsor.ajay.app/api/branding?videoID="
+                        + URLEncoder.encode(videoId, "UTF-8");
+                    String resp = httpGet(url);
+                    if (resp == null || !resp.trim().startsWith("{")) {
+                        return;
+                    }
+                    putCached(DEARROW_CACHE, videoId, resp);
+                    PatchLabTvRuntime.deliverJsCallback("__patchlabOnDeArrow", videoId, resp);
+                } catch (Throwable t) {
+                    Log.w(TAG, "DeArrow lookup failed for " + videoId + ": " + t.getMessage());
+                }
+            }
+        });
+    }
+
     private static synchronized String getCached(Map<String, CacheEntry> map, String key) {
         CacheEntry entry = map.get(key);
         if (entry == null) return null;
@@ -153,12 +188,9 @@ public final class PatchLabTvHttp {
             conn.setReadTimeout(READ_TIMEOUT_MS);
             conn.setUseCaches(false);
             conn.setRequestProperty("Accept", "application/json");
-            conn.setRequestProperty("User-Agent", "PatchLab-YouTubeTV/1.0");
+            conn.setRequestProperty("User-Agent", "PatchLab-YouTubeTV/2.0");
             int code = conn.getResponseCode();
-            if (code == 404) {
-                return null;
-            }
-            if (code < 200 || code >= 300) {
+            if (code == 404 || code < 200 || code >= 300) {
                 return null;
             }
             InputStream is = conn.getInputStream();

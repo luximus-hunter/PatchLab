@@ -18,7 +18,10 @@ public final class PatchLabTvPrefs {
     public static final String KEY_SB_INTRO = "sb_intro";
     public static final String KEY_SB_OUTRO = "sb_outro";
     public static final String KEY_SB_INTERACTION = "sb_interaction";
+    public static final String KEY_SB_PREVIEW = "sb_preview";
+    public static final String KEY_SB_MUSIC_OFFTOPIC = "sb_music_offtopic";
     public static final String KEY_RYD = "ryd_enabled";
+    public static final String KEY_DEARROW = "dearrow_enabled";
     public static final String KEY_HIDE_SHORTS = "hide_shorts";
     public static final String KEY_HIDE_PROMOS = "hide_promos";
     public static final String KEY_DISABLE_AUTOPLAY = "disable_autoplay";
@@ -29,6 +32,7 @@ public final class PatchLabTvPrefs {
     public static final String KEY_ALLOW_SCREENSHOTS = "allow_screenshots";
     public static final String KEY_PLAYBACK_SPEED = "playback_speed";
     public static final String KEY_SHOW_TOASTS = "show_toasts";
+    public static final String KEY_CODEC_MODE = "codec_mode"; // auto, vp9, h264, no_hdr
 
     // Feature activation gates overridden to `true` by each individual Morphe patch.
     public static boolean isAdsPatched() { return false; }
@@ -40,6 +44,7 @@ public final class PatchLabTvPrefs {
     public static boolean isPerfPatched() { return false; }
     public static boolean isTelemetryPatched() { return false; }
     public static boolean isScreenshotsPatched() { return false; }
+    public static boolean isCodecPatched() { return false; }
 
     private static volatile Context appContext;
     private static volatile SharedPreferences prefs;
@@ -76,6 +81,14 @@ public final class PatchLabTvPrefs {
             p = prefs;
         }
         return p;
+    }
+
+    public static void resetDefaults() {
+        cache.clear();
+        SharedPreferences p = ensurePrefs();
+        if (p != null) {
+            p.edit().clear().apply();
+        }
     }
 
     public static boolean getBoolean(String key, boolean defaultValue) {
@@ -125,6 +138,31 @@ public final class PatchLabTvPrefs {
         }
     }
 
+    public static String getString(String key, String defaultValue) {
+        Object cached = cache.get(key);
+        if (cached instanceof String) {
+            return (String) cached;
+        }
+        SharedPreferences p = ensurePrefs();
+        if (p != null && p.contains(key)) {
+            String val = p.getString(key, defaultValue);
+            if (val != null) {
+                cache.put(key, val);
+                return val;
+            }
+        }
+        return defaultValue;
+    }
+
+    public static void setString(String key, String value) {
+        if (value == null) return;
+        cache.put(key, value);
+        SharedPreferences p = ensurePrefs();
+        if (p != null) {
+            p.edit().putString(key, value).apply();
+        }
+    }
+
     public static boolean isBlockAdsEnabled() {
         return isAdsPatched() && getBoolean(KEY_BLOCK_ADS, true);
     }
@@ -135,6 +173,10 @@ public final class PatchLabTvPrefs {
 
     public static boolean isRydEnabled() {
         return isRydPatched() && getBoolean(KEY_RYD, true);
+    }
+
+    public static boolean isDeArrowEnabled() {
+        return isSponsorBlockPatched() && getBoolean(KEY_DEARROW, false);
     }
 
     public static boolean isHideShortsEnabled() {
@@ -173,6 +215,13 @@ public final class PatchLabTvPrefs {
         return getBoolean(KEY_SHOW_TOASTS, true);
     }
 
+    public static String getCodecMode() {
+        if (!isCodecPatched()) return "auto";
+        String m = getString(KEY_CODEC_MODE, "auto");
+        if ("vp9".equals(m) || "h264".equals(m) || "no_hdr".equals(m)) return m;
+        return "auto";
+    }
+
     public static float getPlaybackSpeed() {
         float s = getFloat(KEY_PLAYBACK_SPEED, 1.0f);
         if (s < 0.25f || s > 3.0f) return 1.0f;
@@ -191,7 +240,7 @@ public final class PatchLabTvPrefs {
     }
 
     public static String toConfigJson() {
-        StringBuilder sb = new StringBuilder(384);
+        StringBuilder sb = new StringBuilder(512);
         sb.append("{");
         sb.append("\"blockAds\":").append(isBlockAdsEnabled()).append(",");
         sb.append("\"sponsorBlock\":").append(isSponsorBlockEnabled()).append(",");
@@ -200,12 +249,17 @@ public final class PatchLabTvPrefs {
         sb.append("\"sbIntro\":").append(getBoolean(KEY_SB_INTRO, true)).append(",");
         sb.append("\"sbOutro\":").append(getBoolean(KEY_SB_OUTRO, true)).append(",");
         sb.append("\"sbInteraction\":").append(getBoolean(KEY_SB_INTERACTION, false)).append(",");
+        sb.append("\"sbPreview\":").append(getBoolean(KEY_SB_PREVIEW, false)).append(",");
+        sb.append("\"sbMusicOfftopic\":").append(getBoolean(KEY_SB_MUSIC_OFFTOPIC, false)).append(",");
         sb.append("\"ryd\":").append(isRydEnabled()).append(",");
+        sb.append("\"deArrow\":").append(isDeArrowEnabled()).append(",");
         sb.append("\"hideShorts\":").append(isHideShortsEnabled()).append(",");
         sb.append("\"hidePromos\":").append(isHidePromosEnabled()).append(",");
         sb.append("\"disableAutoplay\":").append(isDisableAutoplayEnabled()).append(",");
+        sb.append("\"codecMode\":\"").append(getCodecMode()).append("\",");
         sb.append("\"playbackSpeed\":").append(getPlaybackSpeed()).append(",");
         sb.append("\"showToasts\":").append(isShowToastsEnabled()).append(",");
+        sb.append("\"experimental\":true,");
         sb.append("\"hostVersion\":\"").append(getHostVersion()).append("\"");
         sb.append("}");
         return sb.toString();

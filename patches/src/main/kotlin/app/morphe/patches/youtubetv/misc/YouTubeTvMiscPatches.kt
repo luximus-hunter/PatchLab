@@ -14,8 +14,9 @@ private val PACKAGE_NAME_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-
 @Suppress("unused")
 val changeTvPackageNamePatch = patch(
     name = "Change package name",
-    description = "Installs patched YouTube for Android TV side-by-side under a distinct package name alongside " +
-        "the preinstalled system YouTube TV app, updating permissions, taskAffinity, and dedicated process names.",
+    description = "[Experimental] Installs patched YouTube for Android TV side-by-side under a distinct package " +
+        "name alongside the preinstalled system YouTube TV app, updating permissions, taskAffinity, and dedicated " +
+        "process names.",
     default = true,
 ) {
     category("Misc")
@@ -71,8 +72,9 @@ val changeTvPackageNamePatch = patch(
 @Suppress("unused")
 val unlockTvNonLeanbackDevicesPatch = patch(
     name = "Allow install on phones and tablets",
-    description = "Marks android.software.leanback as optional (required=\"false\") in AndroidManifest.xml so " +
-        "YouTube for Android TV can also be installed on Android phones, tablets, DeX setups, and non-TV emulators.",
+    description = "[Experimental] Marks android.software.leanback as optional (required=\"false\") in " +
+        "AndroidManifest.xml so YouTube for Android TV can also be installed on Android phones, tablets, DeX setups, " +
+        "and non-TV emulators.",
     default = true,
 ) {
     category("Misc")

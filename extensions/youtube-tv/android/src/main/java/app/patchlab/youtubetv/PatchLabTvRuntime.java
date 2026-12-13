@@ -9,6 +9,7 @@ import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -55,28 +56,24 @@ public final class PatchLabTvRuntime {
             if (jsInjector != null) {
                 registerJsInterface(jsInjector);
             }
-            Log.i(TAG, "onWebContentsReady: PatchLabTV bridge attached (host=" + PatchLabTvPrefs.getHostVersion() + ")");
-            // Schedule a fallback injection in case early navigation event already fired.
+            Log.i(TAG, "onWebContentsReady: PatchLabTV bridge attached (host=" + PatchLabTvPrefs.getHostVersion() + ", experimental=true)");
             MAIN.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    injectRuntimeScript("postReady-1500ms");
+                    injectRuntimeScript("postReady-1200ms");
                 }
-            }, 1500L);
+            }, 1200L);
             MAIN.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    injectRuntimeScript("postReady-4500ms");
+                    injectRuntimeScript("postReady-4000ms");
                 }
-            }, 4500L);
+            }, 4000L);
         } catch (Throwable t) {
             Log.e(TAG, "onWebContentsReady error", t);
         }
     }
 
-    /**
-     * Called from WebContentsObserverProxy navigation/document lifecycle hooks.
-     */
     public static void onPageLifecycleEvent(String eventName) {
         injectRuntimeScript(eventName);
     }
@@ -222,7 +219,8 @@ public final class PatchLabTvRuntime {
 
     /**
      * Hooked into CobaltActivity.onKeyDown(int, KeyEvent).
-     * Opens PatchLab TV Settings Dialog on MENU / SETTINGS / INFO / PROG_BLUE / F12 keys.
+     * Opens PatchLab TV Settings Dialog on MENU / SETTINGS / INFO / PROG_BLUE / F12,
+     * OR Long-Press BACK (repeatCount == 6) for minimalist Chromecast / Google TV remotes.
      */
     public static boolean handleKeyDown(Activity activity, int keyCode, KeyEvent event) {
         try {
@@ -240,10 +238,50 @@ public final class PatchLabTvRuntime {
                 }
                 return true;
             }
+            if (keyCode == KeyEvent.KEYCODE_BACK && event != null && event.getRepeatCount() == 6) {
+                PatchLabTvSettingsDialog.show(activity);
+                return true;
+            }
         } catch (Throwable t) {
             Log.e(TAG, "handleKeyDown error", t);
         }
         return false;
+    }
+
+    /**
+     * Hooked into HTMLMediaElementExtension.canPlayType(String mimeType, String keySystem).
+     * Filters out AV1, VP9, or HDR capability probes according to the user's selected Codec/HDR mode.
+     */
+    public static String filterCanPlayType(String mimeType, String keySystem, String originalResult) {
+        try {
+            if (originalResult == null || originalResult.isEmpty() || mimeType == null) {
+                return originalResult;
+            }
+            String mode = PatchLabTvPrefs.getCodecMode();
+            if ("auto".equals(mode)) {
+                return originalResult;
+            }
+            String m = mimeType.toLowerCase(Locale.US);
+            if ("vp9".equals(mode)) {
+                if (m.contains("av01") || m.contains("codecs=\"av1") || m.contains("video/av01")) {
+                    return "";
+                }
+            } else if ("h264".equals(mode)) {
+                if (m.contains("av01") || m.contains("vp09") || m.contains("vp9") || m.contains("vp8")) {
+                    return "";
+                }
+            } else if ("no_hdr".equals(mode)) {
+                if (m.contains("smpte2084") || m.contains("arib-std-b67")
+                    || m.contains("eotf=bt2100") || m.contains("bt2020")
+                    || m.contains("vp09.02") || m.contains("av01.0.09") || m.contains("av01.0.12")
+                    || m.contains("hev1.2") || m.contains("hvc1.2")) {
+                    return "";
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "filterCanPlayType error: " + t.getMessage());
+        }
+        return originalResult;
     }
 
     /**

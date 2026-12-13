@@ -56,6 +56,20 @@ internal object TvScreenshotsGateFingerprint : Fingerprint(
     parameters = emptyList(),
 )
 
+internal object TvCodecGateFingerprint : Fingerprint(
+    definingClass = TV_PREFS_DESCRIPTOR,
+    name = "isCodecPatched",
+    returnType = "Z",
+    parameters = emptyList(),
+)
+
+internal object HtmlMediaElementCanPlayTypeFingerprint : Fingerprint(
+    definingClass = "Ldev/cobalt/coat/javabridge/HTMLMediaElementExtension;",
+    name = "canPlayType",
+    returnType = "Ljava/lang/String;",
+    parameters = listOf("Ljava/lang/String;", "Ljava/lang/String;"),
+)
+
 internal object CobaltShouldFreezeOnBgFingerprint : Fingerprint(
     definingClass = "Ldev/cobalt/coat/CobaltActivity;",
     name = "shouldFreezeOnBackground\$ar\$ds",
@@ -124,8 +138,9 @@ private val TV_BACKGROUND_TELEMETRY_COMPONENTS = setOf(
 @Suppress("unused")
 val tvBackgroundPlaybackPatch = patch(
     name = "Background playback",
-    description = "Prevents Chrobalt from freezing WebContents and dispatching background blur/hidden events " +
-        "when switching apps or turning off the screen, keeping audio playback alive (toggleable in PatchLab TV Settings).",
+    description = "[Experimental] Prevents Chrobalt from freezing WebContents and dispatching background " +
+        "blur/hidden events when switching apps or turning off the screen, keeping audio playback alive " +
+        "(toggleable in PatchLab TV Settings).",
     default = true,
 ) {
     category("Playback")
@@ -194,8 +209,8 @@ val tvBackgroundPlaybackPatch = patch(
 @Suppress("unused")
 val skipTvSplashScreenPatch = patch(
     name = "Skip startup splash screen",
-    description = "Skips Cobalt's startup splash screen WebContents and sets cobalt.ENABLE_SPLASH_SCREEN=false " +
-        "for faster YouTube for Android TV launch.",
+    description = "[Experimental] Skips Cobalt's startup splash screen WebContents and sets " +
+        "cobalt.ENABLE_SPLASH_SCREEN=false for faster YouTube for Android TV launch.",
     default = true,
 ) {
     category("Performance")
@@ -228,8 +243,8 @@ val skipTvSplashScreenPatch = patch(
 @Suppress("unused")
 val optimizeTvPerformancePatch = patch(
     name = "Optimize performance and memory",
-    description = "Tunes YouTube for Android TV's Chrobalt runtime switches to enable QUIC, mmap font cache, " +
-        "64 MB HTTP cache, faster resource loading, and aggressive memory eviction under memory pressure.",
+    description = "[Experimental] Tunes YouTube for Android TV's Chrobalt runtime switches to enable QUIC, " +
+        "mmap font cache, 64 MB HTTP cache, faster resource loading, and aggressive memory eviction under memory pressure.",
     default = true,
 ) {
     category("Performance")
@@ -259,9 +274,9 @@ val optimizeTvPerformancePatch = patch(
 @Suppress("unused")
 val disableTvAnalyticsPatch = patch(
     name = "Disable analytics and telemetry",
-    description = "Blocks Cobalt AdvertisingId collection, suppresses first-party crash annotations, strips the " +
-        "AD_ID permission, disables Cronet/HTTP telemetry metadata, and disables Primes Lifeboat and Phenotype " +
-        "background broadcast receivers.",
+    description = "[Experimental] Blocks Cobalt AdvertisingId collection, suppresses first-party crash " +
+        "annotations, strips the AD_ID permission, disables Cronet/HTTP telemetry metadata, and disables Primes " +
+        "Lifeboat and Phenotype background broadcast receivers.",
     default = true,
 ) {
     category("Privacy")
@@ -321,8 +336,8 @@ val disableTvAnalyticsPatch = patch(
 @Suppress("unused")
 val allowTvScreenshotsPatch = patch(
     name = "Allow screenshots and screen recording",
-    description = "Forces VideoSurfaceView secure mode off when enabled in PatchLab TV Settings so screenshots " +
-        "and screen recordings work on non-DRM streams.",
+    description = "[Experimental] Forces VideoSurfaceView secure mode off when enabled in PatchLab TV Settings " +
+        "so screenshots and screen recordings work on non-DRM streams.",
     default = true,
 ) {
     category("Interaction")
@@ -347,6 +362,37 @@ val allowTvScreenshotsPatch = patch(
                     invoke-virtual { p0, v0 }, Landroid/view/SurfaceView;->setSecure(Z)V
                     :patchlab_tv_ss_continue
                     nop
+                """.trimIndent(),
+            )
+        }
+    }
+}
+
+@Suppress("unused")
+val tvCodecAndHdrPatch = patch(
+    name = "Video codec & HDR override",
+    description = "[Experimental] Hooks Chrobalt's HTMLMediaElementExtension.canPlayType to let you prefer VP9 " +
+        "(disable software AV1), prefer H.264/AVC, or disable HDR (SDR-only) directly from PatchLab TV Settings.",
+    default = true,
+) {
+    category("Video")
+    compatibleWith(*AppCompatibilities.youtubeTv())
+    dependsOn(patchLabTvCorePatch)
+
+    execute {
+        TvCodecGateFingerprint.method.returnEarly(true)
+
+        HtmlMediaElementCanPlayTypeFingerprint.method.apply {
+            val insns = instructions.toList()
+            val retIdx = insns.indexOfLast { it.opcode == Opcode.RETURN_OBJECT }
+            if (retIdx < 0) throw PatchException("No return-object found in HTMLMediaElementExtension.canPlayType")
+            val retReg = (insns[retIdx] as? OneRegisterInstruction)?.registerA
+                ?: throw PatchException("Unexpected return-object in HTMLMediaElementExtension.canPlayType")
+            addInstructions(
+                retIdx,
+                """
+                    invoke-static { p1, p2, v$retReg }, $TV_RUNTIME_DESCRIPTOR->filterCanPlayType(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+                    move-result-object v$retReg
                 """.trimIndent(),
             )
         }
