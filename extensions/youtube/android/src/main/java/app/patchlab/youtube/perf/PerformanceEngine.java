@@ -295,6 +295,10 @@ public final class PerformanceEngine {
         return originalPriority;
     }
 
+    public static boolean shouldSkipPrimesSidecar() {
+        return PatchLabPrefs.isPerfCpuBatteryEnabled();
+    }
+
     /**
      * Safe replacement for CronetEngine.addRequestFinishedListener(RequestFinishedInfo$Listener).
      * When CPU & Battery optimization is enabled, skips registering YouTube's per-request
@@ -334,6 +338,8 @@ public final class PerformanceEngine {
                 || h.contains("googleadservices.com")
                 || h.contains("googlesyndication.com")
                 || h.contains("adservice.google.")
+                || h.contains("google-analytics.com")
+                || h.contains("fundingchoicesmessages.google.com")
                 || h.contains("app-measurement.com")
                 || h.contains("firebaselogging")
                 || h.contains("crashlytics")
