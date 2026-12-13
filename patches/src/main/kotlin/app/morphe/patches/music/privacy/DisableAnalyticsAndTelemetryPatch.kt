@@ -42,10 +42,15 @@ internal object MusicFirebaseCollectionToggleFingerprint : Fingerprint(
 
 internal object MusicLogSamplerTriggerFingerprint : Fingerprint(
     definingClass = "Lcom/google/android/libraries/youtube/logging/sampling/LogSamplerImpl;",
-    name = "c",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
     parameters = emptyList(),
+    filters = listOf(
+        methodCall(
+            definingClass = "Lcom/google/android/libraries/youtube/logging/sampling/LogSamplerImpl;",
+            name = "nativeTriggerCoordination",
+        ),
+    ),
 )
 
 internal object MusicCopyLinkClipboardFingerprint : Fingerprint(
