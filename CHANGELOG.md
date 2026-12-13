@@ -1,3 +1,9 @@
+## [0.33.1](https://github.com/stivencop-lab/PatchLab/compare/v0.33.0...v0.33.1) (2026-12-13)
+
+### 🐛 Bug Fixes
+
+* **youtube:** prevent playback stalls with PatchLab menu options and 60s HTTP 403 ([d01c487](https://github.com/stivencop-lab/PatchLab/commit/d01c48717c2237bf5606619ca97d82e4896fa661))
+
 ## [0.33.0](https://github.com/stivencop-lab/PatchLab/compare/v0.32.0...v0.33.0) (2026-12-13)
 
 ### ✨ New Features
