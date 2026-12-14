@@ -13,8 +13,10 @@ import java.util.Locale;
 
 import app.patchlab.settings.PatchLabPrefs;
 import app.patchlab.youtube.audio.AudioEngine;
+import app.patchlab.youtube.downloads.DownloadsEngine;
 import app.patchlab.youtube.feed.SmartFeedEngine;
 import app.patchlab.youtube.perf.PerformanceEngine;
+import app.patchlab.youtube.promo.PromoBlocker;
 import app.patchlab.youtube.ryd.RydEngine;
 
 /**
@@ -73,13 +75,16 @@ public final class PatchLabDiagnostics {
     public static String identifyPatchLabModule(String stack) {
         if (stack == null) return "none";
         if (stack.contains("app.patchlab.youtube.ryd")) return "Return YouTube Dislike";
+        if (stack.contains("app.patchlab.youtube.downloads")) return "Downloads Engine";
         if (stack.contains("app.patchlab.youtube.perf")) return "Performance Engine";
         if (stack.contains("app.patchlab.youtube.player")) return "Advanced Player";
         if (stack.contains("app.patchlab.youtube.audio")) return "Advanced Audio Engine";
         if (stack.contains("app.patchlab.youtube.feed")) return "Smart Feed";
         if (stack.contains("app.patchlab.settings")) return "PatchLab Settings";
         if (stack.contains("app.patchlab.sponsorblock")) return "SponsorBlock";
-        if (stack.contains("app.patchlab.spoof")) return "Spoof Video Streams";
+        if (stack.contains("app.patchlab.video")) return "Spoof Video Streams";
+        if (stack.contains("app.patchlab.ads")) return "Ad Blocker";
+        if (stack.contains("app.patchlab.shorts")) return "Shorts Blocker";
         return "YouTube Core / External";
     }
 
@@ -113,9 +118,17 @@ public final class PatchLabDiagnostics {
         sb.append("Memoria JVM: ").append(usedMb).append(" / ").append(maxMb).append(" MB | Nativa: ").append(nativeMb).append(" MB\n");
         sb.append("Perfil rendimiento: ").append(PatchLabPrefs.getPerfProfile())
                 .append(" | Red: ").append(PerformanceEngine.getConnectionLabel())
+                .append(" | RAM clase: ").append(PerformanceEngine.getMemoryClassMb()).append(" MB")
+                .append(" | Caché HTTP: ").append(PerformanceEngine.getActiveHttpDiskCacheMb()).append(" MB")
+                .append(" | QUIC ads bloq.: ").append(PerformanceEngine.getBlockedQuicHints())
+                .append(" | Telemetría omitida: ").append(PerformanceEngine.getTelemetryListenersSkipped())
                 .append(" | TrimMem: ").append(PerformanceEngine.getTrimEventsHandled()).append('\n');
         sb.append("Audio: ").append(AudioEngine.getAudioRouteSummary(ctx)).append('\n');
         sb.append("RYD caché: ").append(RydEngine.getCacheSize()).append(" videos\n");
+        sb.append("Descargas: ").append(DownloadsEngine.getActiveCount()).append(" activas, ")
+                .append(DownloadsEngine.getCompletedCount()).append(" completadas (")
+                .append(PatchLabPrefs.getDownloadsParallelThreads()).append("x)\n");
+        sb.append("Promos/Premium bloqueadas: ").append(PromoBlocker.getBlockedCount()).append('\n');
         sb.append("Smart Feed filtrados: ").append(SmartFeedEngine.getFilteredCount()).append('\n');
         sb.append("Parches activos (").append(patches.size()).append("): ").append(patches.toString()).append('\n');
         sb.append("Crashes registrados: ").append(crashes).append(" | Último módulo: ").append(lastMod).append('\n');
@@ -132,6 +145,29 @@ public final class PatchLabDiagnostics {
     public static void clearCrashLogs(Context ctx) {
         if (ctx != null) {
             ctx.getSharedPreferences(DIAG_PREFS, Context.MODE_PRIVATE).edit().clear().apply();
+        }
+    }
+
+    private static volatile long lastPlaybackDebugLogMs = 0L;
+
+    /**
+     * Emits sanitized /videoplayback query flags (no IP/signature) when PatchLab debug logging is on.
+     */
+    public static void logVideoPlaybackIfDebug(String url) {
+        if (url == null || !PatchLabPrefs.isEnabled("debug_logging", false)) return;
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - lastPlaybackDebugLogMs < 2000L) return;
+        lastPlaybackDebugLogMs = now;
+        try {
+            android.net.Uri u = android.net.Uri.parse(url);
+            Log.i("PatchLab-Spoof", "videoplayback c=" + u.getQueryParameter("c")
+                    + " itag=" + u.getQueryParameter("itag")
+                    + " pcm2=" + u.getQueryParameter("pcm2")
+                    + " epbp=" + u.getQueryParameter("epbp")
+                    + " ump=" + u.getQueryParameter("ump")
+                    + " rn=" + u.getQueryParameter("rn")
+                    + " range=" + u.getQueryParameter("range"));
+        } catch (Throwable ignored) {
         }
     }
 }
