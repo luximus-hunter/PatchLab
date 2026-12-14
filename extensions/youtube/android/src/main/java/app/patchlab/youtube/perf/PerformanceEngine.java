@@ -19,7 +19,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import app.patchlab.settings.PatchLabPrefs;
-import app.patchlab.youtube.downloads.DownloadsEngine;
 import app.patchlab.youtube.feed.SmartFeedEngine;
 import app.patchlab.youtube.ryd.RydEngine;
 
@@ -196,6 +195,15 @@ public final class PerformanceEngine {
         } catch (Throwable ignored) {}
     }
 
+    private static String formatBytes(long bytes) {
+        if (bytes < 1024L) return bytes + " B";
+        double kb = bytes / 1024.0;
+        if (kb < 1024.0) return String.format(java.util.Locale.US, "%.1f KB", kb);
+        double mb = kb / 1024.0;
+        if (mb < 1024.0) return String.format(java.util.Locale.US, "%.1f MB", mb);
+        return String.format(java.util.Locale.US, "%.2f GB", mb / 1024.0);
+    }
+
     private static void trimPatchLabCaches() {
         try { SmartFeedEngine.clearSeenCards(); } catch (Throwable ignored) {}
         try { RydEngine.trimMemoryCache(); } catch (Throwable ignored) {}
@@ -240,7 +248,7 @@ public final class PerformanceEngine {
         sb.append("Memoria optimizada · JVM ").append(afterUsedMb).append(" MB");
         if (deltaMb > 0L) sb.append(" (-").append(deltaMb).append(" MB)");
         if (freedTmpBytes >= 1024L) {
-            sb.append(" · tmp -").append(DownloadsEngine.formatSize(freedTmpBytes));
+            sb.append(" · tmp -").append(formatBytes(freedTmpBytes));
         }
         Log.i(TAG, "Manual memory optimization: " + sb.toString());
         return sb.toString();
@@ -253,7 +261,7 @@ public final class PerformanceEngine {
                 try {
                     long freed = purgeTempDir(app, STALE_TMP_AGE_MS);
                     if (freed > 0L) {
-                        Log.i(TAG, "Cleaned stale download temps: " + DownloadsEngine.formatSize(freed));
+                        Log.i(TAG, "Cleaned stale download temps: " + formatBytes(freed));
                     }
                 } catch (Throwable ignored) {}
             }
