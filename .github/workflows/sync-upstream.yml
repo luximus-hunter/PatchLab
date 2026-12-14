@@ -95,25 +95,35 @@ jobs:
           git fetch --quiet upstream main
           upstream_short="$(git rev-parse --short=7 upstream/main)"
 
-          # 1. Merge. Our deletions of upstream files are kept, and our version of generated files is kept.
+          # 1. Merge. Nothing is committed until our version of the protected paths is restored, so that
+          # upstream changes to them (including the workflow files) never reach the sync commit.
           merge_state="clean"
-          if ! git merge --no-edit -m "Merge upstream PatchLab ${upstream_short}" upstream/main; then
-            while read -r status path; do
-              case "$status" in
-                DU) git rm -q -- "$path" ;;                       # deleted by us: keep it deleted
-                UD) git add -- "$path" ;;                         # deleted by upstream, changed by us: keep ours
-                *)  if printf '%s\n' ${KEEP_OURS_PATHS} | grep -qxF "$path"; then
-                      git checkout --ours -- "$path" && git add -- "$path"
-                    fi ;;
-              esac
-            done < <(git status --porcelain | awk '$1 ~ /^(DU|UD|AA|UU)$/ {print $1, $2}')
-            if git diff --name-only --diff-filter=U | grep -q .; then
-              merge_state="conflict"
-              git add -A
-              git commit --no-edit -m "Merge upstream PatchLab ${upstream_short} with conflicts (needs manual resolution)" || true
-            else
-              git commit --no-edit -m "Merge upstream PatchLab ${upstream_short}"
+          git merge --no-commit --no-ff upstream/main >/dev/null 2>&1 || true
+
+          # Conflicts on our deletions and on protected paths are resolved here.
+          while read -r status path; do
+            case "$status" in
+              DU) git rm -q -- "$path" ;;                       # deleted by us: keep it deleted
+              UD) git add -- "$path" ;;                         # deleted by upstream, changed by us: keep ours
+              *)  if printf '%s\n' ${KEEP_OURS_PATHS} | grep -qxF "$path"; then
+                    git checkout --ours -- "$path" && git add -- "$path"
+                  fi ;;
+            esac
+          done < <(git status --porcelain | awk '$1 ~ /^(DU|UD|AA|UU)$/ {print $1, $2}')
+
+          # Protected paths keep our version even when git merged them cleanly.
+          for p in ${KEEP_OURS_PATHS}; do
+            if git cat-file -e "HEAD:${p}" 2>/dev/null; then
+              git checkout --ours -- "${p}" && git add -- "${p}"
             fi
+          done
+
+          if git diff --name-only --diff-filter=U | grep -q .; then
+            merge_state="conflict"
+            git add -A
+            git commit -m "Merge upstream PatchLab ${upstream_short} with conflicts (needs manual resolution)" || true
+          else
+            git commit -m "Merge upstream PatchLab ${upstream_short}"
           fi
           echo "merge=${merge_state}" >> "$GITHUB_OUTPUT"
 
