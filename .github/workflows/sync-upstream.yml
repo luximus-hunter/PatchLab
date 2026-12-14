@@ -114,7 +114,7 @@ jobs:
           # Protected paths keep our version even when git merged them cleanly.
           for p in ${KEEP_OURS_PATHS}; do
             if git cat-file -e "HEAD:${p}" 2>/dev/null; then
-              git checkout --ours -- "${p}" && git add -- "${p}"
+              git checkout HEAD -- "${p}" && git add -- "${p}"
             fi
           done
 
