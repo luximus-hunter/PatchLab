@@ -6,7 +6,7 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
-import app.morphe.patches.shared.compat.AppCompatibilities
+import app.morphe.patches.youtube.shared.Constants
 import app.morphe.util.addInstructions
 import app.morphe.util.addInstructionsWithLabels
 import app.morphe.util.getReference
@@ -125,7 +125,7 @@ val patchLabSettingsPatch = patch(
     default = true,
 ) {
     category("Misc")
-    compatibleWith(*AppCompatibilities.youtube())
+    compatibleWith(Constants.COMPATIBILITY_YOUTUBE)
     extendWith(::patchLabSettingsDex)
 
     execute {
