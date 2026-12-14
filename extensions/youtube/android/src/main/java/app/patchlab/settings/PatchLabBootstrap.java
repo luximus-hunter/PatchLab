@@ -6,7 +6,6 @@ import android.graphics.drawable.ColorDrawable;
 import android.util.Log;
 
 import app.patchlab.youtube.diag.PatchLabDiagnostics;
-import app.patchlab.youtube.downloads.DownloadManagerPanel;
 import app.patchlab.youtube.perf.PerformanceEngine;
 import app.patchlab.youtube.player.AdvancedPlayerController;
 import app.patchlab.youtube.ryd.RydEngine;
@@ -27,7 +26,6 @@ public final class PatchLabBootstrap {
             PerformanceEngine.init(activity);
             RydEngine.attachActivity(activity);
             AdvancedPlayerController.attachActivity(activity);
-            DownloadManagerPanel.onActivityResumed(activity);
             applyAmoledWindowIfEnabled(activity);
             Log.i(TAG, "PatchLab YouTube v" + PatchLabPrefs.BUNDLE_VERSION + " initialized");
         } catch (Throwable t) {
@@ -40,7 +38,6 @@ public final class PatchLabBootstrap {
         try {
             RydEngine.attachActivity(activity);
             AdvancedPlayerController.attachActivity(activity);
-            DownloadManagerPanel.onActivityResumed(activity);
             applyAmoledWindowIfEnabled(activity);
         } catch (Throwable ignored) {
         }

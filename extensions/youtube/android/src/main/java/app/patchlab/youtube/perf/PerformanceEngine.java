@@ -197,7 +197,6 @@ public final class PerformanceEngine {
     }
 
     private static void trimPatchLabCaches() {
-        try { DownloadsEngine.clearCache(); } catch (Throwable ignored) {}
         try { SmartFeedEngine.clearSeenCards(); } catch (Throwable ignored) {}
         try { RydEngine.trimMemoryCache(); } catch (Throwable ignored) {}
     }
@@ -218,7 +217,7 @@ public final class PerformanceEngine {
 
         trimPatchLabCaches();
         long freedTmpBytes = 0L;
-        if (app != null && DownloadsEngine.getActiveCount() == 0 && DownloadsEngine.getPausedCount() == 0) {
+        if (app != null) {
             freedTmpBytes = purgeTempDir(app, 0L);
         }
 

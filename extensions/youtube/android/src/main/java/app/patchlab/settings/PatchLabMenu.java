@@ -35,8 +35,6 @@ import java.util.List;
 import java.util.Locale;
 
 import app.patchlab.youtube.audio.AudioEngine;
-import app.patchlab.youtube.downloads.DownloadManagerPanel;
-import app.patchlab.youtube.downloads.DownloadsEngine;
 import app.patchlab.youtube.diag.PatchLabDiagnostics;
 import app.patchlab.youtube.feed.SmartFeedEngine;
 import app.patchlab.youtube.perf.PerformanceEngine;
@@ -422,55 +420,6 @@ public final class PatchLabMenu {
                 .action("spoof_streams", "layers", "Cliente preferido",
                         PatchLabPrefs.spoofClientLabel(PatchLabPrefs.getSpoofClient()),
                         new Runnable() { @Override public void run() { showSpoofClientDialog(ctx, refresh); } })
-        );
-
-        // 3b. Descargas
-        groups.add(new SettingGroup(PatchLabPrefs.tr("Descargas"), "download")
-                .action("downloads", "download", PatchLabPrefs.tr("Administrador de descargas"),
-                        DownloadsEngine.getManagerSummaryText(),
-                        new Runnable() { @Override public void run() {
-                            hostDialog.dismiss();
-                            DownloadManagerPanel.show(ctx);
-                        } })
-                .toggle("downloads", "download", PatchLabPrefs.tr("Descargas en la app"),
-                        PatchLabPrefs.tr("El botón Descargar abre un menú de calidades (video, música y más)"),
-                        "downloads_enabled", true, new CompoundButton.OnCheckedChangeListener() {
-                            @Override public void onCheckedChanged(CompoundButton b, boolean c) {
-                                DownloadManagerPanel.refreshFloatingPill();
-                            }
-                        })
-                .action("downloads", "perf", PatchLabPrefs.tr("Velocidad de descarga (conexiones)"),
-                        PatchLabPrefs.downloadsSpeedModeLabel(PatchLabPrefs.getDownloadsParallelThreads()),
-                        new Runnable() { @Override public void run() {
-                            DownloadManagerPanel.showSpeedModePicker(ctx, refresh);
-                        } })
-                .toggle("downloads", "layers", PatchLabPrefs.tr("Panel flotante durante descargas"),
-                        PatchLabPrefs.tr("Muestra una píldora flotante con velocidad y progreso para abrir el panel al instante"),
-                        "downloads_floating_panel", true, new CompoundButton.OnCheckedChangeListener() {
-                            @Override public void onCheckedChanged(CompoundButton b, boolean c) {
-                                DownloadManagerPanel.refreshFloatingPill();
-                            }
-                        })
-                .toggle("downloads", "layers", PatchLabPrefs.tr("Fijar acceso flotante de descargas"),
-                        PatchLabPrefs.tr("Mantiene el botón flotante de descargas visible incluso sin descargas activas"),
-                        "downloads_panel_pinned", false, new CompoundButton.OnCheckedChangeListener() {
-                            @Override public void onCheckedChanged(CompoundButton b, boolean c) {
-                                DownloadManagerPanel.refreshFloatingPill();
-                            }
-                        })
-                .toggle("downloads", "download", PatchLabPrefs.tr("Solo Wi-Fi"),
-                        PatchLabPrefs.tr("Pide confirmación para descargar con datos móviles"),
-                        "downloads_wifi_only", false)
-                .action("downloads", "download", PatchLabPrefs.tr("Calidad predeterminada"),
-                        PatchLabPrefs.downloadsQualityLabel(PatchLabPrefs.getDownloadsDefaultQuality()),
-                        new Runnable() { @Override public void run() { showDownloadsQualityDialog(ctx, refresh); } })
-                .action("downloads", "download", PatchLabPrefs.tr("Descargar video actual"),
-                        PatchLabPrefs.tr("Descarga el video que estés viendo con el menú de calidades"),
-                        new Runnable() { @Override public void run() {
-                            Activity act = (ctx instanceof Activity)
-                                    ? (Activity) ctx : AdvancedPlayerController.getActiveActivity();
-                            DownloadsEngine.showForCurrentVideo(act);
-                        } })
         );
 
         // 4. Audio y ecualizador

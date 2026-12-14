@@ -1,36 +1,38 @@
 package app.morphe.patches.youtube.settings
 
 import app.morphe.patcher.Fingerprint
-<<<<<<< HEAD
-=======
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.document
->>>>>>> upstream/main
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
-import app.morphe.patches.youtube.shared.Constants
+import app.morphe.patches.shared.compat.AppCompatibilities
 import app.morphe.util.addInstructions
-import app.morphe.util.indexOfFirstInstructionOrThrow
+import app.morphe.util.addInstructionsWithLabels
 import app.morphe.util.getReference
+import app.morphe.util.indexOfFirstInstructionOrThrow
+import app.morphe.util.indexOfFirstStringInstructionOrThrow
+import app.morphe.util.requireLocalRegisters
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
+import org.w3c.dom.Element
 
 private const val SETTINGS_ACTIVITY_DESCRIPTOR =
     "Lcom/google/android/apps/youtube/app/settings/SettingsActivity;"
 private const val MAIN_ACTIVITY_DESCRIPTOR =
     "Lcom/google/android/apps/youtube/app/watchwhile/MainActivity;"
-<<<<<<< HEAD
-=======
 private const val PREFERENCE_DESCRIPTOR = "Landroidx/preference/Preference;"
 private const val SETTINGS_CAIRO_XML_PATH = "res/xml/settings_fragment_cairo.xml"
 private const val SETTINGS_LEGACY_XML_PATH = "res/xml/settings_fragment.xml"
 private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
 private const val APP_NS = "http://schemas.android.com/apk/res-auto"
->>>>>>> upstream/main
 
 internal object MainActivityOnCreateBootstrapFingerprint : Fingerprint(
     definingClass = MAIN_ACTIVITY_DESCRIPTOR,
@@ -89,16 +91,6 @@ internal object SettingsActivityOnCreateFingerprint : Fingerprint(
     parameters = listOf("Landroid/os/Bundle;"),
 )
 
-<<<<<<< HEAD
-/**
- * Runtime support for PatchLab's YouTube patches. It adds no menu of its own: the switches of
- * the Optimisations patch are shown inside Morphe's settings, and the patches read them here.
- */
-@Suppress("unused")
-val patchLabSettingsPatch = patch(
-    name = "PatchLab runtime",
-    description = "Runtime support for PatchLab's YouTube patches. Required by Optimisations.",
-=======
 internal object SettingsPreferenceKeyFingerprint : Fingerprint(
     definingClass = SETTINGS_ACTIVITY_DESCRIPTOR,
     returnType = "Z",
@@ -130,15 +122,14 @@ internal object SettingsPreferenceTreeClickFingerprint : Fingerprint(
 val patchLabSettingsPatch = patch(
     name = "PatchLab settings",
     description = "Adds an in-app PatchLab settings menu inside YouTube Settings to toggle SponsorBlock, Shorts hiding, ad blocking, downloads, RYD, audio, and player/privacy enhancements.",
->>>>>>> upstream/main
     default = true,
 ) {
     category("Misc")
-    compatibleWith(Constants.COMPATIBILITY_YOUTUBE)
+    compatibleWith(*AppCompatibilities.youtube())
     extendWith(::patchLabSettingsDex)
 
     execute {
-        // Initialize PatchLabBootstrap in MainActivity (onCreate/onResume) and SettingsActivity.
+        // 1. Initialize PatchLabBootstrap in MainActivity (onCreate/onResume) & SettingsActivity.
         MainActivityOnCreateBootstrapFingerprint.method.apply {
             val superIdx = indexOfFirstInstructionOrThrow {
                 (opcode == Opcode.INVOKE_SUPER || opcode == Opcode.INVOKE_SUPER_RANGE) &&
@@ -165,8 +156,6 @@ val patchLabSettingsPatch = patch(
                 "invoke-static/range { p0 .. p0 }, $PATCHLAB_BOOTSTRAP_DESCRIPTOR->onSettingsActivityCreate(Landroid/app/Activity;)V",
             )
         }
-<<<<<<< HEAD
-=======
 
         // 2. Resolve the obfuscated Preference.key String field and intercept clicks on `patchlab_settings`.
         val prefKeyField = SettingsPreferenceKeyFingerprint.method.let { m ->
@@ -265,6 +254,5 @@ val patchLabSettingsPatch = patch(
 
         injectSettingsEntry(SETTINGS_CAIRO_XML_PATH, useCairoCategory = true, required = true)
         injectSettingsEntry(SETTINGS_LEGACY_XML_PATH, useCairoCategory = false, required = false)
->>>>>>> upstream/main
     }
 }
