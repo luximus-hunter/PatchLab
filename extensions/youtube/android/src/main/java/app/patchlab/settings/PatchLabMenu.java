@@ -375,6 +375,10 @@ public final class PatchLabMenu {
                         tr("Oculta mensajes y banners en transmisiones en vivo",
                                 "Hides messages and banners on live streams"),
                         "hide_live_chat", true)
+                .toggle("hide_playables", "layers", tr("Ocultar Playables y minijuegos", "Hide Playables & games"),
+                        tr("Oculta estantes, tarjetas y paneles de YouTube Playables",
+                                "Hides YouTube Playables shelves, cards, and panels"),
+                        "hide_playables", true)
         );
 
         // 2. Reproductor
@@ -399,6 +403,30 @@ public final class PatchLabMenu {
                         tr("Evita la cuenta regresiva hacia el siguiente video",
                                 "Prevents the countdown to the next video"),
                         "disable_autoplay", false)
+                .toggle("player_enhancements", "layers", tr("Ocultar acciones sugeridas", "Hide suggested actions"),
+                        tr("Oculta chips de acciones flotantes sobre el reproductor",
+                                "Hides floating suggested action chips over the player"),
+                        "hide_suggested_actions", false)
+                .toggle("player_enhancements", "info", tr("Ocultar tarjetas de información (i)", "Hide info cards (i)"),
+                        tr("Oculta avisos y panel de tarjetas informativas durante la reproducción",
+                                "Hides info card teasers and drawer during playback"),
+                        "hide_info_cards", false)
+                .toggle("player_enhancements", "ai", tr("Ocultar reacciones flotantes", "Hide timed reactions"),
+                        tr("Oculta animaciones de reacciones en videos y directos",
+                                "Hides floating reaction animations on videos and live streams"),
+                        "hide_timed_reactions", false)
+                .toggle("player_enhancements", "info", tr("Ocultar ayudas de búsqueda y velocidad", "Hide seek & speed tooltips"),
+                        tr("Oculta carteles educativos de búsqueda y pulsación larga (2x)",
+                                "Hides seek and speedmaster education overlays"),
+                        "hide_player_edu", false)
+                .toggle("player_enhancements", "sponsor", tr("Ocultar avisos de contenido pagado", "Hide paid promo overlay"),
+                        tr("Oculta la etiqueta de promoción pagada en el reproductor y PiP",
+                                "Hides paid promotion overlays inside the player and PiP"),
+                        "hide_paid_promo_overlay", false)
+                .toggle("player_enhancements", "filter", tr("Ocultar vista previa de comentarios", "Hide comment teaser"),
+                        tr("Oculta el adelanto flotante de comentarios sobre el video",
+                                "Hides the floating comment teaser overlay on the player"),
+                        "hide_comment_teaser", false)
                 .action("advanced_player", "play", tr("Velocidad personalizada", "Custom playback speed"),
                         String.format(Locale.US, tr("Actual: %.2fx (0.25x - 4.0x)", "Current: %.2fx (0.25x - 4.0x)"),
                                 AdvancedPlayerController.getPreferredPlaybackSpeed()),
@@ -639,6 +667,18 @@ public final class PatchLabMenu {
                         tr("Reduce ruido en la pantalla de inicio",
                                 "Reduces clutter on the home screen"),
                         "smart_feed_hide_mixes", false)
+                .toggle("smart_feed", "layers", tr("Ocultar Playables en Smart Feed", "Hide Playables in Smart Feed"),
+                        tr("Oculta tarjetas y estantes de minijuegos en el feed",
+                                "Hides Playables mini-game shelves and cards in the feed"),
+                        "smart_feed_hide_playables", false)
+                .toggle("smart_feed", "info", tr("Ocultar estantes de noticias", "Hide news shelves"),
+                        tr("Oculta bloques de noticias y última hora en el feed",
+                                "Hides news and breaking-news shelves from the feed"),
+                        "smart_feed_hide_news", false)
+                .toggle("smart_feed", "sponsor", tr("Ocultar videos solo para miembros", "Hide members-only cards"),
+                        tr("Oculta tarjetas exclusivas para miembros del canal",
+                                "Hides channel members-only video cards from the feed"),
+                        "smart_feed_hide_members_only", false)
                 .action("custom_filter", "filter", tr("Filtros personalizados Litho", "Custom Litho filters"),
                         tr("Oculta componentes cuya ruta contiene el texto que elijas",
                                 "Hides components whose path contains the text you enter"),
