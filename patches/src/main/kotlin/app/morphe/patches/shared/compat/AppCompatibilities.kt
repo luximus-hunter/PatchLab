@@ -137,6 +137,9 @@ internal object AppCompatibilities {
     const val YOUTUBE_MUSIC_9_47_53_MIN_SDK = 32
     const val YOUTUBE_MUSIC_9_50_51_VERSION_CODE = 95051240
     const val YOUTUBE_MUSIC_9_50_51_MIN_SDK = 29
+    // 9.51.51 is the Android 12L+ (API 32) build (versionCode 95151240).
+    const val YOUTUBE_MUSIC_9_51_51_VERSION_CODE = 95151240
+    const val YOUTUBE_MUSIC_9_51_51_MIN_SDK = 32
 
     fun youtubeMusic(): Array<Compatibility> = arrayOf(
         Compatibility(
@@ -146,6 +149,11 @@ internal object AppCompatibilities {
             appIconColor = YOUTUBE_MUSIC_COLOR,
             signatures = setOf(YOUTUBE_MUSIC_SIGNER_SHA256, YOUTUBE_MUSIC_SIGNER_SHA256_LEGACY),
             targets = listOf(
+                AppTarget(
+                    version = "9.51.51",
+                    versionCode = YOUTUBE_MUSIC_9_51_51_VERSION_CODE,
+                    minSdk = YOUTUBE_MUSIC_9_51_51_MIN_SDK,
+                ),
                 AppTarget(
                     version = "9.50.51",
                     versionCode = YOUTUBE_MUSIC_9_50_51_VERSION_CODE,
