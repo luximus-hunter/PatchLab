@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.37.0** (`main`) · **138 patches** across **7 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.38.0** (`main`) · **139 patches** across **7 apps** · back to [README](README.md)
 
 ---
 
@@ -125,6 +125,7 @@
 
 | Patch | Details |
 |---|---|
+| **AI Voice Dubbing** | Adds real-time Spanish AI voice dubbing for videos without a Spanish audio track: extracts timed captions via Innertube (optional Deepgram Nova-3 STT fallback), asks Gemini (BYOK, encrypted in Android Keystore) to cast the most natural Deepgram Aura-2 Spanish voice (with EN/ES code-switching for technical videos) and literally translate upcoming sentences, then plays synced 24kHz WAV speech with smooth original-audio ducking and local LRU caching. Disabled by default until configured in PatchLab Settings. |
 | **Allow screenshots and screen recording** | Disables the secure flag on the player's `SurfaceView` so screenshots and screen recording work. DRM-protected streams may still be blanked by Android codecs. |
 | **Background playback and PiP** | Enables background audio playback when the screen is turned off or switching apps, enables floating Picture-in-Picture (PiP) mini-window playback over other apps by default, and unlocks YouTube's built-in Background play settings. |
 | **CPU and battery optimization** | Adjusts Cronet network thread priority based on the active PatchLab performance profile (Battery Saver / Balanced / Performance), skips Cronet per-request telemetry listeners, and skips spawning the high-priority Primes native-crash sidecar thread at startup to reduce CPU wakeups. |
@@ -182,25 +183,25 @@
 
 ## YouTube Music (com.google.android.apps.youtube.music)
 
-**Supported versions:** `9.50.51` `9.47.53`
+**Supported versions:** `9.51.51` `9.50.51` `9.47.53`
 
 | Patch | Details |
 |---|---|
 | **AI DJ - Signature Experience** | Integrates PatchLab AI DJ (Gemini, ElevenLabs, Deepgram Aura-2, OpenAI TTS &amp; Android Neural voice, 1-tap LLM presets with fallback &amp; shared key option, BYOK encrypted in Android Keystore, zero-latency prefetch, broadcast vocal DSP with silence trimming, race-free dual-bus dB ducking &amp; AudioFocus fallback without pausing playback, 8-mood console with custom DJ requests and instant stop-voice control). Independent and optional; disabled at runtime until configured by the user. |
 | **AI DJ MediaSession bridge** | Adds a passive, toggleable MediaSession metadata, playback-state, and AudioFocus ducking bridge in PatchLab Music settings to prepare YouTube Music for Stage 2 AI DJ integration. Disabled by default in settings; makes zero network calls. |
 | **Allow screenshots and screen recording** | Routes SurfaceView.setSecure(true) through PatchLab Music settings so screenshots and screen recordings work on non-DRM surfaces. Hardware Widevine L1 restrictions remain enforced by Android. |
-| **Change package name** | Installs patched YouTube Music side-by-side under a distinct package name, updating manifest permissions, content provider authorities, hardcoded FileProvider authorities/fallbacks, and the Primes lifecycle allowlist. Signing in requires the "GmsCore support" patch and MicroG-RE.<br><sub>Options: Package name</sub> |
+| **Change package name** | Installs patched YouTube Music side-by-side under a distinct package name, updating manifest permissions, content provider authorities, hardcoded FileProvider authorities/fallbacks, and the Primes lifecycle allowlist. Signing in requires the "GmsCore support" patch and Morphe MicroG.<br><sub>Options: Package name</sub> |
 | **Disable DRC audio compression** | Overrides isDrcEnabled in PlaybackAgnosticUserPreferences to disable Dynamic Range Compression (DRC) and preserve original audio dynamic range. Toggleable in PatchLab Music settings. |
 | **Disable analytics and telemetry** | Prevents YouTube Music from enabling Firebase Analytics collection and SIM country reporting, disables LogSamplerImpl coordinated sampling, strips Advertising ID permissions from AndroidManifest.xml, and removes tracking query parameters (si, pp, feature, utm_*) from shared links. |
 | **Disable audio ducking pause** | Prevents transient notification audio focus events from pausing YouTube Music playback by overriding the willPauseWhenDucked flag on both Media3 and AudioAttributesCompat AudioFocusRequest builders. |
 | **Enable audio/video switch and exclusive audio** | Enables switching between Song (audio) and Music Video without Premium paywalls (including on free accounts where YouTube omits linked video counterparts), unlocks exclusive audio-only playback, and prevents audio-only restriction aborts. |
-| **GmsCore support** | Lets YouTube Music use MicroG-RE (GmsCore, package `app.revanced.android.gms`) instead of Google Play services so non-root installs work and can sign in with a Google account. Required for standard/Shizuku installs; MicroG-RE must be installed (https://github.com/MorpheApp/MicroG-RE/releases/latest). |
+| **GmsCore support** | Lets YouTube Music use Morphe MicroG (GmsCore, package `app.morphe.android.gms`, v8.0.0+, replacing `app.revanced.android.gms`) instead of Google Play services so non-root installs work and can sign in with a Google account. Required for standard/Shizuku installs; Morphe MicroG must be installed (https://github.com/MorpheApp/MicroG-RE/releases/latest). |
 | **Hide ads and promotional UI** | Blocks in-stream audio and video ads, ad triggers and break slots, ad overlays, fullscreen promotional interstitials, MusicMealbar upsells, and sponsored Litho components with runtime toggles in PatchLab Music Settings. |
 | **Optimize memory and image cache** | Scales YouTube Music's Glide memory cache and bitmap pool screen budgets (0.5x default) and halves the hardcoded 30 MB / 5 MB Glide bitmap pool ceiling to reduce RAM (PSS/RSS) footprint without affecting audio quality. |
 | **Optimize network and QUIC** | Removes ad and telemetry domains (googleadservices.com, doubleclick.net, csi.gstatic.com, googlesyndication.com) from Cronet QUIC preconnect hints, disables background NetworkQualityEstimator RTT polling, skips per-request Cronet RequestFinishedInfo telemetry listeners, and adds a PatchLab toggle to disable QUIC on congested or UDP-throttled networks without affecting HTTP/2. |
 | **Optimize startup, CPU, and battery** | Skips launching the high-priority Primes native-crash sidecar thread at startup and disables non-essential AppMeasurement, Phenotype background broadcast, and Primes Lifeboat background components in AndroidManifest.xml to reduce wakeups, scheduled jobs, and CPU overhead. |
 | **PatchLab Music settings** | Adds an in-app PatchLab Music settings menu inside YouTube Music Settings to control RAM/cache optimization, startup/battery tuning, privacy, network/QUIC, ad UI hiding, audio, and AI DJ bridge. |
 | **Remove background playback restrictions** | Enables background audio playback when switching apps or turning off the screen, including for restricted and kids tracks, toggleable from PatchLab Music Settings. |
-| **Stability and startup fixes** | Fixes ContentProvider null-map ConcurrentMap.putAll crashes on startup (critical with MicroG-RE) and prevents Litho layout state-update loop crashes. |
+| **Stability and startup fixes** | Fixes ContentProvider null-map ConcurrentMap.putAll crashes on startup (critical with Morphe MicroG) and prevents Litho layout state-update loop crashes. |
 
 ---

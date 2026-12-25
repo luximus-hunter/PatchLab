@@ -1,3 +1,13 @@
+## [0.38.0](https://github.com/stivencop-lab/PatchLab/compare/v0.37.0...v0.38.0) (2026-12-25)
+
+### ✨ New Features
+
+* **music:** support 9.51.51, migrate to Morphe MicroG 8.0+, harden privacy and Cronet (1/2) ([86a91cd](https://github.com/stivencop-lab/PatchLab/commit/86a91cd763b38ca46b33624d334bc825870c480f))
+* **music:** support 9.51.51, migrate to Morphe MicroG 8.0+, harden privacy and Cronet (2/2) ([8ccab30](https://github.com/stivencop-lab/PatchLab/commit/8ccab30d3ea23deaa00beff923f227a53b2107f8))
+* **youtube:** add AI Voice Dubbing package and patch definition ([2ec46b0](https://github.com/stivencop-lab/PatchLab/commit/2ec46b08600da58ed27a006e6510e5da2edb8745))
+* **youtube:** add AI Voice Dubbing settings UI and dialogs in PatchLabMenu ([03b6071](https://github.com/stivencop-lab/PatchLab/commit/03b60713882b79034051d474afa5b696eada6d9f))
+* **youtube:** wire AI Voice Dubbing into AudioEngine, PlayerController, and PatchLabPrefs ([7f68d4f](https://github.com/stivencop-lab/PatchLab/commit/7f68d4fb1681548f1b31e09fac5b3d8ded069a7c))
+
 ## [0.37.0](https://github.com/stivencop-lab/PatchLab/compare/v0.36.0...v0.37.0) (2026-12-25)
 
 ### ✨ New Features

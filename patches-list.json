@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.37.0",
+  "version": "0.38.0",
   "patches": [
     {
       "name": "AI DJ - Signature Experience",
@@ -20,6 +20,18 @@
           ],
           "formFactor": "MOBILE",
           "targets": [
+            {
+              "version": "9.51.51",
+              "versionCodes": {
+                "ARM64_V8A": 95151240,
+                "ARMEABI_V7A": 95151240,
+                "X86_64": 95151240,
+                "X86": 95151240
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
             {
               "version": "9.50.51",
               "versionCodes": {
@@ -68,6 +80,18 @@
           "formFactor": "MOBILE",
           "targets": [
             {
+              "version": "9.51.51",
+              "versionCodes": {
+                "ARM64_V8A": 95151240,
+                "ARMEABI_V7A": 95151240,
+                "X86_64": 95151240,
+                "X86": 95151240
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
               "version": "9.50.51",
               "versionCodes": {
                 "ARM64_V8A": 95051240,
@@ -89,6 +113,89 @@
               },
               "isExperimental": false,
               "minSdk": 32,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "AI Voice Dubbing",
+      "description": "Adds real-time Spanish AI voice dubbing for videos without a Spanish audio track: extracts timed captions via Innertube (optional Deepgram Nova-3 STT fallback), asks Gemini (BYOK, encrypted in Android Keystore) to cast the most natural Deepgram Aura-2 Spanish voice (with EN/ES code-switching for technical videos) and literally translate upcoming sentences, then plays synced 24kHz WAV speech with smooth original-audio ducking and local LRU caching. Disabled by default until configured in PatchLab Settings.",
+      "default": false,
+      "category": "Audio",
+      "compatiblePackages": [
+        {
+          "packageName": "com.google.android.youtube",
+          "name": "YouTube",
+          "description": null,
+          "apkFileType": "APK_REQUIRED",
+          "appIconColor": "#FF0000",
+          "signatures": [
+            "3d7a1223019aa39d9ea0e3436ab7c0896bfb4fb679f4de5fe7c23f326c8f994a",
+            "5aad2bee6db95d17e05a08d7d1e64c10a1511879154483916b6ae6c7fd9cb0c6"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "21.51.370",
+              "versionCodes": {
+                "ARM64_V8A": 1561325216,
+                "ARMEABI_V7A": 1561325216,
+                "X86_64": 1561325216,
+                "X86": 1561325216
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "21.49.128",
+              "versionCodes": {
+                "ARM64_V8A": 1561319616,
+                "ARMEABI_V7A": 1561319616,
+                "X86_64": 1561319616,
+                "X86": 1561319616
+              },
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "21.49.124",
+              "versionCodes": {
+                "ARM64_V8A": 1561319576,
+                "ARMEABI_V7A": 1561319576,
+                "X86_64": 1561319576,
+                "X86": 1561319576
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "21.46.524",
+              "versionCodes": {
+                "ARM64_V8A": 1561314026,
+                "ARMEABI_V7A": 1561314026,
+                "X86_64": 1561314026,
+                "X86": 1561314026
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "21.46.523",
+              "versionCodes": {
+                "ARM64_V8A": 1561314016,
+                "ARMEABI_V7A": 1561314016,
+                "X86_64": 1561314016,
+                "X86": 1561314016
+              },
+              "isExperimental": false,
+              "minSdk": null,
               "description": null
             }
           ]
@@ -665,6 +772,18 @@
           ],
           "formFactor": "MOBILE",
           "targets": [
+            {
+              "version": "9.51.51",
+              "versionCodes": {
+                "ARM64_V8A": 95151240,
+                "ARMEABI_V7A": 95151240,
+                "X86_64": 95151240,
+                "X86": 95151240
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
             {
               "version": "9.50.51",
               "versionCodes": {
@@ -1588,7 +1707,7 @@
     },
     {
       "name": "Change package name",
-      "description": "Installs patched YouTube Music side-by-side under a distinct package name, updating manifest permissions, content provider authorities, hardcoded FileProvider authorities/fallbacks, and the Primes lifecycle allowlist. Signing in requires the \"GmsCore support\" patch and MicroG-RE.",
+      "description": "Installs patched YouTube Music side-by-side under a distinct package name, updating manifest permissions, content provider authorities, hardcoded FileProvider authorities/fallbacks, and the Primes lifecycle allowlist. Signing in requires the \"GmsCore support\" patch and Morphe MicroG.",
       "default": true,
       "category": "Misc",
       "compatiblePackages": [
@@ -1604,6 +1723,18 @@
           ],
           "formFactor": "MOBILE",
           "targets": [
+            {
+              "version": "9.51.51",
+              "versionCodes": {
+                "ARM64_V8A": 95151240,
+                "ARMEABI_V7A": 95151240,
+                "X86_64": 95151240,
+                "X86": 95151240
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
             {
               "version": "9.50.51",
               "versionCodes": {
@@ -2206,6 +2337,18 @@
           "formFactor": "MOBILE",
           "targets": [
             {
+              "version": "9.51.51",
+              "versionCodes": {
+                "ARM64_V8A": 95151240,
+                "ARMEABI_V7A": 95151240,
+                "X86_64": 95151240,
+                "X86": 95151240
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
               "version": "9.50.51",
               "versionCodes": {
                 "ARM64_V8A": 95051240,
@@ -2252,6 +2395,18 @@
           ],
           "formFactor": "MOBILE",
           "targets": [
+            {
+              "version": "9.51.51",
+              "versionCodes": {
+                "ARM64_V8A": 95151240,
+                "ARMEABI_V7A": 95151240,
+                "X86_64": 95151240,
+                "X86": 95151240
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
             {
               "version": "9.50.51",
               "versionCodes": {
@@ -2416,6 +2571,18 @@
           ],
           "formFactor": "MOBILE",
           "targets": [
+            {
+              "version": "9.51.51",
+              "versionCodes": {
+                "ARM64_V8A": 95151240,
+                "ARMEABI_V7A": 95151240,
+                "X86_64": 95151240,
+                "X86": 95151240
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
             {
               "version": "9.50.51",
               "versionCodes": {
@@ -2592,6 +2759,18 @@
           ],
           "formFactor": "MOBILE",
           "targets": [
+            {
+              "version": "9.51.51",
+              "versionCodes": {
+                "ARM64_V8A": 95151240,
+                "ARMEABI_V7A": 95151240,
+                "X86_64": 95151240,
+                "X86": 95151240
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
             {
               "version": "9.50.51",
               "versionCodes": {
@@ -3126,7 +3305,7 @@
     },
     {
       "name": "GmsCore support",
-      "description": "Lets YouTube Music use MicroG-RE (GmsCore, package `app.revanced.android.gms`) instead of Google Play services so non-root installs work and can sign in with a Google account. Required for standard/Shizuku installs; MicroG-RE must be installed (https://github.com/MorpheApp/MicroG-RE/releases/latest).",
+      "description": "Lets YouTube Music use Morphe MicroG (GmsCore, package `app.morphe.android.gms`, v8.0.0+, replacing `app.revanced.android.gms`) instead of Google Play services so non-root installs work and can sign in with a Google account. Required for standard/Shizuku installs; Morphe MicroG must be installed (https://github.com/MorpheApp/MicroG-RE/releases/latest).",
       "default": true,
       "category": "Misc",
       "compatiblePackages": [
@@ -3142,6 +3321,18 @@
           ],
           "formFactor": "MOBILE",
           "targets": [
+            {
+              "version": "9.51.51",
+              "versionCodes": {
+                "ARM64_V8A": 95151240,
+                "ARMEABI_V7A": 95151240,
+                "X86_64": 95151240,
+                "X86": 95151240
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
             {
               "version": "9.50.51",
               "versionCodes": {
@@ -3694,6 +3885,18 @@
           ],
           "formFactor": "MOBILE",
           "targets": [
+            {
+              "version": "9.51.51",
+              "versionCodes": {
+                "ARM64_V8A": 95151240,
+                "ARMEABI_V7A": 95151240,
+                "X86_64": 95151240,
+                "X86": 95151240
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
             {
               "version": "9.50.51",
               "versionCodes": {
@@ -4834,6 +5037,18 @@
           "formFactor": "MOBILE",
           "targets": [
             {
+              "version": "9.51.51",
+              "versionCodes": {
+                "ARM64_V8A": 95151240,
+                "ARMEABI_V7A": 95151240,
+                "X86_64": 95151240,
+                "X86": 95151240
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
               "version": "9.50.51",
               "versionCodes": {
                 "ARM64_V8A": 95051240,
@@ -4880,6 +5095,18 @@
           ],
           "formFactor": "MOBILE",
           "targets": [
+            {
+              "version": "9.51.51",
+              "versionCodes": {
+                "ARM64_V8A": 95151240,
+                "ARMEABI_V7A": 95151240,
+                "X86_64": 95151240,
+                "X86": 95151240
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
             {
               "version": "9.50.51",
               "versionCodes": {
@@ -4961,6 +5188,18 @@
           ],
           "formFactor": "MOBILE",
           "targets": [
+            {
+              "version": "9.51.51",
+              "versionCodes": {
+                "ARM64_V8A": 95151240,
+                "ARMEABI_V7A": 95151240,
+                "X86_64": 95151240,
+                "X86": 95151240
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
             {
               "version": "9.50.51",
               "versionCodes": {
@@ -5174,6 +5413,18 @@
           ],
           "formFactor": "MOBILE",
           "targets": [
+            {
+              "version": "9.51.51",
+              "versionCodes": {
+                "ARM64_V8A": 95151240,
+                "ARMEABI_V7A": 95151240,
+                "X86_64": 95151240,
+                "X86": 95151240
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
             {
               "version": "9.50.51",
               "versionCodes": {
@@ -6057,6 +6308,18 @@
           "formFactor": "MOBILE",
           "targets": [
             {
+              "version": "9.51.51",
+              "versionCodes": {
+                "ARM64_V8A": 95151240,
+                "ARMEABI_V7A": 95151240,
+                "X86_64": 95151240,
+                "X86": 95151240
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
               "version": "9.50.51",
               "versionCodes": {
                 "ARM64_V8A": 95051240,
@@ -6849,7 +7112,7 @@
     },
     {
       "name": "Stability and startup fixes",
-      "description": "Fixes ContentProvider null-map ConcurrentMap.putAll crashes on startup (critical with MicroG-RE) and prevents Litho layout state-update loop crashes.",
+      "description": "Fixes ContentProvider null-map ConcurrentMap.putAll crashes on startup (critical with Morphe MicroG) and prevents Litho layout state-update loop crashes.",
       "default": true,
       "category": "Misc",
       "compatiblePackages": [
@@ -6865,6 +7128,18 @@
           ],
           "formFactor": "MOBILE",
           "targets": [
+            {
+              "version": "9.51.51",
+              "versionCodes": {
+                "ARM64_V8A": 95151240,
+                "ARMEABI_V7A": 95151240,
+                "X86_64": 95151240,
+                "X86": 95151240
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
             {
               "version": "9.50.51",
               "versionCodes": {
