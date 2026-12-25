@@ -56,6 +56,9 @@ internal object AppCompatibilities {
     // 21.49.128 is the Android 10+ (API 29) build (versionCode 1561319616).
     const val YOUTUBE_21_49_128_VERSION_CODE = 1561319616
     const val YOUTUBE_21_49_128_MIN_SDK = 29
+    // 21.51.370 is the Android 12L+ (API 32) build (versionCode 1561325216).
+    const val YOUTUBE_21_51_370_VERSION_CODE = 1561325216
+    const val YOUTUBE_21_51_370_MIN_SDK = 32
 
     fun youtube(): Array<Compatibility> = arrayOf(
         Compatibility(
@@ -65,6 +68,11 @@ internal object AppCompatibilities {
             appIconColor = YOUTUBE_COLOR,
             signatures = setOf(YOUTUBE_SIGNER_SHA256, YOUTUBE_SIGNER_SHA256_V31),
             targets = listOf(
+                AppTarget(
+                    version = "21.51.370",
+                    versionCode = YOUTUBE_21_51_370_VERSION_CODE,
+                    minSdk = YOUTUBE_21_51_370_MIN_SDK,
+                ),
                 AppTarget(
                     version = "21.49.128",
                     versionCode = YOUTUBE_21_49_128_VERSION_CODE,
