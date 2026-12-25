@@ -11,6 +11,7 @@ internal object AppCompatibilities {
     const val VIX_COLOR = 0xFF6B00
     const val VIX_SIGNER_SHA256 = "eb6f3b76c6110bb945f88530ff5742634e48223c382931c319daceb431fe666d"
     const val VIX_4530_VERSION_CODE = 8116
+    const val VIX_4540_VERSION_CODE = 8282
 
     fun vix(): Array<Compatibility> = arrayOf(
         Compatibility(
@@ -20,6 +21,7 @@ internal object AppCompatibilities {
             appIconColor = VIX_COLOR,
             signatures = setOf(VIX_SIGNER_SHA256),
             targets = listOf(
+                AppTarget(version = "4.54.0_mobile", versionCode = VIX_4540_VERSION_CODE),
                 AppTarget(version = "4.53.0_mobile", versionCode = VIX_4530_VERSION_CODE),
             ),
         ),
