@@ -137,6 +137,7 @@ public final class PatchLabPrefs {
         else if ("bottom_bar".equals(patchKey)) probeClass = "app.patchlab.layout.BottomBarHelper";
         else if ("hide_shorts".equals(patchKey)) probeClass = "app.patchlab.shorts.ShortsBlockHelper";
         else if ("hide_playables".equals(patchKey)) probeClass = "app.patchlab.layout.PlayablesBlockHelper";
+        else if ("ai_dubbing".equals(patchKey)) probeClass = "app.patchlab.youtube.dubbing.AiDubbingEngine";
         else if ("privacy".equals(patchKey)) probeClass = "app.patchlab.privacy.SharePrivacyHelper";
         if (probeClass != null) {
             try {
