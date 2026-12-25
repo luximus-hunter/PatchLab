@@ -251,7 +251,7 @@ namespace PatchLab.SettingsUI {
           providerBody = `
             <div class="pl-row">
               <div><label>${tr("GitHub Account", "Cuenta GitHub")}</label><div class="pl-desc">${esc(who)}</div></div>
-              <span class="pl-badge">${connected ? tr("CONNECTED", "CONECTADO") : tr("DESCONECTADO", "DESCONECTADO")}</span>
+              <span class="pl-badge">${connected ? tr("CONNECTED", "CONECTADO") : tr("DISCONNECTED", "DESCONECTADO")}</span>
             </div>
             <div class="pl-row">
               <div><label>${tr("Repository (owner/repo)", "Repositorio (owner/repo)")}</label><div class="pl-desc">${esc(PatchLab.getPref("sync_github_repo", tr("Not selected", "Sin seleccionar")))} · ${tr("Branch:", "Rama:")} ${esc(PatchLab.getPref("sync_github_branch", "main"))}</div></div>
