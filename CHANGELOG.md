@@ -1,3 +1,9 @@
+## [0.36.0](https://github.com/stivencop-lab/PatchLab/compare/v0.35.0...v0.36.0) (2026-12-25)
+
+### ✨ New Features
+
+* **vix:** support 4.54.0_mobile, harden ads/telemetry, and add RDP & Up-Next upsell patches ([ad3c93f](https://github.com/stivencop-lab/PatchLab/commit/ad3c93f1e8a5c174be0a7d96f1441249305e2f94))
+
 ## [0.35.0](https://github.com/stivencop-lab/PatchLab/compare/v0.34.0...v0.35.0) (2026-12-25)
 
 ### ✨ New Features
