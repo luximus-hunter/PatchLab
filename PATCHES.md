@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.36.0** (`main`) · **137 patches** across **7 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.37.0** (`main`) · **138 patches** across **7 apps** · back to [README](README.md)
 
 ---
 
@@ -121,7 +121,7 @@
 
 ## YouTube (com.google.android.youtube)
 
-**Supported versions:** `21.49.128` `21.49.124` `21.46.524` `21.46.523`
+**Supported versions:** `21.51.370` `21.49.128` `21.49.124` `21.46.524` `21.46.523`
 
 | Patch | Details |
 |---|---|
@@ -133,8 +133,9 @@
 | **Customize navigation bar** | Adds PatchLab settings toggles to hide the Shorts tab or the Create (+) button in the bottom navigation bar. |
 | **Disable analytics and telemetry** | Stops YouTube from enabling Firebase Analytics collection, disables server-configured native log sampling and coordinated telemetry triggers, disables AppMeasurement/Primes/Phenotype background receivers and HTTP telemetry metadata, strips Advertising ID permissions from `AndroidManifest.xml`, removes tracking parameters (`si`, `pp`, `feature`, `utm_*`) from shared links, and bypasses `youtube.com/redirect` warnings. |
 | **Download videos &amp; music** | Adds in-app downloads: the Download button opens a native PatchLab quality sheet with muxed video + audio (MP4 H.264/AV1 + AAC, WebM VP9 + Opus up to 4K) and audio-only (M4A/Opus) options with codec and size info. Files save to Download/PatchLab with live progress notifications, Wi-Fi-only gate, and default quality setting. |
-| **GmsCore support** | Lets YouTube use MicroG-RE (GmsCore, package `app.revanced.android.gms`) instead of Google Play services, so you can sign in with a Google account. Required for non-root installs; MicroG-RE must be installed (https://github.com/MorpheApp/MicroG-RE/releases/latest). If it cannot be reached on launch, the app says so and opens that page. Works with or without "Change package name"; without it, the app keeps the original package name. |
+| **GmsCore support** | Lets YouTube use Morphe MicroG (GmsCore, package `app.morphe.android.gms`, v8.0.0+, replacing `app.revanced.android.gms`) instead of Google Play services, so you can sign in with a Google account. Required for non-root installs; Morphe MicroG must be installed (https://github.com/MorpheApp/MicroG-RE/releases/latest). If it cannot be reached on launch, the app shows a migration notice and opens that page. Works with or without "Change package name"; without it, the app keeps the original package name. |
 | **Hide Cast buttons** | Hides the Cast device picker button (`MdxMediaRouteButton`) and the player overlay Cast entry point (`MdxEntryPointButton`). |
+| **Hide Playables and Games** | Hides YouTube Playables mini-game shelves, cards, and play-next engagement panels (PAmini_app_play_next_panel / FEmini_app_destination) with a toggle in PatchLab settings. |
 | **Hide Shorts components** | Hides the Subscribe button overlay inside Shorts and removes Shorts shelves and cards from feeds. |
 | **Hide cinematic ambient backdrop** | Hides the blurred `CinematicImageView` backdrop behind watch pages to reduce GPU/battery usage. |
 | **Hide live chat components** | Hides the live chat message list (`LiveChatRecyclerView`), banners, and swipeable container. Choosing this removes the in-chat UI for live streams. |
@@ -146,7 +147,7 @@
 | **PatchLab Smart Feed** | Filters YouTube home and browse feeds by blocked keywords, local channel blocks, watched videos, repeated items, mixes/community/live categories, advanced Shorts shelves, and custom feed profiles without affecting navigation or playback controls. |
 | **PatchLab Theme and Personalization** | Adds AMOLED true-black (#000000) theme support, accent color personalization, miniplayer modes, preference profiles, and JSON backup export/import (excluding credentials and API keys by default). |
 | **PatchLab settings** | Adds an in-app PatchLab settings menu inside YouTube Settings to toggle SponsorBlock, Shorts hiding, ad blocking, downloads, RYD, audio, and player/privacy enhancements. |
-| **Player enhancements** | Adds PatchLab settings toggles to hide creator endscreen cards, hide channel watermarks, and disable autoplay countdowns. |
+| **Player enhancements** | Adds PatchLab settings toggles to hide creator endscreen cards, channel watermarks, autoplay countdowns, suggested action chips, info cards, timed reactions, seek/speedmaster tooltips, paid-promo overlays, and comment teasers. |
 | **Premium header logo** | Replaces the top YouTube header wordmark with the YouTube Premium logo (toggleable in PatchLab settings). |
 | **Remove ads** | Blocks video ads, Shorts/feed sponsored cards, shopping panels, fullscreen ad dialogs, ad WebViews, brand/CTA overlays, and in-player app install promos while keeping all normal player and miniplayer controls intact. |
 | **Return YouTube Dislike — Advanced Counters** | Displays full or abbreviated like counts and estimated dislike counts directly inside YouTube's native Like/Dislike buttons, powered by Return YouTube Dislike (https://returnyoutubedislikeapi.com). Updates automatically on video change with local caching, rate-limit backoff, and zero Google account telemetry. |

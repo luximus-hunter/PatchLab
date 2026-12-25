@@ -1,3 +1,13 @@
+## [0.37.0](https://github.com/stivencop-lab/PatchLab/compare/v0.36.0...v0.37.0) (2026-12-25)
+
+### ✨ New Features
+
+* **youtube:** add ad pre-filter, Litho guards, and Cronet quicHint multi-site hook (2/4) ([ab897dd](https://github.com/stivencop-lab/PatchLab/commit/ab897dd70ad591f684e1825d8be6209080bf12cf))
+* **youtube:** add bilingual toggles for overlays, Playables, and Smart Feed (4b/4) ([1f95f5f](https://github.com/stivencop-lab/PatchLab/commit/1f95f5f7079a18a8a539c05153229f18e529b4a1))
+* **youtube:** fix forced-upgrade/clipboard hooks, harden analytics, and optimize Perf/SmartFeed/Prefs (3/4) ([8c8640b](https://github.com/stivencop-lab/PatchLab/commit/8c8640b1c9a2505db3c33555a4bae8d3bb6d5655))
+* **youtube:** migrate GmsCore support to Morphe MicroG (app.morphe.android.gms) with notice (4a/4) ([fd98042](https://github.com/stivencop-lab/PatchLab/commit/fd98042acc77a3d7ab4d132cfef6f7e3ec491282))
+* **youtube:** support 21.51.370, add Playables patch, overlay toggles, and Litho short-circuits (1/4) ([6d8d744](https://github.com/stivencop-lab/PatchLab/commit/6d8d744287b73404e3b3332f775f7aa23a894210))
+
 ## [0.36.0](https://github.com/stivencop-lab/PatchLab/compare/v0.35.0...v0.36.0) (2026-12-25)
 
 ### ✨ New Features

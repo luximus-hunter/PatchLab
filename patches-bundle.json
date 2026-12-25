@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-25T04:11:26",
-  "description": "## [0.36.0](https://github.com/stivencop-lab/PatchLab/compare/v0.35.0...v0.36.0) (2026-12-25)\n\n### ✨ New Features\n\n* **vix:** support 4.54.0_mobile, harden ads/telemetry, and add RDP & Up-Next upsell patches ([ad3c93f](https://github.com/stivencop-lab/PatchLab/commit/ad3c93f1e8a5c174be0a7d96f1441249305e2f94))",
-  "download_url": "https://github.com/stivencop-lab/PatchLab/releases/download/v0.36.0/patches-0.36.0.mpp",
+  "created_at": "2026-12-25T20:36:11",
+  "description": "## [0.37.0](https://github.com/stivencop-lab/PatchLab/compare/v0.36.0...v0.37.0) (2026-12-25)\n\n### ✨ New Features\n\n* **youtube:** add ad pre-filter, Litho guards, and Cronet quicHint multi-site hook (2/4) ([ab897dd](https://github.com/stivencop-lab/PatchLab/commit/ab897dd70ad591f684e1825d8be6209080bf12cf))\n* **youtube:** add bilingual toggles for overlays, Playables, and Smart Feed (4b/4) ([1f95f5f](https://github.com/stivencop-lab/PatchLab/commit/1f95f5f7079a18a8a539c05153229f18e529b4a1))\n* **youtube:** fix forced-upgrade/clipboard hooks, harden analytics, and optimize Perf/SmartFeed/Prefs (3/4) ([8c8640b](https://github.com/stivencop-lab/PatchLab/commit/8c8640b1c9a2505db3c33555a4bae8d3bb6d5655))\n* **youtube:** migrate GmsCore support to Morphe MicroG (app.morphe.android.gms) with notice (4a/4) ([fd98042](https://github.com/stivencop-lab/PatchLab/commit/fd98042acc77a3d7ab4d132cfef6f7e3ec491282))\n* **youtube:** support 21.51.370, add Playables patch, overlay toggles, and Litho short-circuits (1/4) ([6d8d744](https://github.com/stivencop-lab/PatchLab/commit/6d8d744287b73404e3b3332f775f7aa23a894210))",
+  "download_url": "https://github.com/stivencop-lab/PatchLab/releases/download/v0.37.0/patches-0.37.0.mpp",
   "signature_download_url": "",
-  "version": "0.36.0"
+  "version": "0.37.0"
 }
