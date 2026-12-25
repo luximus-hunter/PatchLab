@@ -1,3 +1,15 @@
+## [0.39.0](https://github.com/stivencop-lab/PatchLab/compare/v0.38.0...v0.39.0) (2026-12-25)
+
+### ✨ New Features
+
+* **music/aidj:** add DjScriptBank with 6 personas and 13 rotating radio segments (3/4) ([80a113d](https://github.com/stivencop-lab/PatchLab/commit/80a113d388c8be2e4521f8fe88dda24f2f7ae63f))
+* **music/aidj:** add host personas, cliché list, and higher sampling variety (1/4) ([cce61b1](https://github.com/stivencop-lab/PatchLab/commit/cce61b17b5a9a853ea7b115f1fb2eff097b527cf))
+* **music/aidj:** add persona, name frequency, and rotating segment directives (4/5) ([0c9d889](https://github.com/stivencop-lab/PatchLab/commit/0c9d8896d5cfc9e21343a36d6c0932f027f9dcd2))
+* **music/aidj:** AI DJ v4.0 console sheet (6/7) ([29de25d](https://github.com/stivencop-lab/PatchLab/commit/29de25df269f1b576a1c311a4305a14f8ad4be81))
+* **music/aidj:** AI DJ v4.0 settings dialog (7/7) ([326bced](https://github.com/stivencop-lab/PatchLab/commit/326bced1107ff8b7f544389c6c8700eaf7a1d3a6))
+* **music/aidj:** persist name-mention cooldown and script feedback history (2/4) ([96f5648](https://github.com/stivencop-lab/PatchLab/commit/96f564856a0e030d5869a95dcd87728750170f38))
+* **music/aidj:** wire DjScriptBank, regenerateSpeechNow, and lastSpokenScript in orchestrator (5/7) ([60f8546](https://github.com/stivencop-lab/PatchLab/commit/60f8546bb7cf12396c2f3339290a7f506d16a700))
+
 ## [0.38.0](https://github.com/stivencop-lab/PatchLab/compare/v0.37.0...v0.38.0) (2026-12-25)
 
 ### ✨ New Features
