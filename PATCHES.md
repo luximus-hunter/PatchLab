@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.34.0** (`main`) · **135 patches** across **7 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.35.0** (`main`) · **135 patches** across **7 apps** · back to [README](README.md)
 
 ---
 
@@ -22,7 +22,7 @@
 
 ## Obsidian (md.obsidian)
 
-**Supported versions:** `1.15.1`
+**Supported versions:** `1.16.2` `1.15.1`
 
 | Patch | Details |
 |---|---|
