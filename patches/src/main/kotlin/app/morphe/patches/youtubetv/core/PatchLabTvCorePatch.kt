@@ -74,9 +74,9 @@ internal object CobaltActivityOnKeyDownFingerprint : Fingerprint(
 @Suppress("unused")
 val patchLabTvCorePatch = patch(
     name = "PatchLab TV core & settings",
-    description = "[Experimental] Core runtime, native Android TV D-Pad settings menu (press MENU, SETTINGS, " +
-        "INFO, Blue key, or long-press BACK), Chrobalt WebContents JavaScript bridge (window.PatchLabTV), and " +
-        "navigation lifecycle hooks required by PatchLab YouTube for Android TV patches.",
+    description = "[Experimental] Core runtime (v3), native Android TV D-Pad settings menu (press MENU, SETTINGS, " +
+        "INFO, Blue key, or long-press BACK), crash-guarded Chrobalt WebContents JS bridge (window.PatchLabTV), " +
+        "automatic low-RAM tuning, and debounced navigation lifecycle hooks required by PatchLab YouTube for Android TV patches.",
     default = true,
 ) {
     category("Settings")
@@ -94,14 +94,30 @@ val patchLabTvCorePatch = patch(
             val jsInjectorReg = (insns[checkCastIdx] as? OneRegisterInstruction)?.registerA
                 ?: throw PatchException("Unexpected CHECK_CAST format for JavascriptInjectorImpl")
 
-            val wcCallIdx = (checkCastIdx - 1 downTo 0).firstOrNull { idx ->
-                val ref = insns[idx].getReference<MethodReference>()
-                ref?.definingClass == "Lcobalt/org/chromium/content_public/browser/WebContents;" &&
-                    insns[idx] is FiveRegisterInstruction
-            } ?: throw PatchException("Could not find WebContents user-data lookup before JavascriptInjectorImpl")
-            val wcReg = (insns[wcCallIdx] as FiveRegisterInstruction).registerC
+            val volPutIdx = (checkCastIdx + 1 until insns.size).firstOrNull { idx ->
+                val ref = insns[idx].getReference<FieldReference>()
+                insns[idx].opcode == Opcode.IPUT_OBJECT &&
+                    ref?.definingClass == "Ldev/cobalt/coat/VolumeStateReceiver;" &&
+                    ref.name == "mWebContents" &&
+                    insns[idx] is TwoRegisterInstruction
+            }
 
-            val actGetIdx = (wcCallIdx - 1 downTo 0).firstOrNull { idx ->
+            val insertIdx: Int
+            val wcReg: Int
+            if (volPutIdx != null) {
+                wcReg = (insns[volPutIdx] as TwoRegisterInstruction).registerA
+                insertIdx = volPutIdx + 1
+            } else {
+                val wcCallIdx = (checkCastIdx - 1 downTo 0).firstOrNull { idx ->
+                    val ref = insns[idx].getReference<MethodReference>()
+                    ref?.definingClass == "Lcobalt/org/chromium/content_public/browser/WebContents;" &&
+                        insns[idx] is FiveRegisterInstruction
+                } ?: throw PatchException("Could not find WebContents lookup in Shell.initFromNativeTabContents")
+                wcReg = (insns[wcCallIdx] as FiveRegisterInstruction).registerC
+                insertIdx = checkCastIdx + 1
+            }
+
+            val actGetIdx = (checkCastIdx - 1 downTo 0).firstOrNull { idx ->
                 val ref = insns[idx].getReference<FieldReference>()
                 ref?.definingClass == "Ldev/cobalt/coat/CobaltActivity;" &&
                     ref.name == "mJavaScriptAndroidObjectList" &&
@@ -115,14 +131,15 @@ val patchLabTvCorePatch = patch(
             }
 
             addInstructions(
-                checkCastIdx + 1,
+                insertIdx,
                 """
                     invoke-static { v$actReg, v$wcReg, v$jsInjectorReg }, $TV_RUNTIME_DESCRIPTOR->onWebContentsReady(Landroid/app/Activity;Ljava/lang/Object;Ljava/lang/Object;)V
                 """.trimIndent(),
             )
         }
 
-        // 2. Hook Chrobalt WebContentsObserverProxy lifecycle callbacks to inject the idempotent JS runtime early.
+        // 2. Hook Chrobalt WebContentsObserverProxy lifecycle callbacks at method tail (after Cobalt finishes
+        // iterating observers) and defer execution onto the main Handler with debouncing.
         val lifecycleHooks = listOf(
             WebContentsObserverPrimaryDocFingerprint to "primaryDocAvailable",
             WebContentsObserverDidFinishNavFingerprint to "didFinishNav",
@@ -131,9 +148,12 @@ val patchLabTvCorePatch = patch(
         )
         for ((fp, label) in lifecycleHooks) {
             fp.methodOrNull?.apply {
+                val insns = instructions.toList()
+                val retIdx = insns.indexOfLast { it.opcode == Opcode.RETURN_VOID }
+                if (retIdx < 0) return@apply
                 requireLocalRegisters(1)
                 addInstructions(
-                    0,
+                    retIdx,
                     """
                         const-string v0, "$label"
                         invoke-static { v0 }, $TV_RUNTIME_DESCRIPTOR->onPageLifecycleEvent(Ljava/lang/String;)V
