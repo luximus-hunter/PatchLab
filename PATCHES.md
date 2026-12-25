@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.39.0** (`main`) · **139 patches** across **7 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.40.0** (`main`) · **139 patches** across **7 apps** · back to [README](README.md)
 
 ---
 
@@ -161,7 +161,7 @@
 
 ## YouTube for Android TV (com.google.android.youtube.tv)
 
-**Supported versions:** `experimental 8.05.300`
+**Supported versions:** `experimental 8.08.300` `experimental 8.05.300`
 
 | Patch | Details |
 |---|---|
@@ -171,11 +171,11 @@
 | **Change package name** | [Experimental] Installs patched YouTube for Android TV side-by-side under a distinct package name alongside the preinstalled system YouTube TV app, updating permissions, taskAffinity, and dedicated process names.<br><sub>Options: Package name</sub> |
 | **Disable analytics and telemetry** | [Experimental] Blocks Cobalt AdvertisingId collection, suppresses first-party crash annotations, strips the AD_ID permission, disables Cronet/HTTP telemetry metadata, and disables Primes Lifeboat and Phenotype background broadcast receivers. |
 | **Hide Shorts and promos** | [Experimental] Hides YouTube Premium upsell banners, mealbar promos, and survey dialogs, and adds a PatchLab TV settings toggle to hide Shorts shelves and the Shorts navigation entry. |
-| **Optimize performance and memory** | [Experimental] Tunes YouTube for Android TV's Chrobalt runtime switches to enable QUIC, mmap font cache, 64 MB HTTP cache, faster resource loading, and aggressive memory eviction under memory pressure. |
-| **PatchLab TV core &amp; settings** | [Experimental] Core runtime, native Android TV D-Pad settings menu (press MENU, SETTINGS, INFO, Blue key, or long-press BACK), Chrobalt WebContents JavaScript bridge (window.PatchLabTV), and navigation lifecycle hooks required by PatchLab YouTube for Android TV patches. |
-| **Remove ads** | [Experimental] Blocks YouTube for Android TV video preroll/midroll/postroll ads, sponsored mastheads, and in-feed ad cards across JSON.parse, fetch/Response, XHR, and initial SSR data, plus an active video ad-skip failsafe while preserving full D-Pad player controls. |
+| **Optimize performance and memory** | [Experimental] Tunes YouTube for Android TV (Chrobalt) with verified cobalt.ENABLE_FEATURES (QUIC, mmap font cache, deferred startup tasks, GPU shader &amp; V8 code cache, V8/decoder memory eviction, hidden media-control skipping) and adaptive Low-RAM vs Standard Java switches (32 MB / 64 MB HTTP cache). |
+| **PatchLab TV core &amp; settings** | [Experimental] Core runtime (v3), native Android TV D-Pad settings menu (press MENU, SETTINGS, INFO, Blue key, or long-press BACK), crash-guarded Chrobalt WebContents JS bridge (window.PatchLabTV), automatic low-RAM tuning, and debounced navigation lifecycle hooks required by PatchLab YouTube for Android TV patches. |
+| **Remove ads** | [Experimental] Blocks YouTube for Android TV video preroll/midroll/postroll ads, ad breaks, sponsored mastheads, brand shelves, paid-content overlays, and upsells across JSON.parse, fetch/Response, XHR, and initial SSR data using a fast-path scanner with adaptive low-RAM polling and ad-mute restore. |
 | **Return YouTube Dislike** | [Experimental] Displays estimated dislike counts directly on YouTube for Android TV's Dislike button via Return YouTube Dislike (https://returnyoutubedislikeapi.com) with local caching and zero account telemetry. |
-| **Skip startup splash screen** | [Experimental] Skips Cobalt's startup splash screen WebContents and sets cobalt.ENABLE_SPLASH_SCREEN=false for faster YouTube for Android TV launch. |
+| **Skip startup splash screen** | [Experimental] Skips Cobalt's startup splash screen WebContents, sets cobalt.ENABLE_SPLASH_SCREEN=false, and merges DisableSplashScreen into cobalt.ENABLE_FEATURES for faster YouTube for Android TV launch. |
 | **SponsorBlock** | [Experimental] Automatically skips sponsored segments, self-promotions, intros, outros, interaction reminders, previews, and off-topic music segments on YouTube for Android TV (plus optional DeArrow clean titles) via PatchLab's native CORS-free bridge with TV HUD notifications. |
 | **Video codec &amp; HDR override** | [Experimental] Hooks Chrobalt's HTMLMediaElementExtension.canPlayType to let you prefer VP9 (disable software AV1), prefer H.264/AVC, or disable HDR (SDR-only) directly from PatchLab TV Settings. |
 
