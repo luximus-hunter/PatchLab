@@ -5,6 +5,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.shared.compat.AppCompatibilities
+import app.morphe.patches.youtubetv.misc.suppressTvGmsSecurityExceptionPatch
 import app.morphe.util.addInstructions
 import app.morphe.util.addInstructionsWithLabels
 import app.morphe.util.getReference
@@ -81,6 +82,7 @@ val patchLabTvCorePatch = patch(
 ) {
     category("Settings")
     compatibleWith(*AppCompatibilities.youtubeTv())
+    dependsOn(suppressTvGmsSecurityExceptionPatch)
     extendWith(::youTubeTvExtensionDex)
 
     execute {
