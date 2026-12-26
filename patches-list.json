@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.40.0",
+  "version": "0.40.1",
   "patches": [
     {
       "name": "AI DJ - Signature Experience",
@@ -6181,6 +6181,52 @@
               "isExperimental": false,
               "minSdk": null,
               "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Prevent GMS SecurityException crash",
+      "description": "[Experimental] Replaces the SecurityException rethrow in GmsClient's IGmsServiceBroker.getService call with a warning log and the same connection-failure notification used for DeadObjectException, so a failed GMS package verification no longer crashes YouTube TV. Does nothing when the GmsClient handler pattern is not found.",
+      "default": true,
+      "category": "Misc",
+      "compatiblePackages": [
+        {
+          "packageName": "com.google.android.youtube.tv",
+          "name": "YouTube for Android TV",
+          "description": "Experimental PatchLab support for YouTube for Android TV (Chrobalt) with low-RAM tuning and crash-guard safe mode.",
+          "apkFileType": "APKM",
+          "appIconColor": "#FF0000",
+          "signatures": [
+            "21199d112cece428c82cb0df221da24ff8674c7a982a83a17a970eec43305b4a"
+          ],
+          "formFactor": "TV",
+          "targets": [
+            {
+              "version": "8.08.300",
+              "versionCodes": {
+                "ARM64_V8A": 808300320,
+                "ARMEABI_V7A": 808300320,
+                "X86_64": 808300320,
+                "X86": 808300320
+              },
+              "isExperimental": true,
+              "minSdk": 24,
+              "description": "Experimental Chrobalt TV build (armeabi-v7a, v3 stability/low-RAM/safe-mode). Bytecode, Android 14 extension harness, and V8 JS runtime verified; physical TV hardware confirmation recommended."
+            },
+            {
+              "version": "8.05.300",
+              "versionCodes": {
+                "ARM64_V8A": 805300320,
+                "ARMEABI_V7A": 805300320,
+                "X86_64": 805300320,
+                "X86": 805300320
+              },
+              "isExperimental": true,
+              "minSdk": 29,
+              "description": "Legacy experimental Chrobalt TV build (armeabi-v7a). Prefer 8.08.300 for v3 crash-guard and low-RAM fixes."
             }
           ]
         }

@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-25T23:27:16",
-  "description": "## [0.40.0](https://github.com/stivencop-lab/PatchLab/compare/v0.39.0...v0.40.0) (2026-12-25)\n\n### ✨ New Features\n\n* **youtube-tv:** add crash-guard prefs, Cobalt bridge contract, and low-RAM HTTP client ([a4627ae](https://github.com/stivencop-lab/PatchLab/commit/a4627ae81dd308dfd3e98aae1261b5ef26e39112))\n* **youtube-tv:** add v3 runtime, adaptive fast-path script, and dialog fixes ([b028390](https://github.com/stivencop-lab/PatchLab/commit/b0283902fad8960b9449ffdc351c6d7556f6a30f))\n* **youtube-tv:** support 8.08.300 patches, manifest flags, and Cobalt stub ([9734145](https://github.com/stivencop-lab/PatchLab/commit/97341456c783acf16fffe5aaca693c538cd6ee63))",
-  "download_url": "https://github.com/stivencop-lab/PatchLab/releases/download/v0.40.0/patches-0.40.0.mpp",
+  "created_at": "2026-12-26T04:34:58",
+  "description": "## [0.40.1](https://github.com/stivencop-lab/PatchLab/compare/v0.40.0...v0.40.1) (2026-12-26)\n\n### 🐛 Bug Fixes\n\n* **youtube-tv:** evita el cierre por SecurityException de GmsClient ([2c6db98](https://github.com/stivencop-lab/PatchLab/commit/2c6db98ba3d628a8278ef02d0fe4baf05e4b822b))",
+  "download_url": "https://github.com/stivencop-lab/PatchLab/releases/download/v0.40.1/patches-0.40.1.mpp",
   "signature_download_url": "",
-  "version": "0.40.0"
+  "version": "0.40.1"
 }

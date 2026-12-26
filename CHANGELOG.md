@@ -1,3 +1,9 @@
+## [0.40.1](https://github.com/stivencop-lab/PatchLab/compare/v0.40.0...v0.40.1) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* **youtube-tv:** evita el cierre por SecurityException de GmsClient ([2c6db98](https://github.com/stivencop-lab/PatchLab/commit/2c6db98ba3d628a8278ef02d0fe4baf05e4b822b))
+
 ## [0.40.0](https://github.com/stivencop-lab/PatchLab/compare/v0.39.0...v0.40.0) (2026-12-25)
 
 ### ✨ New Features
