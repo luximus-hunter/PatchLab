@@ -33,7 +33,11 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class PatchLabPrefs {
     public static final String PREFS_NAME = "patchlab_prefs";
+<<<<<<< HEAD
     public static final String BUNDLE_VERSION = "0.31.1";
+=======
+    public static final String BUNDLE_VERSION = "0.37.0";
+>>>>>>> upstream/main
     public static final String REPO_URL = "https://github.com/stivencop-lab/PatchLab";
     public static final int SCHEMA_VERSION = 3;
 
@@ -136,6 +140,8 @@ public final class PatchLabPrefs {
         else if ("player_enhancements".equals(patchKey)) probeClass = "app.patchlab.player.PlayerEnhancementsHelper";
         else if ("bottom_bar".equals(patchKey)) probeClass = "app.patchlab.layout.BottomBarHelper";
         else if ("hide_shorts".equals(patchKey)) probeClass = "app.patchlab.shorts.ShortsBlockHelper";
+        else if ("hide_playables".equals(patchKey)) probeClass = "app.patchlab.layout.PlayablesBlockHelper";
+        else if ("ai_dubbing".equals(patchKey)) probeClass = "app.patchlab.youtube.dubbing.AiDubbingEngine";
         else if ("privacy".equals(patchKey)) probeClass = "app.patchlab.privacy.SharePrivacyHelper";
         if (probeClass != null) {
             try {
@@ -280,9 +286,16 @@ public final class PatchLabPrefs {
     public static boolean isHideEndscreen() { return isEnabled("hide_endscreen", true); }
     public static boolean isHideLiveChat() { return isEnabled("hide_live_chat", true); }
     public static boolean isHidePromos() { return isEnabled("hide_promos", true); }
+    public static boolean isHidePlayables() { return isEnabled("hide_playables", true); }
     public static boolean isHideShorts() { return isEnabled("hide_shorts", true); }
     public static boolean isHideShortsTab() { return isEnabled("hide_shorts_tab", true); }
     public static boolean isHideWatermark() { return isEnabled("hide_watermark", true); }
+    public static boolean isHideSuggestedActions() { return isEnabled("hide_suggested_actions", false); }
+    public static boolean isHideInfoCards() { return isEnabled("hide_info_cards", false); }
+    public static boolean isHideTimedReactions() { return isEnabled("hide_timed_reactions", false); }
+    public static boolean isHidePlayerEdu() { return isEnabled("hide_player_edu", false); }
+    public static boolean isHidePaidPromoOverlay() { return isEnabled("hide_paid_promo_overlay", false); }
+    public static boolean isHideCommentTeaser() { return isEnabled("hide_comment_teaser", false); }
     public static boolean isLoopVideo() { return isEnabled("loop_video", false); }
     public static boolean isPremiumHeaderLogo() { return isEnabled("premium_header_logo", true); }
     public static boolean isSpoofStreams() { return isEnabled("spoof_streams", true); }
@@ -334,6 +347,10 @@ public final class PatchLabPrefs {
     public static void setCustomFilters(String raw) {
         setString("custom_filters", raw == null ? "" : raw);
         customFilters = parseFilters(raw);
+    }
+
+    public static boolean hasCustomFilters() {
+        return getCustomFilters().length > 0;
     }
 
     public static boolean matchesCustomFilter(String identifier, StringBuilder path, String rootTemplate) {
@@ -416,6 +433,35 @@ public final class PatchLabPrefs {
     public static String getThemeMode() { return getString("theme_mode", "dark"); }
     public static boolean isAmoledTheme() { return "amoled".equals(getThemeMode()) || isEnabled("theme_amoled", false); }
     public static int getAccentColor() { return getInt("theme_accent_color", 0xFFA8C7FA); }
+
+    // UI Language ("auto" | "es" | "en")
+    public static String getUiLanguage() {
+        String lang = getString("ui_language", "auto");
+        if ("es".equalsIgnoreCase(lang)) return "es";
+        if ("en".equalsIgnoreCase(lang)) return "en";
+        return "auto";
+    }
+
+    public static void setUiLanguage(String lang) {
+        String norm = "auto";
+        if ("es".equalsIgnoreCase(lang)) norm = "es";
+        else if ("en".equalsIgnoreCase(lang)) norm = "en";
+        setString("ui_language", norm);
+    }
+
+    public static boolean isSpanishUi() {
+        String lang = getUiLanguage();
+        if ("es".equals(lang)) return true;
+        if ("en".equals(lang)) return false;
+        Locale loc = Locale.getDefault();
+        return loc != null && "es".equalsIgnoreCase(loc.getLanguage());
+    }
+
+    public static String uiLanguageLabel(String lang) {
+        if ("es".equalsIgnoreCase(lang)) return "Español";
+        if ("en".equalsIgnoreCase(lang)) return "English";
+        return tr("Automático (sistema)", "Automatic (system)");
+    }
 
     // ---- Backup Export / Import (strictly excludes credentials & API keys by default!) ----
 
@@ -505,31 +551,54 @@ public final class PatchLabPrefs {
     public static String getHostAppVersion(Context ctx) {
         try {
             Context c = ctx != null ? ctx : getAppContext();
+<<<<<<< HEAD
             if (c == null) return "21.49.128";
             PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
             return pi.versionName + " (" + pi.getLongVersionCode() + ")";
         } catch (Throwable t) {
             return "21.49.128";
+=======
+            if (c == null) return "21.51.370";
+            PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            return pi.versionName + " (" + pi.getLongVersionCode() + ")";
+        } catch (Throwable t) {
+            return "21.51.370";
+>>>>>>> upstream/main
         }
     }
 
     public static String getHostAppShortVersion(Context ctx) {
         try {
             Context c = ctx != null ? ctx : getAppContext();
+<<<<<<< HEAD
             if (c == null) return "21.49.128";
             PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
             return pi.versionName != null ? pi.versionName : "21.49.128";
         } catch (Throwable t) {
             return "21.49.128";
+=======
+            if (c == null) return "21.51.370";
+            PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            return pi.versionName != null ? pi.versionName : "21.51.370";
+        } catch (Throwable t) {
+            return "21.51.370";
+>>>>>>> upstream/main
         }
     }
 
     // ---- Bilingual ES/EN helper (legacy signature preserved) ----
 
+    public static String tr(String spanish, String english) {
+        if (isSpanishUi()) {
+            return spanish != null ? spanish : "";
+        }
+        if (english != null) return english;
+        return spanish != null ? spanish : "";
+    }
+
     public static String tr(String spanish) {
         if (spanish == null) return "";
-        Locale loc = Locale.getDefault();
-        if (loc != null && "es".equalsIgnoreCase(loc.getLanguage())) {
+        if (isSpanishUi()) {
             return spanish;
         }
         HashMap<String, String> map = englishText;

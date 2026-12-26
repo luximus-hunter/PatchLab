@@ -16,6 +16,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
 
 import app.patchlab.settings.PatchLabPrefs;
+import app.patchlab.youtube.dubbing.AiDubbingEngine;
 
 /**
  * PatchLab Advanced Audio Engine (v2 — non-blocking off ExoPlayer audio thread).
@@ -59,7 +60,8 @@ public final class AudioEngine {
     private static volatile short minLevelMb = -1500;
     private static volatile short maxLevelMb = 1500;
     private static volatile boolean effectsSupported = true;
-    private static volatile String lastStatus = "Inactivo";
+    private static volatile String lastStatusCode = "idle";
+    private static volatile String lastStatusDetail = "";
 
     private AudioEngine() {}
 
@@ -77,11 +79,19 @@ public final class AudioEngine {
                 AUDIO_FX_EXECUTOR.execute(new Runnable() {
                     @Override
                     public void run() {
+<<<<<<< HEAD
                         releaseAllInternal("Desactivado (bypass puro)");
                     }
                 });
             } else {
                 lastStatus = "Desactivado (bypass puro)";
+=======
+                        releaseAllInternal("disabled");
+                    }
+                });
+            } else {
+                setStatus("disabled", "");
+>>>>>>> upstream/main
             }
             return;
         }
@@ -113,22 +123,43 @@ public final class AudioEngine {
         lastAudioTrackRef = new WeakReference<AudioTrack>(track);
         lastBaseVolume = volume;
         try {
+<<<<<<< HEAD
             if (PatchLabPrefs.isAudioEngineEnabled()) {
                 float bal = PatchLabPrefs.getAudioStereoBalance(); // -1.0 (L) .. +1.0 (R)
                 if (Math.abs(bal) > 0.01f) {
                     float left = bal > 0f ? volume * (1f - bal) : volume;
                     float right = bal < 0f ? volume * (1f + bal) : volume;
+=======
+            float duck = AiDubbingEngine.getOriginalVolumeMultiplier();
+            float effective = volume * duck;
+            if (PatchLabPrefs.isAudioEngineEnabled()) {
+                float bal = PatchLabPrefs.getAudioStereoBalance(); // -1.0 (L) .. +1.0 (R)
+                if (Math.abs(bal) > 0.01f) {
+                    float left = bal > 0f ? effective * (1f - bal) : effective;
+                    float right = bal < 0f ? effective * (1f + bal) : effective;
+>>>>>>> upstream/main
                     return track.setStereoVolume(
                             Math.max(0f, Math.min(1f, left)),
                             Math.max(0f, Math.min(1f, right)));
                 }
             }
+<<<<<<< HEAD
             return track.setVolume(volume);
+=======
+            return track.setVolume(effective);
+>>>>>>> upstream/main
         } catch (Throwable t) {
             try { return track.setVolume(volume); } catch (Throwable ignored) { return AudioTrack.SUCCESS; }
         }
     }
 
+<<<<<<< HEAD
+=======
+    public static void reapplyTrackVolumePublic() {
+        reapplyTrackVolume();
+    }
+
+>>>>>>> upstream/main
     public static void setStereoBalance(float balance) {
         PatchLabPrefs.setFloat("audio_stereo_balance", Math.max(-1f, Math.min(1f, balance)));
         reapplyTrackVolume();
@@ -155,14 +186,22 @@ public final class AudioEngine {
             @Override
             public void run() {
                 if (!PatchLabPrefs.isAudioEngineEnabled()) {
+<<<<<<< HEAD
                     releaseAllInternal("Desactivado (bypass puro)");
+=======
+                    releaseAllInternal("disabled");
+>>>>>>> upstream/main
                     return;
                 }
                 if (session > 0) {
                     syncSessionOnWorker(session);
                 } else {
                     settingsDirty = false;
+<<<<<<< HEAD
                     lastStatus = "En espera de sesión de audio activa";
+=======
+                    setStatus("waiting", "");
+>>>>>>> upstream/main
                 }
             }
         });
@@ -224,7 +263,11 @@ public final class AudioEngine {
         AUDIO_FX_EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
+<<<<<<< HEAD
                 releaseAllInternal("Restablecido a valores predeterminados");
+=======
+                releaseAllInternal("reset");
+>>>>>>> upstream/main
             }
         });
     }
@@ -240,10 +283,25 @@ public final class AudioEngine {
         return PatchLabPrefs.getInt("audio_eq_band_" + bandIndex, 0);
     }
 
+    private static void setStatus(String code, String detail) {
+        lastStatusCode = code != null ? code : "idle";
+        lastStatusDetail = detail != null ? detail : "";
+    }
+
     public static short getBandCount() { return bandCount; }
     public static int getActiveSessionId() { return activeSessionId; }
     public static boolean isEffectsSupported() { return effectsSupported; }
-    public static String getLastStatus() { return lastStatus; }
+    public static String getLastStatus() {
+        String code = lastStatusCode;
+        String detail = lastStatusDetail;
+        if ("disabled".equals(code)) return PatchLabPrefs.tr("Desactivado (bypass puro)", "Disabled (pure bypass)");
+        if ("waiting".equals(code)) return PatchLabPrefs.tr("En espera de sesión de audio activa", "Waiting for active audio session");
+        if ("reset".equals(code)) return PatchLabPrefs.tr("Restablecido a valores predeterminados", "Reset to defaults");
+        if ("active".equals(code)) return PatchLabPrefs.tr("Activo", "Active") + " (" + detail + ")";
+        if ("unsupported".equals(code)) return PatchLabPrefs.tr("No compatible en este entorno", "Unsupported in this environment") + " (" + detail + ")";
+        if ("error".equals(code)) return PatchLabPrefs.tr("Error DSP: ", "DSP Error: ") + detail;
+        return PatchLabPrefs.tr("Inactivo", "Idle");
+    }
 
     public static boolean isBluetoothAudioActive(Context ctx) {
         try {
@@ -268,11 +326,13 @@ public final class AudioEngine {
 
     public static String getAudioRouteSummary(Context ctx) {
         boolean bt = isBluetoothAudioActive(ctx);
-        return String.format(Locale.US, "%s | %d bandas | Sesión #%d | %s",
-                bt ? "Bluetooth" : "Altavoz/Cable",
+        return String.format(Locale.US, "%s | %d %s | %s #%d | %s",
+                bt ? "Bluetooth" : PatchLabPrefs.tr("Altavoz/Cable", "Speaker/Wired"),
                 bandCount,
+                PatchLabPrefs.tr("bandas", "bands"),
+                PatchLabPrefs.tr("Sesión", "Session"),
                 activeSessionId,
-                lastStatus);
+                getLastStatus());
     }
 
     private static synchronized void syncSessionOnWorker(int sessionId) {
@@ -280,7 +340,11 @@ public final class AudioEngine {
             return; // Superseded by a newer AudioTrack session
         }
         if (!PatchLabPrefs.isAudioEngineEnabled()) {
+<<<<<<< HEAD
             releaseAllInternal("Desactivado (bypass puro)");
+=======
+            releaseAllInternal("disabled");
+>>>>>>> upstream/main
             return;
         }
         if (sessionId == attachedSessionId && equalizer != null && !settingsDirty) {
@@ -314,7 +378,11 @@ public final class AudioEngine {
             failedSessionId = sessionId;
             attachedSessionId = 0;
             settingsDirty = false;
+<<<<<<< HEAD
             lastStatus = "No compatible en este entorno (" + t.getClass().getSimpleName() + ")";
+=======
+            setStatus("unsupported", t.getClass().getSimpleName());
+>>>>>>> upstream/main
             Log.w(TAG, "AudioEffect attach failed for session=" + sessionId + ": " + t.getMessage());
             releaseEffectsOnlyLocked();
         }
@@ -372,10 +440,17 @@ public final class AudioEngine {
             }
 
             settingsDirty = false;
+<<<<<<< HEAD
             lastStatus = "Activo (" + PatchLabPrefs.getAudioProfile() + ")";
         } catch (Throwable t) {
             settingsDirty = false;
             lastStatus = "Error DSP: " + t.getMessage();
+=======
+            setStatus("active", PatchLabPrefs.getAudioProfile());
+        } catch (Throwable t) {
+            settingsDirty = false;
+            setStatus("error", t.getMessage());
+>>>>>>> upstream/main
             Log.w(TAG, "AudioEffect configure failed: " + t.getMessage());
         }
     }
@@ -384,16 +459,28 @@ public final class AudioEngine {
         AUDIO_FX_EXECUTOR.execute(new Runnable() {
             @Override
             public void run() {
+<<<<<<< HEAD
                 releaseAllInternal("Inactivo");
+=======
+                releaseAllInternal("idle");
+>>>>>>> upstream/main
             }
         });
     }
 
+<<<<<<< HEAD
     private static synchronized void releaseAllInternal(String status) {
         releaseEffectsOnlyLocked();
         attachedSessionId = 0;
         settingsDirty = false;
         if (status != null) lastStatus = status;
+=======
+    private static synchronized void releaseAllInternal(String statusCode) {
+        releaseEffectsOnlyLocked();
+        attachedSessionId = 0;
+        settingsDirty = false;
+        if (statusCode != null) setStatus(statusCode, "");
+>>>>>>> upstream/main
     }
 
     private static void releaseEffectsOnlyLocked() {
