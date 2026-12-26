@@ -1,3 +1,9 @@
+## [0.40.2](https://github.com/stivencop-lab/PatchLab/compare/v0.40.1...v0.40.2) (2026-12-26)
+
+### 🐛 Bug Fixes
+
+* **youtube-tv:** route GMS SecurityException to INTERNAL_ERROR path and bind to TV core ([c7f0a2f](https://github.com/stivencop-lab/PatchLab/commit/c7f0a2faaaa97147391b03ceac00703727c32725))
+
 ## [0.40.1](https://github.com/stivencop-lab/PatchLab/compare/v0.40.0...v0.40.1) (2026-12-26)
 
 ### 🐛 Bug Fixes

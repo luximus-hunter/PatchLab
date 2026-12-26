@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.40.1",
+  "version": "0.40.2",
   "patches": [
     {
       "name": "AI DJ - Signature Experience",
@@ -6189,7 +6189,7 @@
     },
     {
       "name": "Prevent GMS SecurityException crash",
-      "description": "[Experimental] Replaces the SecurityException rethrow in GmsClient's IGmsServiceBroker.getService call with a warning log and the same connection-failure notification used for DeadObjectException, so a failed GMS package verification no longer crashes YouTube TV. Does nothing when the GmsClient handler pattern is not found.",
+      "description": "[Experimental] Replaces the SecurityException rethrow in GmsClient's IGmsServiceBroker.getService call with a warning log and GMS's permanent INTERNAL_ERROR connection-failure path (avoiding 5-second DeadObjectException reconnect loops on low-RAM TVs; falls back to the disconnect callback if needed), so failed GMS package verification on re-signed APKs no longer crashes YouTube TV.",
       "default": true,
       "category": "Misc",
       "compatiblePackages": [
