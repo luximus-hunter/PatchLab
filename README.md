@@ -31,13 +31,13 @@ PatchLab is an independent community project. It is not affiliated with Morphe o
 The list below is generated from the current release and will grow as new apps and patches are added.
 
 <!-- PATCHES_START -->
-> **[v0.41.0](https://github.com/stivencop-lab/PatchLab/releases/tag/v0.41.0)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**141 patches** across **8 apps**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
+> **[v0.42.0](https://github.com/stivencop-lab/PatchLab/releases/tag/v0.42.0)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**145 patches** across **8 apps**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
 | # | App | Patches | Version | Package |
 |---|---|---|---|---|
 | 1 | [**Ditu**](PATCHES.md#ditu-comcaracolstreaming) | 7 | `2.8.1` | [`com.caracol.streaming`](https://play.google.com/store/apps/details?id=com.caracol.streaming) |
 | 2 | [**Obsidian**](PATCHES.md#obsidian-mdobsidian) | 56 | `1.16.2`, `1.15.1` | [`md.obsidian`](https://play.google.com/store/apps/details?id=md.obsidian) |
-| 3 | [**PandaVPN**](PATCHES.md#pandavpn-compandavpnandroidproxy) | 1 | `10.3.1` | [`com.pandavpn.androidproxy`](https://play.google.com/store/apps/details?id=com.pandavpn.androidproxy) |
+| 3 | [**PandaVPN**](PATCHES.md#pandavpn-compandavpnandroidproxy) | 5 | `10.3.1` | [`com.pandavpn.androidproxy`](https://play.google.com/store/apps/details?id=com.pandavpn.androidproxy) |
 | 4 | [**TV Colombia Play**](PATCHES.md#tv-colombia-play-colombiatvplus) | 3 | `1016` | [`colombia.tv.plus`](https://play.google.com/store/apps/details?id=colombia.tv.plus) |
 | 5 | [**ViX**](PATCHES.md#vix-comunivisionprendetv) | 13 | `4.54.0_mobile`, `4.53.0_mobile` | [`com.univision.prendetv`](https://play.google.com/store/apps/details?id=com.univision.prendetv) |
 | 6 | [**YouTube**](PATCHES.md#youtube-comgoogleandroidyoutube) | 31 | `21.51.370`, `21.49.128`, `21.49.124`, `21.46.524`, `21.46.523` | [`com.google.android.youtube`](https://play.google.com/store/apps/details?id=com.google.android.youtube) |

@@ -1,3 +1,9 @@
+## [0.42.0](https://github.com/stivencop-lab/PatchLab/compare/v0.41.0...v0.42.0) (2027-01-01)
+
+### ✨ New Features
+
+* add PandaVPN AMOLED and hide promotions ([b561a67](https://github.com/stivencop-lab/PatchLab/commit/b561a67768067e8cd6322a4a03a46685eaea3b7c))
+
 ## [0.41.0](https://github.com/stivencop-lab/PatchLab/compare/v0.40.2...v0.41.0) (2027-01-01)
 
 ### ✨ New Features

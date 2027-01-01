@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.41.0** (`main`) · **141 patches** across **8 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.42.0** (`main`) · **145 patches** across **8 apps** · back to [README](README.md)
 
 ---
 
@@ -91,6 +91,10 @@
 
 | Patch | Details |
 |---|---|
+| **PandaVPN: AMOLED black resources** | Changes the home and dark-theme backgrounds to pure black. |
+| **PandaVPN: AMOLED dark mode** | Forces dark mode so the AMOLED color resources are used. |
+| **PandaVPN: VIP home layout** | Hides purchase prompts and collapses the promotional banner. |
+| **PandaVPN: VIP interface without promotions** | Keeps a VIP home screen and hides the free-trial capsule, crown and promotional banners. |
 | **PandaVPN: VIP/Premium (no VIP+/Premium+ nativo)** | VIP/Premium: sí. VIP+/Premium+: no hay autorización nativa; GAME/SVIP/IPLC solo usan un fallback híbrido VIP/FREE. Conserva la configuración nativa, reenvía el reward y omite los diálogos de expiración. |
 
 ---
