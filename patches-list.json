@@ -5314,6 +5314,40 @@
       "options": []
     },
     {
+      "name": "PandaVPN: VIP/Premium (no VIP+/Premium+ nativo)",
+      "description": "VIP/Premium: sí. VIP+/Premium+: no hay autorización nativa; GAME/SVIP/IPLC solo usan un fallback híbrido VIP/FREE. Conserva la configuración nativa, reenvía el reward y omite los diálogos de expiración.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.pandavpn.androidproxy",
+          "name": "PandaVPN",
+          "description": null,
+          "apkFileType": "XAPK",
+          "appIconColor": null,
+          "signatures": [
+            "a0bf2f4af5094a9addea7489c37b2302cfbcac04ac9c887ee6d38ed3a509df8a"
+          ],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "10.3.1",
+              "versionCodes": {
+                "ARM64_V8A": 26122301,
+                "ARMEABI_V7A": 26122301,
+                "X86_64": 26122301,
+                "X86": 26122301
+              },
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "PatchLab Advanced Audio Engine",
       "description": "Integrates native Android 5-to-10 band Equalizer, BassBoost, LoudnessEnhancer normalization with anti-clipping protection, live hardware stereo balance, audio profiles, and Bluetooth awareness directly onto YouTube's ExoPlayer AudioTrack/AudioSessionId. Performs zero processing when disabled.",
       "default": true,
