@@ -1,3 +1,9 @@
+## [0.41.0](https://github.com/stivencop-lab/PatchLab/compare/v0.40.2...v0.41.0) (2027-01-01)
+
+### ✨ New Features
+
+* add PandaVPN VIP/Premium patch ([0da47b7](https://github.com/stivencop-lab/PatchLab/commit/0da47b755f2072821339335e08e01fe8e9031af8))
+
 ## [0.40.2](https://github.com/stivencop-lab/PatchLab/compare/v0.40.1...v0.40.2) (2026-12-26)
 
 ### 🐛 Bug Fixes

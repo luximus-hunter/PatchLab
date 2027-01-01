@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-26T04:44:01",
-  "description": "## [0.40.2](https://github.com/stivencop-lab/PatchLab/compare/v0.40.1...v0.40.2) (2026-12-26)\n\n### 🐛 Bug Fixes\n\n* **youtube-tv:** route GMS SecurityException to INTERNAL_ERROR path and bind to TV core ([c7f0a2f](https://github.com/stivencop-lab/PatchLab/commit/c7f0a2faaaa97147391b03ceac00703727c32725))",
-  "download_url": "https://github.com/stivencop-lab/PatchLab/releases/download/v0.40.2/patches-0.40.2.mpp",
+  "created_at": "2027-01-01T01:27:24",
+  "description": "## [0.41.0](https://github.com/stivencop-lab/PatchLab/compare/v0.40.2...v0.41.0) (2027-01-01)\n\n### ✨ New Features\n\n* add PandaVPN VIP/Premium patch ([0da47b7](https://github.com/stivencop-lab/PatchLab/commit/0da47b755f2072821339335e08e01fe8e9031af8))",
+  "download_url": "https://github.com/stivencop-lab/PatchLab/releases/download/v0.41.0/patches-0.41.0.mpp",
   "signature_download_url": "",
-  "version": "0.40.2"
+  "version": "0.41.0"
 }

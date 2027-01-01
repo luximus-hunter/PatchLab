@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v0.40.2** (`main`) · **140 patches** across **7 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v0.41.0** (`main`) · **141 patches** across **8 apps** · back to [README](README.md)
 
 ---
 
@@ -82,6 +82,16 @@
 | **Vault RAG engine** | Adds heading-aware RAG retrieval with token budgeting, clickable [[wikilink]] citations, and automatic exclusion of #private and patchlab-exclude notes. |
 | **Vault health monitor** | Audits vaults for broken wikilinks, orphan notes, duplicate titles, and missing attachments. |
 | **WebDAV sync** | Adds WebDAV (PROPFIND/GET/PUT/DELETE) vault synchronization compatible with Nextcloud, OwnCloud, and standard WebDAV servers. |
+
+---
+
+## PandaVPN (com.pandavpn.androidproxy)
+
+**Supported versions:** `10.3.1`
+
+| Patch | Details |
+|---|---|
+| **PandaVPN: VIP/Premium (no VIP+/Premium+ nativo)** | VIP/Premium: sí. VIP+/Premium+: no hay autorización nativa; GAME/SVIP/IPLC solo usan un fallback híbrido VIP/FREE. Conserva la configuración nativa, reenvía el reward y omite los diálogos de expiración. |
 
 ---
 
