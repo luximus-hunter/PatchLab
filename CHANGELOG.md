@@ -1,3 +1,9 @@
+## [0.42.1](https://github.com/stivencop-lab/PatchLab/compare/v0.42.0...v0.42.1) (2027-01-01)
+
+### 🐛 Bug Fixes
+
+* retire YouTube for Android TV patches due to lack of a test environment ([e91a5d3](https://github.com/stivencop-lab/PatchLab/commit/e91a5d396923dc0aebcb6a2fadccda692ebb1924))
+
 ## [0.42.0](https://github.com/stivencop-lab/PatchLab/compare/v0.41.0...v0.42.0) (2027-01-01)
 
 ### ✨ New Features
