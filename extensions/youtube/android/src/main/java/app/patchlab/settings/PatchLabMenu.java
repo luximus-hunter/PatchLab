@@ -14,6 +14,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
+import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
@@ -35,7 +36,16 @@ import java.util.List;
 import java.util.Locale;
 
 import app.patchlab.youtube.audio.AudioEngine;
+<<<<<<< HEAD
+=======
+import app.patchlab.youtube.downloads.DownloadManagerPanel;
+import app.patchlab.youtube.downloads.DownloadsEngine;
+>>>>>>> upstream/main
 import app.patchlab.youtube.diag.PatchLabDiagnostics;
+import app.patchlab.youtube.dubbing.AiDubbingEngine;
+import app.patchlab.youtube.dubbing.DeepgramVoiceCatalog;
+import app.patchlab.youtube.dubbing.DubbingSecurity;
+import app.patchlab.youtube.dubbing.GeminiDubDirector;
 import app.patchlab.youtube.feed.SmartFeedEngine;
 import app.patchlab.youtube.perf.PerformanceEngine;
 import app.patchlab.youtube.player.AdvancedPlayerController;
@@ -318,6 +328,10 @@ public final class PatchLabMenu {
         dialog.show();
     }
 
+    private static String tr(String es, String en) {
+        return PatchLabPrefs.tr(es, en);
+    }
+
     private static List<SettingGroup> build15Categories(
             final Context ctx, final Dialog hostDialog, final Runnable refresh
     ) {
@@ -325,11 +339,15 @@ public final class PatchLabMenu {
 
         // 1. Apariencia y navegación
         groups.add(new SettingGroup(PatchLabPrefs.tr("Apariencia y navegación"), "palette")
-                .action(null, "palette", "Tema de PatchLab",
-                        "Actual: " + themeModeLabel(PatchLabPrefs.getThemeMode()),
+                .action(null, "info", tr("Idioma / Language", "Language / Idioma"),
+                        tr("Actual: ", "Current: ") + PatchLabPrefs.uiLanguageLabel(PatchLabPrefs.getUiLanguage()),
+                        new Runnable() { @Override public void run() { showLanguageDialog(ctx, hostDialog); } })
+                .action(null, "palette", tr("Tema de PatchLab", "PatchLab theme"),
+                        tr("Actual: ", "Current: ") + themeModeLabel(PatchLabPrefs.getThemeMode()),
                         new Runnable() { @Override public void run() { showThemeDialog(ctx, hostDialog); } })
-                .toggle(null, "palette", "Modo AMOLED negro puro",
-                        "Fondo #000000 para pantallas OLED y menor consumo",
+                .toggle(null, "palette", tr("Modo AMOLED negro puro", "Pure black AMOLED mode"),
+                        tr("Fondo #000000 para pantallas OLED y menor consumo",
+                                "#000000 background for OLED displays and lower power use"),
                         "theme_amoled", false, new CompoundButton.OnCheckedChangeListener() {
                             @Override public void onCheckedChanged(CompoundButton b, boolean checked) {
                                 PatchLabPrefs.setString("theme_mode", checked ? "amoled" : "dark");
@@ -337,70 +355,138 @@ public final class PatchLabMenu {
                                 show(ctx);
                             }
                         })
-                .action(null, "palette", "Color de acento",
-                        "Personaliza el tono principal de encabezados e interruptores",
+                .action(null, "palette", tr("Color de acento", "Accent color"),
+                        tr("Personaliza el tono principal de encabezados e interruptores",
+                                "Customize the highlight color of headers and switches"),
                         new Runnable() { @Override public void run() { showAccentDialog(ctx, hostDialog); } })
-                .toggle("premium_header_logo", "video", "Logo YouTube Premium",
-                        "Muestra el logo de YouTube Premium en la barra superior",
+                .toggle("premium_header_logo", "video", tr("Logo YouTube Premium", "YouTube Premium logo"),
+                        tr("Muestra el logo de YouTube Premium en la barra superior",
+                                "Shows the YouTube Premium logo in the top bar"),
                         "premium_header_logo", true)
-                .toggle("bottom_bar", "shorts", "Ocultar botón Crear (+)",
-                        "Oculta el botón central Crear en la barra inferior",
+                .toggle("bottom_bar", "shorts", tr("Ocultar botón Crear (+)", "Hide Create (+) button"),
+                        tr("Oculta el botón central Crear en la barra inferior",
+                                "Hides the center Create button in the bottom bar"),
                         "hide_create_button", true)
-                .toggle("hide_cinematic", "palette", "Ocultar fondo cinemático",
-                        "Oculta el desenfoque ambiental detrás del reproductor",
+                .toggle("hide_cinematic", "palette", tr("Ocultar fondo cinemático", "Hide ambient mode"),
+                        tr("Oculta el desenfoque ambiental detrás del reproductor",
+                                "Hides the ambient blur glow behind the player"),
                         "hide_cinematic", true)
-                .toggle("hide_cast", "network", "Ocultar botón Cast",
-                        "Oculta el botón de transmisión en la barra superior y el reproductor",
+                .toggle("hide_cast", "network", tr("Ocultar botón Cast", "Hide Cast button"),
+                        tr("Oculta el botón de transmisión en la barra superior y el reproductor",
+                                "Hides the Cast button in the top bar and player"),
                         "hide_cast", true)
+<<<<<<< HEAD
                 .toggle("hide_promos", "filter", "Ocultar promociones y encuestas",
                         "Bloquea banners Mealbar, encuestas HATS y avisos de YouTube Premium",
+=======
+                .toggle("hide_promos", "filter", tr("Ocultar promociones y encuestas", "Hide promos & surveys"),
+                        tr("Bloquea banners Mealbar, encuestas HATS y avisos de YouTube Premium",
+                                "Blocks Mealbar banners, HATS surveys, and YouTube Premium upsells"),
+>>>>>>> upstream/main
                         "hide_promos", true)
-                .toggle("hide_live_chat", "video", "Ocultar chat en directo",
-                        "Oculta mensajes y banners en transmisiones en vivo",
+                .toggle("hide_live_chat", "video", tr("Ocultar chat en directo", "Hide live chat"),
+                        tr("Oculta mensajes y banners en transmisiones en vivo",
+                                "Hides messages and banners on live streams"),
                         "hide_live_chat", true)
+                .toggle("hide_playables", "layers", tr("Ocultar Playables y minijuegos", "Hide Playables & games"),
+                        tr("Oculta estantes, tarjetas y paneles de YouTube Playables",
+                                "Hides YouTube Playables shelves, cards, and panels"),
+                        "hide_playables", true)
         );
 
         // 2. Reproductor
         groups.add(new SettingGroup(PatchLabPrefs.tr("Reproductor"), "play")
-                .toggle("advanced_player", "play", "Motor de Reproductor Avanzado",
-                        "Interruptor maestro; desactivado conserva intacto el reproductor original",
+                .toggle("advanced_player", "play", tr("Motor de Reproductor Avanzado", "Advanced Player Engine"),
+                        tr("Interruptor maestro; desactivado conserva intacto el reproductor original",
+                                "Master switch; when off, keeps the original YouTube player untouched"),
                         "player_adv_master", true)
+<<<<<<< HEAD
                 .toggle(null, "repeat", "Repetir video en bucle",
                         "Reinicia automáticamente el video al llegar al final",
+=======
+                .toggle(null, "repeat", tr("Repetir video en bucle", "Loop video"),
+                        tr("Reinicia automáticamente el video al llegar al final",
+                                "Automatically restarts the video when it ends"),
+>>>>>>> upstream/main
                         "loop_video", false)
-                .toggle("player_enhancements", "video", "Ocultar tarjetas finales",
-                        "Oculta videos sugeridos y canales al terminar",
+                .toggle("player_enhancements", "video", tr("Ocultar tarjetas finales", "Hide endscreen cards"),
+                        tr("Oculta videos sugeridos y canales al terminar",
+                                "Hides suggested videos and channel cards at the end"),
                         "hide_endscreen", true)
-                .toggle("player_enhancements", "play", "Ocultar marca de agua",
-                        "Oculta el logo flotante del canal en el reproductor",
+                .toggle("player_enhancements", "play", tr("Ocultar marca de agua", "Hide channel watermark"),
+                        tr("Oculta el logo flotante del canal en el reproductor",
+                                "Hides the floating channel logo in the player"),
                         "hide_watermark", true)
-                .toggle("player_enhancements", "play", "Desactivar reproducción automática",
-                        "Evita la cuenta regresiva hacia el siguiente video",
+                .toggle("player_enhancements", "play", tr("Desactivar reproducción automática", "Disable autoplay"),
+                        tr("Evita la cuenta regresiva hacia el siguiente video",
+                                "Prevents the countdown to the next video"),
                         "disable_autoplay", false)
-                .action("advanced_player", "play", "Velocidad personalizada",
-                        String.format(Locale.US, "Actual: %.2fx (0.25x - 4.0x)",
+                .toggle("player_enhancements", "layers", tr("Ocultar acciones sugeridas", "Hide suggested actions"),
+                        tr("Oculta chips de acciones flotantes sobre el reproductor",
+                                "Hides floating suggested action chips over the player"),
+                        "hide_suggested_actions", false)
+                .toggle("player_enhancements", "info", tr("Ocultar tarjetas de información (i)", "Hide info cards (i)"),
+                        tr("Oculta avisos y panel de tarjetas informativas durante la reproducción",
+                                "Hides info card teasers and drawer during playback"),
+                        "hide_info_cards", false)
+                .toggle("player_enhancements", "ai", tr("Ocultar reacciones flotantes", "Hide timed reactions"),
+                        tr("Oculta animaciones de reacciones en videos y directos",
+                                "Hides floating reaction animations on videos and live streams"),
+                        "hide_timed_reactions", false)
+                .toggle("player_enhancements", "info", tr("Ocultar ayudas de búsqueda y velocidad", "Hide seek & speed tooltips"),
+                        tr("Oculta carteles educativos de búsqueda y pulsación larga (2x)",
+                                "Hides seek and speedmaster education overlays"),
+                        "hide_player_edu", false)
+                .toggle("player_enhancements", "sponsor", tr("Ocultar avisos de contenido pagado", "Hide paid promo overlay"),
+                        tr("Oculta la etiqueta de promoción pagada en el reproductor y PiP",
+                                "Hides paid promotion overlays inside the player and PiP"),
+                        "hide_paid_promo_overlay", false)
+                .toggle("player_enhancements", "filter", tr("Ocultar vista previa de comentarios", "Hide comment teaser"),
+                        tr("Oculta el adelanto flotante de comentarios sobre el video",
+                                "Hides the floating comment teaser overlay on the player"),
+                        "hide_comment_teaser", false)
+                .action("advanced_player", "play", tr("Velocidad personalizada", "Custom playback speed"),
+                        String.format(Locale.US, tr("Actual: %.2fx (0.25x - 4.0x)", "Current: %.2fx (0.25x - 4.0x)"),
                                 AdvancedPlayerController.getPreferredPlaybackSpeed()),
                         new Runnable() { @Override public void run() { showSpeedDialog(ctx, refresh); } })
+<<<<<<< HEAD
                 .action("advanced_player", "repeat", "Repetición de segmentos A-B",
                         "Estado: " + AdvancedPlayerController.getLoopAbStatus(),
+=======
+                .action("advanced_player", "repeat", tr("Repetición de segmentos A-B", "A-B segment loop"),
+                        tr("Estado: ", "Status: ") + AdvancedPlayerController.getLoopAbStatus(),
+>>>>>>> upstream/main
                         new Runnable() { @Override public void run() { showLoopAbDialog(ctx, refresh); } })
-                .action("advanced_player", "privacy", "Bloqueo táctil",
-                        AdvancedPlayerController.isTouchLocked() ? "Bloqueado" : "Desbloqueado (toca para activar)",
+                .action("advanced_player", "privacy", tr("Bloqueo táctil", "Touch lock"),
+                        AdvancedPlayerController.isTouchLocked()
+                                ? tr("Bloqueado", "Locked")
+                                : tr("Desbloqueado (toca para activar)", "Unlocked (tap to enable)"),
                         new Runnable() { @Override public void run() {
                             AdvancedPlayerController.setTouchLocked(!AdvancedPlayerController.isTouchLocked());
                             hostDialog.dismiss();
                         } })
-                .action("advanced_player", "info", "Marcadores por minuto exacto",
-                        "Guarda y salta a marcas de tiempo del video actual",
+                .action("advanced_player", "info", tr("Marcadores por minuto exacto", "Exact timestamp bookmarks"),
+                        tr("Guarda y salta a marcas de tiempo del video actual",
+                                "Save and jump to timestamps in the current video"),
                         new Runnable() { @Override public void run() { showBookmarksDialog(ctx); } })
-                .toggle("advanced_player", "play", "Recordar posición de reproducción",
-                        "Reanuda automáticamente videos largos donde los dejaste",
+                .toggle("advanced_player", "play", tr("Recordar posición de reproducción", "Remember playback position"),
+                        tr("Reanuda automáticamente videos largos donde los dejaste",
+                                "Automatically resumes long videos where you left off"),
                         "player_remember_position", true)
+<<<<<<< HEAD
                 .action("advanced_player", "perf", "Temporizador de apagado",
                         "Estado: " + AdvancedPlayerController.getSleepTimerStatus(),
                         new Runnable() { @Override public void run() { showSleepTimerDialog(ctx, refresh); } })
                 .toggle("advanced_player", "info", "Estadísticas técnicas en pantalla",
                         "Muestra ID, tiempo, velocidad, RAM, red y valoraciones RYD",
+=======
+                .action("advanced_player", "perf", tr("Temporizador de apagado", "Sleep timer"),
+                        tr("Estado: ", "Status: ") + AdvancedPlayerController.getSleepTimerStatus(),
+                        new Runnable() { @Override public void run() { showSleepTimerDialog(ctx, refresh); } })
+                .toggle("advanced_player", "info", tr("Estadísticas técnicas en pantalla", "On-screen technical stats"),
+                        tr("Muestra ID, tiempo, velocidad, RAM, red y valoraciones RYD",
+                                "Shows ID, time, speed, RAM, network, and RYD ratings"),
+>>>>>>> upstream/main
                         "player_tech_stats", false, new CompoundButton.OnCheckedChangeListener() {
                             @Override public void onCheckedChanged(CompoundButton b, boolean c) {
                                 AdvancedPlayerController.refreshStatsHudVisibility();
@@ -410,61 +496,218 @@ public final class PatchLabMenu {
 
         // 3. Transmisión y video
         groups.add(new SettingGroup(PatchLabPrefs.tr("Transmisión y video"), "quality")
+<<<<<<< HEAD
                 .toggle("spoof_streams", "layers", "Spoof de transmisión",
                         "Usa clientes alternativos para evitar cortes y errores de stream",
+=======
+                .toggle("spoof_streams", "layers", tr("Spoof de transmisión", "Spoof video streams"),
+                        tr("Usa clientes alternativos para evitar cortes y errores de stream",
+                                "Uses alternative clients to prevent playback stalls and stream errors"),
+>>>>>>> upstream/main
                         "spoof_streams", true, new CompoundButton.OnCheckedChangeListener() {
                             @Override public void onCheckedChanged(CompoundButton b, boolean c) {
                                 clearSpoofStreamsCache();
                             }
                         })
+<<<<<<< HEAD
                 .action("spoof_streams", "layers", "Cliente preferido",
+=======
+                .action("spoof_streams", "layers", tr("Cliente preferido", "Preferred client"),
+>>>>>>> upstream/main
                         PatchLabPrefs.spoofClientLabel(PatchLabPrefs.getSpoofClient()),
                         new Runnable() { @Override public void run() { showSpoofClientDialog(ctx, refresh); } })
         );
 
+<<<<<<< HEAD
+=======
+        // 3b. Descargas
+        groups.add(new SettingGroup(PatchLabPrefs.tr("Descargas"), "download")
+                .action("downloads", "download", PatchLabPrefs.tr("Administrador de descargas"),
+                        DownloadsEngine.getManagerSummaryText(),
+                        new Runnable() { @Override public void run() {
+                            hostDialog.dismiss();
+                            DownloadManagerPanel.show(ctx);
+                        } })
+                .toggle("downloads", "download", PatchLabPrefs.tr("Descargas en la app"),
+                        PatchLabPrefs.tr("El botón Descargar abre un menú de calidades (video, música y más)"),
+                        "downloads_enabled", true, new CompoundButton.OnCheckedChangeListener() {
+                            @Override public void onCheckedChanged(CompoundButton b, boolean c) {
+                                DownloadManagerPanel.refreshFloatingPill();
+                            }
+                        })
+                .action("downloads", "perf", PatchLabPrefs.tr("Velocidad de descarga (conexiones)"),
+                        PatchLabPrefs.downloadsSpeedModeLabel(PatchLabPrefs.getDownloadsParallelThreads()),
+                        new Runnable() { @Override public void run() {
+                            DownloadManagerPanel.showSpeedModePicker(ctx, refresh);
+                        } })
+                .toggle("downloads", "layers", PatchLabPrefs.tr("Panel flotante durante descargas"),
+                        PatchLabPrefs.tr("Muestra una píldora flotante con velocidad y progreso para abrir el panel al instante"),
+                        "downloads_floating_panel", true, new CompoundButton.OnCheckedChangeListener() {
+                            @Override public void onCheckedChanged(CompoundButton b, boolean c) {
+                                DownloadManagerPanel.refreshFloatingPill();
+                            }
+                        })
+                .toggle("downloads", "layers", PatchLabPrefs.tr("Fijar acceso flotante de descargas"),
+                        PatchLabPrefs.tr("Mantiene el botón flotante de descargas visible incluso sin descargas activas"),
+                        "downloads_panel_pinned", false, new CompoundButton.OnCheckedChangeListener() {
+                            @Override public void onCheckedChanged(CompoundButton b, boolean c) {
+                                DownloadManagerPanel.refreshFloatingPill();
+                            }
+                        })
+                .toggle("downloads", "download", PatchLabPrefs.tr("Solo Wi-Fi"),
+                        PatchLabPrefs.tr("Pide confirmación para descargar con datos móviles"),
+                        "downloads_wifi_only", false)
+                .action("downloads", "download", PatchLabPrefs.tr("Calidad predeterminada"),
+                        PatchLabPrefs.downloadsQualityLabel(PatchLabPrefs.getDownloadsDefaultQuality()),
+                        new Runnable() { @Override public void run() { showDownloadsQualityDialog(ctx, refresh); } })
+                .action("downloads", "download", PatchLabPrefs.tr("Descargar video actual"),
+                        PatchLabPrefs.tr("Descarga el video que estés viendo con el menú de calidades"),
+                        new Runnable() { @Override public void run() {
+                            Activity act = (ctx instanceof Activity)
+                                    ? (Activity) ctx : AdvancedPlayerController.getActiveActivity();
+                            DownloadsEngine.showForCurrentVideo(act);
+                        } })
+        );
+
+>>>>>>> upstream/main
         // 4. Audio y ecualizador
         groups.add(new SettingGroup(PatchLabPrefs.tr("Audio y ecualizador"), "audio")
-                .toggle("audio_engine", "audio", "Motor de Audio Avanzado",
-                        "Procesamiento nativo Android AudioEffect (desactivado = bypass sin sobrecarga)",
+                .toggle("audio_engine", "audio", tr("Motor de Audio Avanzado", "Advanced Audio Engine"),
+                        tr("Procesamiento nativo Android AudioEffect (desactivado = bypass sin sobrecarga)",
+                                "Native Android AudioEffect processing (off = zero-overhead bypass)"),
                         "audio_engine_enabled", false, new CompoundButton.OnCheckedChangeListener() {
                             @Override public void onCheckedChanged(CompoundButton b, boolean c) {
                                 AudioEngine.applyCurrentSettings();
                             }
                         })
-                .action("audio_engine", "audio", "Perfiles de audio",
-                        "Actual: " + PatchLabPrefs.getAudioProfile() + " · " + AudioEngine.getAudioRouteSummary(ctx),
+                .action("audio_engine", "audio", tr("Perfiles de audio", "Audio profiles"),
+                        tr("Actual: ", "Current: ") + audioProfileLabel(PatchLabPrefs.getAudioProfile())
+                                + " · " + AudioEngine.getAudioRouteSummary(ctx),
                         new Runnable() { @Override public void run() { showAudioProfileDialog(ctx, refresh); } })
-                .action("audio_engine", "audio", "Ecualizador (5-10 bandas)",
-                        "Ajusta ganancia por banda con prevención de clipping",
+                .action("audio_engine", "audio", tr("Ecualizador (5-10 bandas)", "Equalizer (5–10 bands)"),
+                        tr("Ajusta ganancia por banda con prevención de clipping",
+                                "Adjust gain per band with clipping prevention"),
                         new Runnable() { @Override public void run() { showEqualizerDialog(ctx); } })
-                .toggle("audio_engine", "audio", "Normalización de volumen",
-                        "Activa LoudnessEnhancer con límite seguro anti-distorsión (+6 dB máx.)",
+                .toggle("audio_engine", "audio", tr("Normalización de volumen", "Volume normalization"),
+                        tr("Activa LoudnessEnhancer con límite seguro anti-distorsión (+6 dB máx.)",
+                                "Enables LoudnessEnhancer with safe anti-clipping limit (+6 dB max)"),
                         "audio_normalize", false, new CompoundButton.OnCheckedChangeListener() {
                             @Override public void onCheckedChanged(CompoundButton b, boolean c) {
                                 AudioEngine.applyCurrentSettings();
                             }
                         })
-                .action("audio_engine", "audio", "Refuerzo de graves y balance estéreo",
-                        "Graves: " + (PatchLabPrefs.getAudioBassBoost() / 10) + "% · Balance: "
+                .action("audio_engine", "audio", tr("Refuerzo de graves y balance estéreo", "Bass boost & stereo balance"),
+                        tr("Graves: ", "Bass: ") + (PatchLabPrefs.getAudioBassBoost() / 10) + "% · "
+                                + tr("Balance: ", "Balance: ")
                                 + Math.round(PatchLabPrefs.getAudioStereoBalance() * 100) + "%",
                         new Runnable() { @Override public void run() { showBassBalanceDialog(ctx, refresh); } })
-                .action("audio_engine", "repeat", "Restaurar audio predeterminado",
-                        "Desactiva efectos y reinicia todas las bandas a 0 dB",
+                .action("audio_engine", "repeat", tr("Restaurar audio predeterminado", "Reset audio defaults"),
+                        tr("Desactiva efectos y reinicia todas las bandas a 0 dB",
+                                "Disables effects and resets all bands to 0 dB"),
                         new Runnable() { @Override public void run() {
                             AudioEngine.resetDefaults();
-                            Toast.makeText(ctx, "Audio restaurado a valores predeterminados", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(ctx, tr("Audio restaurado a valores predeterminados",
+                                    "Audio reset to defaults"), Toast.LENGTH_SHORT).show();
+                            refresh.run();
+                        } })
+        );
+
+        // 4b. Doblaje de voz IA (Gemini Casting opcional + Deepgram Aura-2)
+        groups.add(new SettingGroup(tr("Doblaje de voz IA (Español)", "AI Voice Dubbing (Spanish)"), "audio")
+                .toggle("ai_dubbing", "audio", tr("Activar doblaje IA", "Enable AI dubbing"),
+                        AiDubbingEngine.getStatusLine()
+                                + (AiDubbingEngine.getLastCastSummary().isEmpty() ? "" : "\n" + AiDubbingEngine.getLastCastSummary()),
+                        AiDubbingEngine.PREF_ENABLED, false, new CompoundButton.OnCheckedChangeListener() {
+                            @Override public void onCheckedChanged(CompoundButton b, boolean c) {
+                                if (!c) {
+                                    AiDubbingEngine.stopAndRestore();
+                                } else {
+                                    String dg = DubbingSecurity.getSecret(ctx, DubbingSecurity.SLOT_DEEPGRAM_KEY);
+                                    String vid = AdvancedPlayerController.getActiveVideoId();
+                                    if (dg == null || dg.trim().isEmpty()) {
+                                        Toast.makeText(ctx, tr(
+                                                "Configura primero la API key de Deepgram",
+                                                "Set your Deepgram API key first"), Toast.LENGTH_SHORT).show();
+                                    } else if (vid != null && !vid.isEmpty()) {
+                                        AiDubbingEngine.startForCurrentVideo(ctx, vid);
+                                    } else {
+                                        Toast.makeText(ctx, tr(
+                                                "Doblaje activado — abre un video",
+                                                "Dubbing enabled — open a video"), Toast.LENGTH_SHORT).show();
+                                    }
+                                }
+                                b.post(refresh);
+                            }
+                        })
+                .action("ai_dubbing", "play", tr("Doblar video actual ahora", "Dub current video now"),
+                        tr("Extrae subtítulos, elige la mejor voz y arranca el doblaje",
+                                "Extracts captions, casts the best voice, and starts dubbing"),
+                        new Runnable() { @Override public void run() {
+                            String vid = AdvancedPlayerController.getActiveVideoId();
+                            AiDubbingEngine.startForCurrentVideo(ctx, vid);
+                            refresh.run();
+                        } })
+                .toggle("ai_dubbing", "audio", tr("Casting automático de voz", "Auto voice casting"),
+                        tr("Usa Gemini si hay clave; si no, casting heurístico EN/ES + traductor gratuito",
+                                "Uses Gemini when set; otherwise EN/ES heuristic casting + free translator"),
+                        AiDubbingEngine.PREF_AUTO_CAST, true, new CompoundButton.OnCheckedChangeListener() {
+                            @Override public void onCheckedChanged(CompoundButton b, boolean c) {
+                                AiDubbingEngine.onVoicePrefChanged();
+                                b.post(refresh);
+                            }
+                        })
+                .action("ai_dubbing", "audio", tr("Claves API (Gemini y Deepgram)", "API keys (Gemini & Deepgram)"),
+                        tr("Deepgram: ", "Deepgram: ") + (DubbingSecurity.hasSecret(ctx, DubbingSecurity.SLOT_DEEPGRAM_KEY) ? "OK" : tr("requerida", "required"))
+                                + " · Gemini: " + (DubbingSecurity.hasSecret(ctx, DubbingSecurity.SLOT_GEMINI_KEY) ? "OK" : tr("opcional", "optional"))
+                                + tr(" (Keystore)", " (Keystore)"),
+                        new Runnable() { @Override public void run() { showDubbingKeysDialog(ctx, refresh); } })
+                .action("ai_dubbing", "audio", tr("Acento y voz Deepgram", "Accent & Deepgram voice"),
+                        tr("Acento: ", "Accent: ") + dubbingAccentLabel(PatchLabPrefs.getString(AiDubbingEngine.PREF_ACCENT, "auto"))
+                                + " · " + DeepgramVoiceCatalog.resolveOrDefault(AiDubbingEngine.currentVoiceId()).displayName,
+                        new Runnable() { @Override public void run() { showDubbingVoiceDialog(ctx, refresh); } })
+                .action("ai_dubbing", "audio", tr("Mezcla, velocidad y modelo", "Mix, speed & model"),
+                        tr("Audio original: ", "Original audio: ") + PatchLabPrefs.getInt(AiDubbingEngine.PREF_DUCK_PCT, 12) + "% · "
+                                + tr("Ajuste máx: ", "Max fit: ") + (PatchLabPrefs.getInt(AiDubbingEngine.PREF_MAX_FIT_SPEED_PCT, 125) / 100f) + "x",
+                        new Runnable() { @Override public void run() { showDubbingTuningDialog(ctx, refresh); } })
+                .toggle("ai_dubbing", "audio", tr("Transcripción STT si no hay subtítulos", "STT fallback if no captions"),
+                        tr("Usa Deepgram Nova-3 si el video no tiene subtítulos (consume créditos STT, máx. 8 MB)",
+                                "Uses Deepgram Nova-3 when a video has no captions (uses STT credits, max 8 MB)"),
+                        AiDubbingEngine.PREF_STT_FALLBACK, false)
+                .action("ai_dubbing", "play", tr("Probar voz actual", "Preview current voice"),
+                        tr("Reproduce una muestra en español con Deepgram Aura-2",
+                                "Plays a Spanish sample clip with Deepgram Aura-2"),
+                        new Runnable() { @Override public void run() {
+                            AiDubbingEngine.previewVoiceAsync(ctx, refresh);
+                        } })
+                .action("ai_dubbing", "refresh", tr("Limpiar caché de doblaje", "Clear dubbing cache"),
+                        tr("Borra audios WAV y selecciones de voz guardadas en caché",
+                                "Deletes cached WAV clips and voice cast results"),
+                        new Runnable() { @Override public void run() {
+                            AiDubbingEngine.clearCache(ctx);
+                            Toast.makeText(ctx, tr("Caché de doblaje limpiada", "Dubbing cache cleared"),
+                                    Toast.LENGTH_SHORT).show();
                             refresh.run();
                         } })
         );
 
         // 5. Rendimiento
         groups.add(new SettingGroup(PatchLabPrefs.tr("Rendimiento"), "perf")
+<<<<<<< HEAD
                 .action("perf_engine", "perf", "Perfil de rendimiento",
                         "Actual: " + perfProfileLabel(PatchLabPrefs.getPerfProfile())
                                 + " · " + PerformanceEngine.getLiveStatusSummary(),
                         new Runnable() { @Override public void run() { showPerfProfileDialog(ctx, refresh); } })
                 .toggle("perf_engine", "perf", "Optimización de memoria (RAM y caché)",
                         "Escala la caché de Glide y pool de bitmaps según perfil y RAM del equipo",
+=======
+                .action("perf_engine", "perf", tr("Perfil de rendimiento", "Performance profile"),
+                        tr("Actual: ", "Current: ") + perfProfileLabel(PatchLabPrefs.getPerfProfile())
+                                + " · " + PerformanceEngine.getLiveStatusSummary(),
+                        new Runnable() { @Override public void run() { showPerfProfileDialog(ctx, refresh); } })
+                .toggle("perf_engine", "perf", tr("Optimización de memoria (RAM y caché)", "Memory optimization (RAM & cache)"),
+                        tr("Escala la caché de Glide y pool de bitmaps según perfil y RAM del equipo",
+                                "Scales Glide cache and bitmap pool according to profile and device RAM"),
+>>>>>>> upstream/main
                         "perf_memory_opt", true)
                 .action("perf_engine", "repeat", PatchLabPrefs.tr("Optimizar memoria ahora"),
                         PatchLabPrefs.tr("Libera cachés de imágenes, RYD, Smart Feed y archivos temporales"),
@@ -473,31 +716,52 @@ public final class PatchLabMenu {
                             Toast.makeText(ctx, res, Toast.LENGTH_LONG).show();
                             refresh.run();
                         } })
+<<<<<<< HEAD
                 .toggle("perf_engine", "perf", "Optimización de CPU y batería",
                         "Ajusta hilos Cronet y omite telemetría de red por petición",
+=======
+                .toggle("perf_engine", "perf", tr("Optimización de CPU y batería", "CPU & battery optimization"),
+                        tr("Ajusta hilos Cronet y omite telemetría de red por petición",
+                                "Tunes Cronet threads and skips per-request network telemetry"),
+>>>>>>> upstream/main
                         "perf_cpu_battery_opt", true)
-                .toggle("remove_ads", "sponsor", "Bloqueo de anuncios",
-                        "Elimina anuncios de video, feed, banners y WebViews publicitarios",
+                .toggle("remove_ads", "sponsor", tr("Bloqueo de anuncios", "Ad blocking"),
+                        tr("Elimina anuncios de video, feed, banners y WebViews publicitarios",
+                                "Removes video, feed, banner, and WebView ads"),
                         "block_ads", true)
         );
 
         // 6. Red y conectividad
         groups.add(new SettingGroup(PatchLabPrefs.tr("Red y conectividad"), "network")
+<<<<<<< HEAD
                 .toggle("perf_engine", "network", "Optimización de red",
                         "Filtra hints publicitarios/telemetría en Cronet y acelera recuperación de red",
+=======
+                .toggle("perf_engine", "network", tr("Optimización de red", "Network optimization"),
+                        tr("Filtra hints publicitarios/telemetría en Cronet y acelera recuperación de red",
+                                "Filters ad/telemetry hints in Cronet and speeds up network recovery"),
+>>>>>>> upstream/main
                         "perf_network_opt", true)
                 .toggle("perf_engine", "network", PatchLabPrefs.tr("Caché HTTP en disco (Cronet)"),
                         PatchLabPrefs.tr("Acelera carga de miniaturas y feeds reduciendo tráfico repetido"),
                         "perf_http_cache", true)
+<<<<<<< HEAD
                 .toggle("perf_engine", "network", "Habilitar QUIC / HTTP3",
                         "Configuración opcional de QUIC en CronetEngine",
+=======
+                .toggle("perf_engine", "network", tr("Habilitar QUIC / HTTP3", "Enable QUIC / HTTP3"),
+                        tr("Configuración opcional de QUIC en CronetEngine",
+                                "Optional QUIC configuration in CronetEngine"),
+>>>>>>> upstream/main
                         "perf_quic_enabled", true)
-                .toggle("perf_engine", "network", "Smart Buffer adaptativo",
-                        "Búfer independiente Wi-Fi vs datos móviles con control de memoria",
+                .toggle("perf_engine", "network", tr("Smart Buffer adaptativo", "Adaptive Smart Buffer"),
+                        tr("Búfer independiente Wi-Fi vs datos móviles con control de memoria",
+                                "Separate Wi-Fi vs mobile data buffer with memory control"),
                         "perf_smart_buffer", true)
-                .action("perf_engine", "network", "Configurar tamaños de búfer",
+                .action("perf_engine", "network", tr("Configurar tamaños de búfer", "Configure buffer sizes"),
                         "Wi-Fi: " + (PatchLabPrefs.getInt("buf_wifi_min_ms", 18000) / 1000) + "-"
-                                + (PatchLabPrefs.getInt("buf_wifi_max_ms", 50000) / 1000) + "s | Móvil: "
+                                + (PatchLabPrefs.getInt("buf_wifi_max_ms", 50000) / 1000) + "s | "
+                                + tr("Móvil: ", "Mobile: ")
                                 + (PatchLabPrefs.getInt("buf_mobile_min_ms", 12000) / 1000) + "-"
                                 + (PatchLabPrefs.getInt("buf_mobile_max_ms", 30000) / 1000) + "s",
                         new Runnable() { @Override public void run() { showBufferDialog(ctx, refresh); } })
@@ -505,179 +769,238 @@ public final class PatchLabMenu {
 
         // 7. Personalización del feed
         groups.add(new SettingGroup(PatchLabPrefs.tr("Personalización del feed"), "filter")
-                .toggle("smart_feed", "filter", "Activar Smart Feed",
-                        "Filtra el feed sin afectar navegación ni controles del reproductor",
+                .toggle("smart_feed", "filter", tr("Activar Smart Feed", "Enable Smart Feed"),
+                        tr("Filtra el feed sin afectar navegación ni controles del reproductor",
+                                "Filters the feed without affecting navigation or player controls"),
                         "smart_feed_enabled", false, new CompoundButton.OnCheckedChangeListener() {
                             @Override public void onCheckedChanged(CompoundButton b, boolean c) {
                                 SmartFeedEngine.invalidateCache();
                             }
                         })
-                .action("smart_feed", "layers", "Perfiles de feed",
-                        "Actual: " + PatchLabPrefs.getString("smart_feed_profile", "default"),
+                .action("smart_feed", "layers", tr("Perfiles de feed", "Feed profiles"),
+                        tr("Actual: ", "Current: ") + feedProfileLabel(PatchLabPrefs.getString("smart_feed_profile", "default")),
                         new Runnable() { @Override public void run() { showFeedProfileDialog(ctx, refresh); } })
-                .action("smart_feed", "filter", "Bloqueo de palabras clave",
-                        "Oculta tarjetas del feed que coincidan con tus palabras clave",
+                .action("smart_feed", "filter", tr("Bloqueo de palabras clave", "Keyword blocking"),
+                        tr("Oculta tarjetas del feed que coincidan con tus palabras clave",
+                                "Hides feed cards matching your keywords"),
                         new Runnable() { @Override public void run() {
-                            showMultilinePrefDialog(ctx, "Palabras clave bloqueadas",
-                                    "Una palabra clave por línea.", "smart_feed_keywords",
+                            showMultilinePrefDialog(ctx,
+                                    tr("Palabras clave bloqueadas", "Blocked keywords"),
+                                    tr("Una palabra clave por línea.", "One keyword per line."),
+                                    "smart_feed_keywords",
                                     new Runnable() { @Override public void run() { SmartFeedEngine.invalidateCache(); } });
                         } })
-                .action("smart_feed", "filter", "Bloqueo local de canales",
-                        "Lista local de canales a ocultar en el feed",
+                .action("smart_feed", "filter", tr("Bloqueo local de canales", "Local channel blocking"),
+                        tr("Lista local de canales a ocultar en el feed",
+                                "Local list of channels to hide from the feed"),
                         new Runnable() { @Override public void run() {
-                            showMultilinePrefDialog(ctx, "Canales bloqueados (local)",
-                                    "Un nombre o identificador de canal por línea.", "smart_feed_channels",
+                            showMultilinePrefDialog(ctx,
+                                    tr("Canales bloqueados (local)", "Blocked channels (local)"),
+                                    tr("Un nombre o identificador de canal por línea.", "One channel name or handle per line."),
+                                    "smart_feed_channels",
                                     new Runnable() { @Override public void run() { SmartFeedEngine.invalidateCache(); } });
                         } })
-                .toggle("smart_feed", "video", "Ocultar videos vistos",
-                        "Oculta tarjetas con barra de progreso de video ya visto",
+                .toggle("smart_feed", "video", tr("Ocultar videos vistos", "Hide watched videos"),
+                        tr("Oculta tarjetas con barra de progreso de video ya visto",
+                                "Hides cards with a watched-video progress bar"),
                         "smart_feed_hide_watched", false)
-                .toggle("smart_feed", "repeat", "Ocultar contenido repetido",
-                        "Evita tarjetas duplicadas durante la misma sesión",
+                .toggle("smart_feed", "repeat", tr("Ocultar contenido repetido", "Hide duplicate content"),
+                        tr("Evita tarjetas duplicadas durante la misma sesión",
+                                "Prevents duplicate cards during the same session"),
                         "smart_feed_hide_repeats", false)
-                .toggle("smart_feed", "filter", "Ocultar Mixes y publicaciones de comunidad",
-                        "Reduce ruido en la pantalla de inicio",
+                .toggle("smart_feed", "filter", tr("Ocultar Mixes y publicaciones de comunidad", "Hide Mixes & community posts"),
+                        tr("Reduce ruido en la pantalla de inicio",
+                                "Reduces clutter on the home screen"),
                         "smart_feed_hide_mixes", false)
-                .action("custom_filter", "filter", "Filtros personalizados Litho",
-                        "Oculta componentes cuya ruta contiene el texto que elijas",
+                .toggle("smart_feed", "layers", tr("Ocultar Playables en Smart Feed", "Hide Playables in Smart Feed"),
+                        tr("Oculta tarjetas y estantes de minijuegos en el feed",
+                                "Hides Playables mini-game shelves and cards in the feed"),
+                        "smart_feed_hide_playables", false)
+                .toggle("smart_feed", "info", tr("Ocultar estantes de noticias", "Hide news shelves"),
+                        tr("Oculta bloques de noticias y última hora en el feed",
+                                "Hides news and breaking-news shelves from the feed"),
+                        "smart_feed_hide_news", false)
+                .toggle("smart_feed", "sponsor", tr("Ocultar videos solo para miembros", "Hide members-only cards"),
+                        tr("Oculta tarjetas exclusivas para miembros del canal",
+                                "Hides channel members-only video cards from the feed"),
+                        "smart_feed_hide_members_only", false)
+                .action("custom_filter", "filter", tr("Filtros personalizados Litho", "Custom Litho filters"),
+                        tr("Oculta componentes cuya ruta contiene el texto que elijas",
+                                "Hides components whose path contains the text you enter"),
                         new Runnable() { @Override public void run() { CustomFilterDialog.show(ctx); } })
         );
 
         // 8. Shorts
         groups.add(new SettingGroup(PatchLabPrefs.tr("Shorts"), "shorts")
-                .toggle("bottom_bar", "shorts", "Ocultar pestaña Shorts",
-                        "Oculta el acceso a Shorts en la barra inferior",
+                .toggle("bottom_bar", "shorts", tr("Ocultar pestaña Shorts", "Hide Shorts tab"),
+                        tr("Oculta el acceso a Shorts en la barra inferior",
+                                "Hides the Shorts tab from the bottom bar"),
                         "hide_shorts_tab", true)
-                .toggle("hide_shorts", "shorts", "Ocultar Shorts en el feed",
-                        "Oculta estantes de Shorts y botones en listas",
+                .toggle("hide_shorts", "shorts", tr("Ocultar Shorts en el feed", "Hide Shorts in feed"),
+                        tr("Oculta estantes de Shorts y botones en listas",
+                                "Hides Shorts shelves and buttons in feeds"),
                         "hide_shorts", true)
-                .toggle("smart_feed", "shorts", "Bloqueo avanzado de estantes Shorts",
-                        "Filtra estantes y tarjetas Shorts adicionales mediante Smart Feed",
+                .toggle("smart_feed", "shorts", tr("Bloqueo avanzado de estantes Shorts", "Advanced Shorts shelf blocking"),
+                        tr("Filtra estantes y tarjetas Shorts adicionales mediante Smart Feed",
+                                "Filters additional Shorts shelves and cards via Smart Feed"),
                         "smart_feed_hide_shorts_shelves", false)
         );
 
         // 9. Valoraciones y Return YouTube Dislike
         groups.add(new SettingGroup(PatchLabPrefs.tr("Valoraciones y Return YouTube Dislike"), "thumbs")
-                .toggle("ryd", "thumbs", "Activar Return YouTube Dislike",
-                        "Muestra estimaciones de dislikes vía API pública de RYD (sin datos personales)",
+                .toggle("ryd", "thumbs", tr("Activar Return YouTube Dislike", "Enable Return YouTube Dislike"),
+                        tr("Muestra estimaciones de dislikes vía API pública de RYD (sin datos personales)",
+                                "Shows estimated dislikes via public RYD API (no personal data)"),
                         "ryd_enabled", true)
-                .toggle("ryd", "thumbs", "Mostrar contador de likes",
-                        "Muestra likes oficiales cuando existen o respaldo de RYD",
+                .toggle("ryd", "thumbs", tr("Mostrar contador de likes", "Show like count"),
+                        tr("Muestra likes oficiales cuando existen o respaldo de RYD",
+                                "Shows official likes when available or RYD fallback"),
                         "ryd_show_likes", true)
-                .toggle("ryd", "thumbs", "Mostrar contador de dislikes (estimado)",
-                        "Identifica claramente los dislikes como estimaciones de RYD",
+                .toggle("ryd", "thumbs", tr("Mostrar contador de dislikes (estimado)", "Show dislike count (estimated)"),
+                        tr("Identifica claramente los dislikes como estimaciones de RYD",
+                                "Displays estimated dislikes from RYD"),
                         "ryd_show_dislikes", true)
-                .toggle("ryd", "thumbs", "Mostrar números completos",
-                        "Activado: 125.482 · Desactivado: formato abreviado 125,5 K",
+                .toggle("ryd", "thumbs", tr("Mostrar números completos", "Show full numbers"),
+                        tr("Activado: 125.482 · Desactivado: formato abreviado 125,5 K",
+                                "On: 125,482 · Off: compact format 125.5K"),
                         "ryd_full_numbers", true)
-                .toggle("ryd", "thumbs", "Mostrar porcentaje de aprobación",
-                        "Añade el porcentaje estimado junto al contador de No me gusta",
+                .toggle("ryd", "thumbs", tr("Mostrar porcentaje de aprobación", "Show approval percentage"),
+                        tr("Añade el porcentaje estimado junto al contador de No me gusta",
+                                "Adds the estimated approval percentage next to the dislike count"),
                         "ryd_show_percent", false)
-                .toggle("ryd", "thumbs", "Mostrar barra de valoraciones",
-                        "Línea sutil de proporción en el borde inferior del botón",
+                .toggle("ryd", "thumbs", tr("Mostrar barra de valoraciones", "Show rating bar"),
+                        tr("Línea sutil de proporción en el borde inferior del botón",
+                                "Subtle ratio bar along the bottom edge of the button"),
                         "ryd_show_ratio_bar", false)
-                .action("ryd", "backup", "Configurar TTL de caché RYD",
-                        "TTL actual: " + PatchLabPrefs.getRydCacheTtlMin() + " min · En memoria: "
+                .action("ryd", "backup", tr("Configurar TTL de caché RYD", "Configure RYD cache TTL"),
+                        tr("TTL actual: ", "Current TTL: ") + PatchLabPrefs.getRydCacheTtlMin()
+                                + tr(" min · En memoria: ", " min · In memory: ")
                                 + RydEngine.getCacheSize() + " videos",
                         new Runnable() { @Override public void run() { showRydTtlDialog(ctx, refresh); } })
-                .action("ryd", "repeat", "Limpiar caché de valoraciones",
-                        "Borra la caché local de RYD por ID de video",
+                .action("ryd", "repeat", tr("Limpiar caché de valoraciones", "Clear ratings cache"),
+                        tr("Borra la caché local de RYD por ID de video",
+                                "Clears the local RYD cache by video ID"),
                         new Runnable() { @Override public void run() {
                             RydEngine.clearCache();
-                            Toast.makeText(ctx, "Caché de Return YouTube Dislike limpiada", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(ctx, tr("Caché de Return YouTube Dislike limpiada",
+                                    "Return YouTube Dislike cache cleared"), Toast.LENGTH_SHORT).show();
                             refresh.run();
                         } })
         );
 
         // 10. SponsorBlock
         groups.add(new SettingGroup(PatchLabPrefs.tr("SponsorBlock"), "sponsor")
-                .toggle("sponsorblock", "sponsor", "Activar SponsorBlock",
-                        "Omite segmentos patrocinados reportados por la comunidad",
+                .toggle("sponsorblock", "sponsor", tr("Activar SponsorBlock", "Enable SponsorBlock"),
+                        tr("Omite segmentos patrocinados reportados por la comunidad",
+                                "Skips community-reported sponsored segments"),
                         "sb_enabled", true)
-                .toggle("sponsorblock", "sponsor", "Omitir patrocinadores",
-                        "Salta menciones pagadas y segmentos promocionales",
+                .toggle("sponsorblock", "sponsor", tr("Omitir patrocinadores", "Skip sponsors"),
+                        tr("Salta menciones pagadas y segmentos promocionales",
+                                "Skips paid sponsorships and promotional segments"),
                         "sb_sponsor", true)
-                .toggle("sponsorblock", "sponsor", "Omitir autopromoción",
-                        "Salta anuncios de mercancía o proyectos propios",
+                .toggle("sponsorblock", "sponsor", tr("Omitir autopromoción", "Skip self-promotion"),
+                        tr("Salta anuncios de mercancía o proyectos propios",
+                                "Skips merch or unpaid self-promotions"),
                         "sb_selfpromo", true)
-                .toggle("sponsorblock", "sponsor", "Omitir intros / intermedios",
-                        "Salta pausas o animaciones introductorias",
+                .toggle("sponsorblock", "sponsor", tr("Omitir intros / intermedios", "Skip intros / intermissions"),
+                        tr("Salta pausas o animaciones introductorias",
+                                "Skips intro animations and intermissions"),
                         "sb_intro", false)
-                .toggle("sponsorblock", "sponsor", "Omitir outros y créditos",
-                        "Salta pantallas finales de cierre",
+                .toggle("sponsorblock", "sponsor", tr("Omitir outros y créditos", "Skip outros & credits"),
+                        tr("Salta pantallas finales de cierre",
+                                "Skips endcards and closing credits"),
                         "sb_outro", false)
-                .toggle("sponsorblock", "sponsor", "Omitir recordatorios de suscripción",
-                        "Salta llamados a dar like y suscribirse",
+                .toggle("sponsorblock", "sponsor", tr("Omitir recordatorios de suscripción", "Skip interaction reminders"),
+                        tr("Salta llamados a dar like y suscribirse",
+                                "Skips like, subscribe, and bell reminders"),
                         "sb_interaction", false)
                 .toggle("sponsorblock", "audio", PatchLabPrefs.tr("Omitir secciones no musicales"),
                         PatchLabPrefs.tr("Salta intros, pausas y partes no musicales en videos de música"),
                         "sb_music_offtopic", false)
+<<<<<<< HEAD
                 .toggle("sponsorblock", "info", "Mostrar aviso al omitir",
                         "Muestra notificación breve cuando se salta un segmento",
+=======
+                .toggle("sponsorblock", "info", tr("Mostrar aviso al omitir", "Show toast on skip"),
+                        tr("Muestra notificación breve cuando se salta un segmento",
+                                "Shows a brief toast notification when a segment is skipped"),
+>>>>>>> upstream/main
                         "sb_toast", true)
         );
 
         // 11. Privacidad
         groups.add(new SettingGroup(PatchLabPrefs.tr("Privacidad"), "privacy")
-                .toggle("privacy", "privacy", "Limpiar enlaces al compartir",
-                        "Elimina parámetros de rastreo (?si=...) de URLs compartidas",
+                .toggle("privacy", "privacy", tr("Limpiar enlaces al compartir", "Clean share links"),
+                        tr("Elimina parámetros de rastreo (?si=...) de URLs compartidas",
+                                "Removes tracking parameters (?si=...) from shared URLs"),
                         "clean_share_links", true)
-                .toggle("privacy", "privacy", "Evitar redirecciones de YouTube",
-                        "Abre enlaces externos directamente sin pasar por youtube.com/redirect",
+                .toggle("privacy", "privacy", tr("Evitar redirecciones de YouTube", "Bypass YouTube redirects"),
+                        tr("Abre enlaces externos directamente sin pasar por youtube.com/redirect",
+                                "Opens external links directly without passing through youtube.com/redirect"),
                         "bypass_redirect", true)
         );
 
         // 13. Copias de seguridad
         groups.add(new SettingGroup(PatchLabPrefs.tr("Copias de seguridad"), "backup")
-                .action(null, "backup", "Exportar configuraciones (JSON)",
-                        "Copia tus preferencias al portapapeles (excluye API keys y credenciales)",
+                .action(null, "backup", tr("Exportar configuraciones (JSON)", "Export settings (JSON)"),
+                        tr("Copia tus preferencias al portapapeles (excluye API keys y credenciales)",
+                                "Copies your preferences to clipboard (excludes API keys & credentials)"),
                         new Runnable() { @Override public void run() {
                             String json = PatchLabPrefs.exportSettingsJson();
                             ClipboardManager cm = (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
                             if (cm != null) {
                                 cm.setPrimaryClip(ClipData.newPlainText("PatchLab Backup", json));
-                                Toast.makeText(ctx, "Copia JSON exportada al portapapeles (sin credenciales)", Toast.LENGTH_LONG).show();
+                                Toast.makeText(ctx, tr("Copia JSON exportada al portapapeles (sin credenciales)",
+                                        "JSON backup copied to clipboard (no credentials)"), Toast.LENGTH_LONG).show();
                             }
                         } })
-                .action(null, "backup", "Importar configuraciones (JSON)",
-                        "Restaura preferencias desde una copia JSON previa",
+                .action(null, "backup", tr("Importar configuraciones (JSON)", "Import settings (JSON)"),
+                        tr("Restaura preferencias desde una copia JSON previa",
+                                "Restores preferences from a previous JSON backup"),
                         new Runnable() { @Override public void run() { showImportDialog(ctx, refresh); } })
-                .action(null, "repeat", "Restaurar valores predeterminados",
-                        "Reinicia todas las opciones de PatchLab (las API keys se gestionan por separado)",
+                .action(null, "repeat", tr("Restaurar valores predeterminados", "Reset to defaults"),
+                        tr("Reinicia todas las opciones de PatchLab (las API keys se gestionan por separado)",
+                                "Resets all PatchLab options (API keys are managed separately)"),
                         new Runnable() { @Override public void run() {
                             new AlertDialog.Builder(ctx)
-                                    .setTitle("Restaurar predeterminados")
-                                    .setMessage("¿Restablecer todas las preferencias de PatchLab a sus valores iniciales?")
-                                    .setPositiveButton("Restaurar", new DialogInterface.OnClickListener() {
+                                    .setTitle(tr("Restaurar predeterminados", "Reset defaults"))
+                                    .setMessage(tr("¿Restablecer todas las preferencias de PatchLab a sus valores iniciales?",
+                                            "Reset all PatchLab preferences to their default values?"))
+                                    .setPositiveButton(tr("Restaurar", "Reset"), new DialogInterface.OnClickListener() {
                                         @Override public void onClick(DialogInterface d, int w) {
                                             PatchLabPrefs.resetAllToDefaults();
-                                            Toast.makeText(ctx, "Preferencias restauradas", Toast.LENGTH_SHORT).show();
-                                            refresh.run();
+                                            Toast.makeText(ctx, tr("Preferencias restauradas", "Preferences reset"), Toast.LENGTH_SHORT).show();
+                                            hostDialog.dismiss();
+                                            PatchLabBootstrap.scheduleLocalizeSettingsEntry(ctx);
+                                            show(ctx);
                                         }
                                     })
-                                    .setNegativeButton("Cancelar", null)
+                                    .setNegativeButton(tr("Cancelar", "Cancel"), null)
                                     .show();
                         } })
         );
 
         // 14. Configuración avanzada
         groups.add(new SettingGroup(PatchLabPrefs.tr("Configuración avanzada"), "advanced")
-                .toggle(null, "advanced", "Activar funciones experimentales",
-                        "Desactivado por defecto para máxima estabilidad",
+                .toggle(null, "advanced", tr("Activar funciones experimentales", "Enable experimental features"),
+                        tr("Desactivado por defecto para máxima estabilidad",
+                                "Disabled by default for maximum stability"),
                         "experimental_features", false)
-                .toggle(null, "advanced", "Registro de depuración PatchLab",
-                        "Emite métricas adicionales en Logcat sin datos sensibles",
+                .toggle(null, "advanced", tr("Registro de depuración PatchLab", "PatchLab debug logging"),
+                        tr("Emite métricas adicionales en Logcat sin datos sensibles",
+                                "Emits additional Logcat metrics without sensitive data"),
                         "debug_logging", false)
         );
 
         // 15. Diagnóstico e información
         groups.add(new SettingGroup(PatchLabPrefs.tr("Diagnóstico e información"), "info")
-                .action(null, "info", "Acerca de PatchLab",
-                        "Versión v" + PatchLabPrefs.BUNDLE_VERSION + " · YouTube "
+                .action(null, "info", tr("Acerca de PatchLab", "About PatchLab"),
+                        tr("Versión v", "Version v") + PatchLabPrefs.BUNDLE_VERSION + " · YouTube "
                                 + PatchLabPrefs.getHostAppVersion(ctx),
                         new Runnable() { @Override public void run() { showAboutDialog(ctx); } })
-                .action(null, "advanced", "Diagnóstico y registro de errores",
-                        "RAM, estado de motores, parches instalados y trazas sanitizadas",
+                .action(null, "advanced", tr("Diagnóstico y registro de errores", "Diagnostics & crash log"),
+                        tr("RAM, estado de motores, parches instalados y trazas sanitizadas",
+                                "RAM, engine status, installed patches, and sanitized crash traces"),
                         new Runnable() { @Override public void run() { showDiagnosticsDialog(ctx); } })
         );
 
@@ -823,11 +1146,40 @@ public final class PatchLabMenu {
 
     // ---- Subdialogs ----
 
+    private static void showLanguageDialog(final Context ctx, final Dialog host) {
+        final String[] labels = new String[]{
+                tr("Automático (según dispositivo)", "Automatic (device language)"),
+                "English",
+                "Español"
+        };
+        final String[] values = new String[]{"auto", "en", "es"};
+        String cur = PatchLabPrefs.getUiLanguage();
+        int checked = "en".equals(cur) ? 1 : ("es".equals(cur) ? 2 : 0);
+        new AlertDialog.Builder(ctx)
+                .setTitle(tr("Idioma / Language", "Language / Idioma"))
+                .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        PatchLabPrefs.setUiLanguage(values[which]);
+                        PatchLabBootstrap.scheduleLocalizeSettingsEntry(ctx);
+                        d.dismiss();
+                        host.dismiss();
+                        show(ctx);
+                    }
+                })
+                .setNegativeButton(tr("Cancelar", "Cancel"), null)
+                .show();
+    }
+
     private static void showThemeDialog(final Context ctx, final Dialog host) {
-        final String[] labels = new String[]{"Oscuro (YouTube)", "AMOLED (#000000)", "Claro", "Seguir sistema"};
+        final String[] labels = new String[]{
+                tr("Oscuro (YouTube)", "Dark (YouTube)"),
+                "AMOLED (#000000)",
+                tr("Claro", "Light"),
+                tr("Seguir sistema", "Follow system")
+        };
         final String[] values = new String[]{"dark", "amoled", "light", "system"};
         new AlertDialog.Builder(ctx)
-                .setTitle("Tema de PatchLab")
+                .setTitle(tr("Tema de PatchLab", "PatchLab theme"))
                 .setItems(labels, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         PatchLabPrefs.setString("theme_mode", values[which]);
@@ -839,10 +1191,16 @@ public final class PatchLabMenu {
     }
 
     private static void showAccentDialog(final Context ctx, final Dialog host) {
-        final String[] names = new String[]{"Azul PatchLab (#A8C7FA)", "Rojo YouTube (#FF4E45)", "Verde Menta (#6DD58C)", "Ámbar (#F5B971)", "Gris Neutro (#D0D5DD)"};
+        final String[] names = new String[]{
+                tr("Azul PatchLab (#A8C7FA)", "PatchLab Blue (#A8C7FA)"),
+                tr("Rojo YouTube (#FF4E45)", "YouTube Red (#FF4E45)"),
+                tr("Verde Menta (#6DD58C)", "Mint Green (#6DD58C)"),
+                tr("Ámbar (#F5B971)", "Amber (#F5B971)"),
+                tr("Gris Neutro (#D0D5DD)", "Neutral Gray (#D0D5DD)")
+        };
         final int[] colors = new int[]{0xFFA8C7FA, 0xFFFF4E45, 0xFF6DD58C, 0xFFF5B971, 0xFFD0D5DD};
         new AlertDialog.Builder(ctx)
-                .setTitle("Color de acento")
+                .setTitle(tr("Color de acento", "Accent color"))
                 .setItems(names, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         PatchLabPrefs.setInt("theme_accent_color", colors[which]);
@@ -866,7 +1224,11 @@ public final class PatchLabMenu {
         int cur = PatchLabPrefs.getSpoofClient();
         if (cur < 0 || cur >= labels.length) cur = 0;
         new AlertDialog.Builder(ctx)
+<<<<<<< HEAD
                 .setTitle("Cliente preferido")
+=======
+                .setTitle(tr("Cliente preferido", "Preferred client"))
+>>>>>>> upstream/main
                 .setSingleChoiceItems(labels, cur, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         PatchLabPrefs.setInt("spoof_client", which);
@@ -878,14 +1240,19 @@ public final class PatchLabMenu {
     }
 
     private static void showPerfProfileDialog(final Context ctx, final Runnable refresh) {
-        final String[] labels = new String[]{"Ahorro de batería", "Equilibrado (predeterminado)", "Máximo rendimiento", "Personalizado"};
+        final String[] labels = new String[]{
+                tr("Ahorro de batería", "Battery saver"),
+                tr("Equilibrado (predeterminado)", "Balanced (default)"),
+                tr("Máximo rendimiento", "Maximum performance"),
+                tr("Personalizado", "Custom")
+        };
         final String[] vals = new String[]{"battery", "balanced", "performance", "custom"};
         new AlertDialog.Builder(ctx)
-                .setTitle("Perfil de rendimiento")
+                .setTitle(tr("Perfil de rendimiento", "Performance profile"))
                 .setItems(labels, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         PerformanceEngine.applyProfile(vals[which]);
-                        Toast.makeText(ctx, "Perfil aplicado: " + labels[which], Toast.LENGTH_SHORT).show();
+                        Toast.makeText(ctx, tr("Perfil aplicado: ", "Profile applied: ") + labels[which], Toast.LENGTH_SHORT).show();
                         refresh.run();
                     }
                 }).show();
@@ -893,9 +1260,9 @@ public final class PatchLabMenu {
 
     private static void showBufferDialog(final Context ctx, final Runnable refresh) {
         final String[] presets = new String[]{
-                "Ahorro de datos (Wi-Fi 12-35s · Móvil 8-20s)",
-                "Equilibrado (Wi-Fi 18-50s · Móvil 12-30s)",
-                "Conexión inestable (Wi-Fi 25-65s · Móvil 18-45s)",
+                tr("Ahorro de datos (Wi-Fi 12-35s · Móvil 8-20s)", "Data saver (Wi-Fi 12-35s · Mobile 8-20s)"),
+                tr("Equilibrado (Wi-Fi 18-50s · Móvil 12-30s)", "Balanced (Wi-Fi 18-50s · Mobile 12-30s)"),
+                tr("Conexión inestable (Wi-Fi 25-65s · Móvil 18-45s)", "Unstable network (Wi-Fi 25-65s · Mobile 18-45s)"),
         };
         final int[][] vals = new int[][]{
                 {12000, 35000, 8000, 20000},
@@ -903,7 +1270,7 @@ public final class PatchLabMenu {
                 {25000, 65000, 18000, 45000},
         };
         new AlertDialog.Builder(ctx)
-                .setTitle("Smart Buffer (Wi-Fi / Móvil)")
+                .setTitle(tr("Smart Buffer (Wi-Fi / Móvil)", "Smart Buffer (Wi-Fi / Mobile)"))
                 .setItems(presets, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         PatchLabPrefs.setInt("buf_wifi_min_ms", vals[w][0]);
@@ -933,7 +1300,7 @@ public final class PatchLabMenu {
         final String[] labels = new String[]{"0.5x", "0.75x", "1.0x (Normal)", "1.25x", "1.5x", "1.75x", "2.0x", "2.5x", "3.0x"};
         final float[] vals = new float[]{0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f};
         new AlertDialog.Builder(ctx)
-                .setTitle("Velocidad personalizada")
+                .setTitle(tr("Velocidad personalizada", "Custom playback speed"))
                 .setItems(labels, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         AdvancedPlayerController.setPreferredPlaybackSpeed(vals[w]);
@@ -943,9 +1310,13 @@ public final class PatchLabMenu {
     }
 
     private static void showLoopAbDialog(final Context ctx, final Runnable refresh) {
-        String[] opts = new String[]{"Marcar punto A (tiempo actual)", "Marcar punto B (activar bucle)", "Desactivar bucle A-B"};
+        String[] opts = new String[]{
+                tr("Marcar punto A (tiempo actual)", "Mark point A (current time)"),
+                tr("Marcar punto B (activar bucle)", "Mark point B (start loop)"),
+                tr("Desactivar bucle A-B", "Disable A-B loop")
+        };
         new AlertDialog.Builder(ctx)
-                .setTitle("Repetición A-B (" + AdvancedPlayerController.getLoopAbStatus() + ")")
+                .setTitle(tr("Repetición A-B", "A-B loop") + " (" + AdvancedPlayerController.getLoopAbStatus() + ")")
                 .setItems(opts, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         if (w == 0) AdvancedPlayerController.markLoopA();
@@ -960,33 +1331,43 @@ public final class PatchLabMenu {
         final String vid = AdvancedPlayerController.getActiveVideoId();
         final List<AdvancedPlayerController.Bookmark> list = AdvancedPlayerController.getBookmarks(vid);
         List<String> items = new ArrayList<String>();
-        items.add("+ Guardar marcador en " + AdvancedPlayerController.formatTime(AdvancedPlayerController.getCurrentPosMs()));
+        items.add(tr("+ Guardar marcador en ", "+ Save bookmark at ")
+                + AdvancedPlayerController.formatTime(AdvancedPlayerController.getCurrentPosMs()));
         for (AdvancedPlayerController.Bookmark bm : list) {
             items.add(AdvancedPlayerController.formatTime(bm.timeMs) + " · " + bm.label);
         }
-        if (!list.isEmpty()) items.add("Eliminar marcadores de este video");
+        if (!list.isEmpty()) items.add(tr("Eliminar marcadores de este video", "Delete bookmarks for this video"));
         new AlertDialog.Builder(ctx)
-                .setTitle("Marcadores (" + (vid != null ? vid : "sin video") + ")")
+                .setTitle(tr("Marcadores", "Bookmarks") + " (" + (vid != null ? vid : tr("sin video", "no video")) + ")")
                 .setItems(items.toArray(new String[0]), new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         if (w == 0) {
                             boolean ok = AdvancedPlayerController.addBookmarkForCurrentVideo("");
-                            Toast.makeText(ctx, ok ? "Marcador guardado" : "Abre un video primero", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(ctx, ok
+                                    ? tr("Marcador guardado", "Bookmark saved")
+                                    : tr("Abre un video primero", "Open a video first"), Toast.LENGTH_SHORT).show();
                         } else if (w <= list.size()) {
                             AdvancedPlayerController.requestSeekToMs(list.get(w - 1).timeMs);
                         } else {
                             AdvancedPlayerController.clearBookmarks(vid);
-                            Toast.makeText(ctx, "Marcadores eliminados", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(ctx, tr("Marcadores eliminados", "Bookmarks deleted"), Toast.LENGTH_SHORT).show();
                         }
                     }
                 }).show();
     }
 
     private static void showSleepTimerDialog(final Context ctx, final Runnable refresh) {
-        final String[] labels = new String[]{"Desactivar", "15 minutos", "30 minutos", "45 minutos", "60 minutos", "Al terminar el video"};
+        final String[] labels = new String[]{
+                tr("Desactivar", "Turn off"),
+                tr("15 minutos", "15 minutes"),
+                tr("30 minutos", "30 minutes"),
+                tr("45 minutos", "45 minutes"),
+                tr("60 minutos", "60 minutes"),
+                tr("Al terminar el video", "End of video")
+        };
         final int[] mins = new int[]{0, 15, 30, 45, 60, -1};
         new AlertDialog.Builder(ctx)
-                .setTitle("Temporizador de apagado")
+                .setTitle(tr("Temporizador de apagado", "Sleep timer"))
                 .setItems(labels, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         if (mins[w] < 0) AdvancedPlayerController.setSleepTimerEndOfVideo();
@@ -997,10 +1378,16 @@ public final class PatchLabMenu {
     }
 
     private static void showAudioProfileDialog(final Context ctx, final Runnable refresh) {
-        final String[] labels = new String[]{"Plano (Flat)", "Refuerzo de graves", "Voz / Podcast", "Cine", "Modo noche"};
+        final String[] labels = new String[]{
+                tr("Plano (Flat)", "Flat"),
+                tr("Refuerzo de graves", "Bass boost"),
+                tr("Voz / Podcast", "Voice / Podcast"),
+                tr("Cine", "Cinema"),
+                tr("Modo noche", "Night mode")
+        };
         final String[] vals = new String[]{"flat", "bass", "vocal", "cinema", "night"};
         new AlertDialog.Builder(ctx)
-                .setTitle("Perfiles de audio")
+                .setTitle(tr("Perfiles de audio", "Audio profiles"))
                 .setItems(labels, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         PatchLabPrefs.setEnabled("audio_engine_enabled", true);
@@ -1015,7 +1402,10 @@ public final class PatchLabMenu {
         LinearLayout box = new LinearLayout(ctx);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(ctx, 18), dp(ctx, 12), dp(ctx, 18), dp(ctx, 12));
-        String[] labels = new String[]{"60 Hz", "230 Hz", "910 Hz", "3.6 kHz", "14 kHz", "16 kHz", "18 kHz", "20 kHz", "Banda 9", "Banda 10"};
+        String[] labels = new String[]{
+                "60 Hz", "230 Hz", "910 Hz", "3.6 kHz", "14 kHz", "16 kHz", "18 kHz", "20 kHz",
+                tr("Banda 9", "Band 9"), tr("Banda 10", "Band 10")
+        };
         for (int i = 0; i < bands; i++) {
             final int bandIdx = i;
             final TextView lbl = new TextView(ctx);
@@ -1039,9 +1429,9 @@ public final class PatchLabMenu {
         ScrollView sv = new ScrollView(ctx);
         sv.addView(box);
         new AlertDialog.Builder(ctx)
-                .setTitle("Ecualizador (" + bands + " bandas)")
+                .setTitle(tr("Ecualizador", "Equalizer") + " (" + bands + " " + tr("bandas", "bands") + ")")
                 .setView(sv)
-                .setPositiveButton("Listo", null)
+                .setPositiveButton(tr("Listo", "Done"), null)
                 .show();
     }
 
@@ -1051,14 +1441,16 @@ public final class PatchLabMenu {
         box.setPadding(dp(ctx, 18), dp(ctx, 12), dp(ctx, 18), dp(ctx, 12));
 
         final TextView bLbl = new TextView(ctx);
-        bLbl.setText("Refuerzo de graves: " + (PatchLabPrefs.getAudioBassBoost() / 10) + "%");
+        final String bassPrefix = tr("Refuerzo de graves: ", "Bass boost: ");
+        final String balPrefix = tr("Balance estéreo (I/D): ", "Stereo balance (L/R): ");
+        bLbl.setText(bassPrefix + (PatchLabPrefs.getAudioBassBoost() / 10) + "%");
         box.addView(bLbl);
         SeekBar bSb = new SeekBar(ctx);
         bSb.setMax(800);
         bSb.setProgress(Math.min(800, PatchLabPrefs.getAudioBassBoost()));
         bSb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean u) {
-                bLbl.setText("Refuerzo de graves: " + (p / 10) + "%");
+                bLbl.setText(bassPrefix + (p / 10) + "%");
                 if (u) { PatchLabPrefs.setInt("audio_bass_boost", p); AudioEngine.applyCurrentSettings(); }
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
@@ -1067,7 +1459,7 @@ public final class PatchLabMenu {
         box.addView(bSb);
 
         final TextView balLbl = new TextView(ctx);
-        balLbl.setText("Balance estéreo (I/D): " + Math.round(PatchLabPrefs.getAudioStereoBalance() * 100) + "%");
+        balLbl.setText(balPrefix + Math.round(PatchLabPrefs.getAudioStereoBalance() * 100) + "%");
         box.addView(balLbl);
         SeekBar balSb = new SeekBar(ctx);
         balSb.setMax(200);
@@ -1075,7 +1467,11 @@ public final class PatchLabMenu {
         balSb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean u) {
                 float val = (p - 100) / 100f;
+<<<<<<< HEAD
                 balLbl.setText("Balance estéreo (I/D): " + Math.round(val * 100) + "%");
+=======
+                balLbl.setText(balPrefix + Math.round(val * 100) + "%");
+>>>>>>> upstream/main
                 if (u) AudioEngine.setStereoBalance(val);
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
@@ -1084,18 +1480,192 @@ public final class PatchLabMenu {
         box.addView(balSb);
 
         new AlertDialog.Builder(ctx)
-                .setTitle("Graves y balance estéreo")
+                .setTitle(tr("Graves y balance estéreo", "Bass & stereo balance"))
                 .setView(box)
-                .setPositiveButton("Listo", new DialogInterface.OnClickListener() {
+                .setPositiveButton(tr("Listo", "Done"), new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) { refresh.run(); }
                 }).show();
     }
 
+    private static String dubbingAccentLabel(String code) {
+        if ("latam".equals(code)) return "LatAm";
+        if ("mx".equals(code)) return tr("México", "Mexico");
+        if ("es".equals(code)) return tr("España", "Spain");
+        return tr("Automático", "Automatic");
+    }
+
+    private static void showDubbingKeysDialog(final Context ctx, final Runnable refresh) {
+        LinearLayout box = new LinearLayout(ctx);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(ctx, 20), dp(ctx, 12), dp(ctx, 20), dp(ctx, 8));
+
+        TextView note = new TextView(ctx);
+        note.setText(tr(
+                "Las claves se cifran con Android Keystore (AES-256-GCM) y nunca se respaldan. Gemini es opcional: sin Gemini se usa casting heurístico + traductor gratuito.",
+                "Keys are encrypted with Android Keystore (AES-256-GCM) and excluded from backups. Gemini is optional: without it, heuristic casting + free translation are used."));
+        note.setTextSize(12f);
+        note.setPadding(0, 0, 0, dp(ctx, 10));
+        box.addView(note);
+
+        TextView gLbl = new TextView(ctx);
+        String gMask = DubbingSecurity.getMasked(ctx, DubbingSecurity.SLOT_GEMINI_KEY);
+        gLbl.setText(tr("Gemini API Key (opcional)", "Gemini API Key (optional)")
+                + (gMask.isEmpty() ? "" : " (" + gMask + ")"));
+        box.addView(gLbl);
+        final EditText gInput = new EditText(ctx);
+        gInput.setHint(tr("Dejar vacío para conservar / pegar nueva", "Leave blank to keep / paste new"));
+        gInput.setSingleLine(true);
+        gInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        box.addView(gInput);
+
+        TextView dLbl = new TextView(ctx);
+        String dMask = DubbingSecurity.getMasked(ctx, DubbingSecurity.SLOT_DEEPGRAM_KEY);
+        dLbl.setText(tr("Deepgram API Key (requerida)", "Deepgram API Key (required)")
+                + (dMask.isEmpty() ? "" : " (" + dMask + ")"));
+        dLbl.setPadding(0, dp(ctx, 10), 0, 0);
+        box.addView(dLbl);
+        final EditText dInput = new EditText(ctx);
+        dInput.setHint(tr("Dejar vacío para conservar / pegar nueva", "Leave blank to keep / paste new"));
+        dInput.setSingleLine(true);
+        dInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        box.addView(dInput);
+
+        new AlertDialog.Builder(ctx)
+                .setTitle(tr("Claves API de Doblaje IA", "AI Dubbing API Keys"))
+                .setView(box)
+                .setPositiveButton(tr("Guardar", "Save"), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        String g = gInput.getText().toString().trim();
+                        String dg = dInput.getText().toString().trim();
+                        if (!g.isEmpty()) DubbingSecurity.saveSecret(ctx, DubbingSecurity.SLOT_GEMINI_KEY, g);
+                        if (!dg.isEmpty()) DubbingSecurity.saveSecret(ctx, DubbingSecurity.SLOT_DEEPGRAM_KEY, dg);
+                        AiDubbingEngine.onKeysUpdated(ctx);
+                        Toast.makeText(ctx, tr("Claves guardadas de forma segura", "Keys saved securely"),
+                                Toast.LENGTH_SHORT).show();
+                        refresh.run();
+                    }
+                })
+                .setNeutralButton(tr("Borrar claves", "Clear keys"), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        DubbingSecurity.deleteSecret(ctx, DubbingSecurity.SLOT_GEMINI_KEY);
+                        DubbingSecurity.deleteSecret(ctx, DubbingSecurity.SLOT_DEEPGRAM_KEY);
+                        AiDubbingEngine.onKeysUpdated(ctx);
+                        Toast.makeText(ctx, tr("Claves eliminadas", "Keys removed"), Toast.LENGTH_SHORT).show();
+                        refresh.run();
+                    }
+                })
+                .setNegativeButton(tr("Cancelar", "Cancel"), null)
+                .show();
+    }
+
+    private static void showDubbingVoiceDialog(final Context ctx, final Runnable refresh) {
+        final String[] accentLabels = new String[]{
+                tr("Acento: Automático (todas las voces)", "Accent: Auto (all voices)"),
+                tr("Acento: Latinoamérica / México", "Accent: Latin America / Mexico"),
+                tr("Acento: Solo México", "Accent: Mexico only"),
+                tr("Acento: Solo España", "Accent: Spain only"),
+                tr("Elegir voz manual (13 voces Aura-2)", "Pick manual voice (13 Aura-2 voices)")
+        };
+        final String[] accentVals = new String[]{"auto", "latam", "mx", "es"};
+        new AlertDialog.Builder(ctx)
+                .setTitle(tr("Acento y voz Deepgram", "Accent & Deepgram voice"))
+                .setItems(accentLabels, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        if (w < accentVals.length) {
+                            PatchLabPrefs.setString(AiDubbingEngine.PREF_ACCENT, accentVals[w]);
+                            AiDubbingEngine.onVoicePrefChanged();
+                            refresh.run();
+                        } else {
+                            List<DeepgramVoiceCatalog.VoiceProfile> all = DeepgramVoiceCatalog.all();
+                            String[] labels = new String[all.size()];
+                            for (int i = 0; i < all.size(); i++) labels[i] = all.get(i).uiLabel();
+                            new AlertDialog.Builder(ctx)
+                                    .setTitle(tr("Voz manual Deepgram Aura-2", "Manual Deepgram Aura-2 voice"))
+                                    .setItems(labels, new DialogInterface.OnClickListener() {
+                                        @Override public void onClick(DialogInterface d2, int idx) {
+                                            PatchLabPrefs.setString(AiDubbingEngine.PREF_MANUAL_VOICE, all.get(idx).modelId);
+                                            PatchLabPrefs.setEnabled(AiDubbingEngine.PREF_AUTO_CAST, false);
+                                            AiDubbingEngine.onVoicePrefChanged();
+                                            refresh.run();
+                                        }
+                                    }).show();
+                        }
+                    }
+                }).show();
+    }
+
+    private static void showDubbingTuningDialog(final Context ctx, final Runnable refresh) {
+        LinearLayout box = new LinearLayout(ctx);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(ctx, 20), dp(ctx, 12), dp(ctx, 20), dp(ctx, 8));
+
+        final TextView duckLbl = new TextView(ctx);
+        final String duckPrefix = tr("Volumen del audio original durante voz ES: ", "Original audio volume while ES speaks: ");
+        duckLbl.setText(duckPrefix + PatchLabPrefs.getInt(AiDubbingEngine.PREF_DUCK_PCT, 12) + "%");
+        box.addView(duckLbl);
+        SeekBar duckSb = new SeekBar(ctx);
+        duckSb.setMax(40);
+        duckSb.setProgress(PatchLabPrefs.getInt(AiDubbingEngine.PREF_DUCK_PCT, 12));
+        duckSb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean u) {
+                duckLbl.setText(duckPrefix + p + "%");
+                if (u) PatchLabPrefs.setInt(AiDubbingEngine.PREF_DUCK_PCT, p);
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+        box.addView(duckSb);
+
+        final TextView spdLbl = new TextView(ctx);
+        final String spdPrefix = tr("Velocidad máxima de ajuste automático: ", "Max auto-fit speech speed: ");
+        int curSpd = PatchLabPrefs.getInt(AiDubbingEngine.PREF_MAX_FIT_SPEED_PCT, 125);
+        spdLbl.setText(spdPrefix + (curSpd / 100f) + "x");
+        spdLbl.setPadding(0, dp(ctx, 10), 0, 0);
+        box.addView(spdLbl);
+        SeekBar spdSb = new SeekBar(ctx);
+        spdSb.setMax(35);
+        spdSb.setProgress(Math.max(0, Math.min(35, curSpd - 100)));
+        spdSb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean u) {
+                int pct = 100 + p;
+                spdLbl.setText(spdPrefix + (pct / 100f) + "x");
+                if (u) PatchLabPrefs.setInt(AiDubbingEngine.PREF_MAX_FIT_SPEED_PCT, pct);
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+        box.addView(spdSb);
+
+        TextView mLbl = new TextView(ctx);
+        mLbl.setText(tr("Modelo Gemini (casting y traducción)", "Gemini model (casting & translation)"));
+        mLbl.setPadding(0, dp(ctx, 10), 0, 0);
+        box.addView(mLbl);
+        final EditText mInput = new EditText(ctx);
+        mInput.setSingleLine(true);
+        mInput.setText(PatchLabPrefs.getString(AiDubbingEngine.PREF_GEMINI_MODEL, GeminiDubDirector.DEFAULT_MODEL));
+        box.addView(mInput);
+
+        new AlertDialog.Builder(ctx)
+                .setTitle(tr("Mezcla, velocidad y modelo", "Mix, speed & model"))
+                .setView(box)
+                .setPositiveButton(tr("Guardar", "Save"), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        String mdl = mInput.getText().toString().trim();
+                        if (!mdl.isEmpty()) PatchLabPrefs.setString(AiDubbingEngine.PREF_GEMINI_MODEL, mdl);
+                        refresh.run();
+                    }
+                }).show();
+    }
+
     private static void showFeedProfileDialog(final Context ctx, final Runnable refresh) {
-        final String[] labels = new String[]{"Estándar (desactivado)", "Enfoque (sin vistos, repetidos ni Shorts)", "Estudio (limpio sin comunidad ni Shorts)"};
+        final String[] labels = new String[]{
+                tr("Estándar (desactivado)", "Standard (off)"),
+                tr("Enfoque (sin vistos, repetidos ni Shorts)", "Focus (no watched, repeats, or Shorts)"),
+                tr("Estudio (limpio sin comunidad ni Shorts)", "Study (clean without community or Shorts)")
+        };
         final String[] vals = new String[]{"default", "focus", "study"};
         new AlertDialog.Builder(ctx)
-                .setTitle("Perfiles de Smart Feed")
+                .setTitle(tr("Perfiles de Smart Feed", "Smart Feed profiles"))
                 .setItems(labels, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         SmartFeedEngine.applyFeedProfile(vals[w]);
@@ -1105,10 +1675,15 @@ public final class PatchLabMenu {
     }
 
     private static void showRydTtlDialog(final Context ctx, final Runnable refresh) {
-        final String[] labels = new String[]{"5 minutos", "10 minutos (recomendado)", "30 minutos", "60 minutos"};
+        final String[] labels = new String[]{
+                tr("5 minutos", "5 minutes"),
+                tr("10 minutos (recomendado)", "10 minutes (recommended)"),
+                tr("30 minutos", "30 minutes"),
+                tr("60 minutos", "60 minutes")
+        };
         final int[] mins = new int[]{5, 10, 30, 60};
         new AlertDialog.Builder(ctx)
-                .setTitle("TTL de caché Return YouTube Dislike")
+                .setTitle(tr("TTL de caché Return YouTube Dislike", "Return YouTube Dislike cache TTL"))
                 .setItems(labels, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         PatchLabPrefs.setInt("ryd_cache_ttl_min", mins[w]);
@@ -1127,76 +1702,80 @@ public final class PatchLabMenu {
         new AlertDialog.Builder(ctx)
                 .setTitle(title)
                 .setView(ed)
-                .setPositiveButton("Guardar", new DialogInterface.OnClickListener() {
+                .setPositiveButton(tr("Guardar", "Save"), new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         PatchLabPrefs.setString(prefKey, ed.getText().toString());
                         if (onSaved != null) onSaved.run();
                     }
                 })
-                .setNegativeButton("Cancelar", null)
+                .setNegativeButton(tr("Cancelar", "Cancel"), null)
                 .show();
     }
 
     private static void showImportDialog(final Context ctx, final Runnable refresh) {
         final EditText ed = new EditText(ctx);
-        ed.setHint("Pega aquí el JSON exportado de PatchLab...");
+        ed.setHint(tr("Pega aquí el JSON exportado de PatchLab...", "Paste your exported PatchLab JSON here..."));
         ed.setMinLines(5);
         new AlertDialog.Builder(ctx)
-                .setTitle("Importar configuraciones")
+                .setTitle(tr("Importar configuraciones", "Import settings"))
                 .setView(ed)
-                .setPositiveButton("Importar", new DialogInterface.OnClickListener() {
+                .setPositiveButton(tr("Importar", "Import"), new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         int n = PatchLabPrefs.importSettingsJson(ed.getText().toString());
-                        Toast.makeText(ctx, n >= 0 ? ("Importadas " + n + " preferencias") : "JSON inválido", Toast.LENGTH_LONG).show();
+                        Toast.makeText(ctx, n >= 0
+                                ? tr("Importadas " + n + " preferencias", "Imported " + n + " preferences")
+                                : tr("JSON inválido", "Invalid JSON"), Toast.LENGTH_LONG).show();
                         refresh.run();
                     }
                 })
-                .setNegativeButton("Cancelar", null)
+                .setNegativeButton(tr("Cancelar", "Cancel"), null)
                 .show();
     }
 
     private static void showAboutDialog(final Context ctx) {
-        String msg = "PatchLab para YouTube\n\n"
-                + "Versión del bundle: v" + PatchLabPrefs.BUNDLE_VERSION + "\n"
-                + "Versión de YouTube: " + PatchLabPrefs.getHostAppVersion(ctx) + "\n"
-                + "Repositorio: " + PatchLabPrefs.REPO_URL + "\n"
-                + "Compatibilidad: Morphe Patcher 2.4.0+ / Android 12L+ (API 32+)\n"
-                + "Parches activos: " + PatchLabPrefs.getInstalledPatches().size() + "\n\n"
-                + "Créditos y licencias:\n"
-                + "• PatchLab (GPLv3 + Sección 7)\n"
+        String msg = tr("PatchLab para YouTube", "PatchLab for YouTube") + "\n\n"
+                + tr("Versión del bundle: v", "Bundle version: v") + PatchLabPrefs.BUNDLE_VERSION + "\n"
+                + tr("Versión de YouTube: ", "YouTube version: ") + PatchLabPrefs.getHostAppVersion(ctx) + "\n"
+                + tr("Repositorio: ", "Repository: ") + PatchLabPrefs.REPO_URL + "\n"
+                + tr("Compatibilidad: Morphe Patcher 2.4.0+ / Android 12L+ (API 32+)",
+                        "Compatibility: Morphe Patcher 2.4.0+ / Android 12L+ (API 32+)") + "\n"
+                + tr("Parches activos: ", "Active patches: ") + PatchLabPrefs.getInstalledPatches().size() + "\n\n"
+                + tr("Créditos y licencias:", "Credits & licenses:") + "\n"
+                + tr("• PatchLab (GPLv3 + Sección 7)", "• PatchLab (GPLv3 + Section 7)") + "\n"
                 + "• Morphe (GPLv3)\n"
-                + "• Return YouTube Dislike (API pública, cifras estimadas, GPLv3)\n"
-                + "• SponsorBlock (API pública comunitaria)";
+                + tr("• Return YouTube Dislike (API pública, cifras estimadas, GPLv3)",
+                        "• Return YouTube Dislike (public API, estimated counts, GPLv3)") + "\n"
+                + tr("• SponsorBlock (API pública comunitaria)", "• SponsorBlock (public community API)");
         new AlertDialog.Builder(ctx)
-                .setTitle("Acerca de PatchLab")
+                .setTitle(tr("Acerca de PatchLab", "About PatchLab"))
                 .setMessage(msg)
-                .setPositiveButton("Cerrar", null)
+                .setPositiveButton(tr("Cerrar", "Close"), null)
                 .show();
     }
 
     private static void showDiagnosticsDialog(final Context ctx) {
         final String report = PatchLabDiagnostics.buildDiagnosticReport(ctx)
-                + "\n--- Último error registrado ---\n"
+                + tr("\n--- Último error registrado ---\n", "\n--- Last recorded crash ---\n")
                 + PatchLabDiagnostics.getLastCrashTrace(ctx);
         new AlertDialog.Builder(ctx)
-                .setTitle("Diagnóstico de PatchLab")
+                .setTitle(tr("Diagnóstico de PatchLab", "PatchLab Diagnostics"))
                 .setMessage(report)
-                .setPositiveButton("Copiar informe", new DialogInterface.OnClickListener() {
+                .setPositiveButton(tr("Copiar informe", "Copy report"), new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         ClipboardManager cm = (ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
                         if (cm != null) {
                             cm.setPrimaryClip(ClipData.newPlainText("PatchLab Diagnostics", report));
-                            Toast.makeText(ctx, "Informe de diagnóstico copiado", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(ctx, tr("Informe de diagnóstico copiado", "Diagnostic report copied"), Toast.LENGTH_SHORT).show();
                         }
                     }
                 })
-                .setNeutralButton("Limpiar logs", new DialogInterface.OnClickListener() {
+                .setNeutralButton(tr("Limpiar logs", "Clear logs"), new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         PatchLabDiagnostics.clearCrashLogs(ctx);
-                        Toast.makeText(ctx, "Registro de errores limpiado", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(ctx, tr("Registro de errores limpiado", "Crash logs cleared"), Toast.LENGTH_SHORT).show();
                     }
                 })
-                .setNegativeButton("Cerrar", null)
+                .setNegativeButton(tr("Cerrar", "Close"), null)
                 .show();
     }
 
@@ -1221,18 +1800,36 @@ public final class PatchLabMenu {
 
     private static String themeModeLabel(String mode) {
         if ("amoled".equals(mode)) return "AMOLED (#000000)";
-        if ("light".equals(mode)) return "Claro";
-        if ("system".equals(mode)) return "Sistema";
-        return "Oscuro (YouTube)";
+        if ("light".equals(mode)) return tr("Claro", "Light");
+        if ("system".equals(mode)) return tr("Sistema", "System");
+        return tr("Oscuro (YouTube)", "Dark (YouTube)");
     }
 
     private static String perfProfileLabel(String p) {
-        if ("battery".equals(p)) return "Ahorro de batería";
-        if ("performance".equals(p)) return "Máximo rendimiento";
-        if ("custom".equals(p)) return "Personalizado";
-        return "Equilibrado";
+        if ("battery".equals(p)) return tr("Ahorro de batería", "Battery saver");
+        if ("performance".equals(p)) return tr("Máximo rendimiento", "Maximum performance");
+        if ("custom".equals(p)) return tr("Personalizado", "Custom");
+        return tr("Equilibrado", "Balanced");
     }
 
+<<<<<<< HEAD
+=======
+    private static String audioProfileLabel(String p) {
+        if ("bass".equals(p)) return tr("Refuerzo de graves", "Bass boost");
+        if ("vocal".equals(p)) return tr("Voz / Podcast", "Voice / Podcast");
+        if ("cinema".equals(p)) return tr("Cine", "Cinema");
+        if ("night".equals(p)) return tr("Modo noche", "Night mode");
+        if ("custom".equals(p)) return tr("Personalizado", "Custom");
+        return tr("Plano (Flat)", "Flat");
+    }
+
+    private static String feedProfileLabel(String p) {
+        if ("focus".equals(p)) return tr("Enfoque", "Focus");
+        if ("study".equals(p)) return tr("Estudio", "Study");
+        return tr("Estándar", "Standard");
+    }
+
+>>>>>>> upstream/main
     private static String normalize(String s) {
         if (s == null) return "";
         String n = Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
